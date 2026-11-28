@@ -1,12 +1,13 @@
 // Rôle : vérifie l'accès aux données des thèmes (themes-repository.js) sur
 // une vraie base PostgreSQL, dans un schéma jetable : la liste remplie par la
 // migration 003, le rattachement des stations à leurs thèmes, le compte des
-// stations actives et la liste des stations d'un thème.
+// stations actives la liste des stations d'un thème et la lecture d'un thème par son identifiant.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   countActiveStationsByTheme,
   findActiveStationsByTheme,
+  findThemeById,
   replaceStationThemes,
 } from './themes-repository.js';
 import { upsertPlace } from './places-repository.js';
@@ -145,4 +146,21 @@ test('findActiveStationsByTheme : le slug voyage en paramètre, jamais lu comme 
   const stations = await findActiveStationsByTheme(db, "' OR 1=1 --");
 
   assert.deepEqual(stations, []);
+});
+
+// Le slug est propre au test, pour ne jamais heurter la liste remplie par
+// la migration 003.
+test('findThemeById renvoie le thème demandé', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  const { rows: [theme] } = await db.query(
+    "INSERT INTO themes (slug, name) VALUES ('theme-de-test-themes', 'Highlife de test') RETURNING id",
+  );
+
+  assert.deepEqual(await findThemeById(db, theme.id), { id: theme.id, name: 'Highlife de test' });
+});
+
+test('findThemeById renvoie null pour un identifiant inconnu', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+
+  assert.equal(await findThemeById(db, 999_999), null);
 });

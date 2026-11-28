@@ -1,7 +1,8 @@
 // Rôle : couche d'accès aux données des thèmes (tables themes et
-// station_themes, F2, ELS-24). Seule couche qui écrit du SQL pour les
-// thèmes ; elle ne décide d'aucune règle métier (quelle étiquette désigne
-// quel thème, quel voisin proposer : c'est services/theme-rules.js).
+// station_themes, F2, ELS-24 ; lecture d'un thème pour les moments, ELS-19).
+// Seule couche qui écrit du SQL pour les thèmes ; elle ne décide d'aucune
+// règle métier (quelle étiquette désigne quel thème, quel voisin proposer :
+// c'est services/theme-rules.js).
 // Toutes les requêtes sont paramétrées ($1, $2…) : les valeurs voyagent à
 // part du texte SQL et ne sont jamais lues comme du SQL.
 //
@@ -91,4 +92,12 @@ export async function replaceStationThemes(db, links) {
      ON CONFLICT DO NOTHING`,
     [pairIds, pairSlugs],
   );
+}
+
+// Cherche un thème par son identifiant. Reçoit db et l'identifiant.
+// Renvoie { id, name }, ou null s'il n'existe pas. Sert à copier le nom du
+// thème d'entrée dans un moment (ELS-19).
+export async function findThemeById(db, themeId) {
+  const { rows } = await db.query('SELECT id, name FROM themes WHERE id = $1', [themeId]);
+  return rows[0] ?? null;
 }
