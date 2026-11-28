@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 28 novembre 2026 (ELS-22, ELS-21 et ELS-18). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 28 novembre 2026 (ELS-24, ELS-22, ELS-21 et ELS-18). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -50,10 +50,10 @@ Les fonctions de l'application, regroupées par grand domaine (les « quartiers 
 | --- | --- | --- | --- | --- |
 | Lieux et heure locale (F1) | Lecture du flux (F3) | Moments horodatés (F5) | Compte et connexion (F4) | Cache des stations (F9) |
 | Tableau du direct (F1) | Radio suivante (F3) | Passeport par pays (F6) | Session, mot de passe oublié (C1) | Synchro nocturne (C10) |
-| Thèmes (F2) | Titre en cours : jamais de faux titre | Listes personnalisées (F8) | Consentement à l'inscription (C2) | Masquer / réactiver (F10) |
+| Thèmes (F2, ELS-24) | Titre en cours : jamais de faux titre | Listes personnalisées (F8) | Consentement à l'inscription (C2) | Masquer / réactiver (F10) |
 | | Signaler une station en panne (C8) | Raccourcis (F11) | Export et suppression (F7) | Rôles vérifiés par l'API |
 
-Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les autres fonctions sont décidées, pas encore codées.
+L'entrée par thème (F2, ELS-24) est codée : la liste fermée et le nombre de stations actives, la page des stations d'un thème, et un voisin curé proposé si le thème est vide. L'importation rattache les stations aux thèmes à partir des étiquettes exactes de Radio Browser. Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont aussi codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les autres fonctions sont décidées, pas encore codées.
 
 ## 3. Vue applicative : composants et flux
 
@@ -64,8 +64,8 @@ flowchart LR
     subgraph NAV["Navigateur : React + Vite"]
         direction TB
         N0["Socle : navigation (React Router),<br/>mise en page, appel à l'API,<br/>état « qui est connecté » (ELS-21)"]:::code
-        N1["Écrans codés : accueil, inscription<br/>avec consentement, connexion, compte"]:::code
-        N2["Écrans : lieux, direct, thèmes, lecteur,<br/>passeport (maquettes ELS-7)"]:::decide
+        N1["Écrans codés : accueil, inscription<br/>avec consentement, connexion, compte,<br/>thèmes et stations par thème"]:::code
+        N2["Écrans : lieux, direct, lecteur,<br/>passeport (maquettes ELS-7)"]:::decide
         N3["Lecteur audio : lit le flux<br/>de la station, sans relais"]:::decide
     end
 
@@ -75,12 +75,14 @@ flowchart LR
         A2["Contrôleurs"]:::code
         A3["Services (logique métier) : titres,<br/>moments, listes, admin<br/>+ droits d'accès"]:::decide
         A3b["Service des comptes : inscription,<br/>connexion, déconnexion (ELS-17)"]:::code
-        A3c["Service d'importation des stations :<br/>HTTPS seulement, hors ligne et doublons<br/>écartés, rattachement au lieu (ELS-22)"]:::code
-        A4["Accès aux données : SQL paramétré<br/>(comptes, sessions, lieux, stations)"]:::code
+        A3c["Service d'importation des stations :<br/>HTTPS, tri, lieu et thèmes depuis les<br/>étiquettes (ELS-22, ELS-24)"]:::code
+        A3d["Service des thèmes : liste, stations,<br/>voisin si thème vide (ELS-24)"]:::code
+        A4["Accès aux données : SQL paramétré<br/>(comptes, sessions, lieux, stations, thèmes)"]:::code
         A4b["Client Radio Browser : serveurs par DNS,<br/>délai maximal (ELS-22)"]:::code
         A10["Commande npm run stations:import<br/>(ELS-22)"]:::code
         A1 --> A2 --> A3 --> A4
         A2 --> A3b --> A4
+        A2 --> A3d --> A4
         A10 --> A3c --> A4
         A3c --> A4b
         A5["Middleware de session requireAuth :<br/>qui es-tu ? (401) ; essais limités (429)"]:::code
@@ -90,7 +92,7 @@ flowchart LR
         A8["GET /api/health<br/>codée en couches (ELS-12)"]:::code
     end
 
-    DB[("PostgreSQL chez Supabase<br/>9 tables + sessions,<br/>migrations 001 et 002")]:::code
+    DB[("PostgreSQL chez Supabase<br/>9 tables + sessions,<br/>migrations 001, 002 et 003")]:::code
 
     subgraph EXT["Services externes"]
         direction TB
@@ -167,6 +169,8 @@ flowchart LR
 | `/inscription` | Créer un compte, avec la case de consentement non cochée (C2) | 08 |
 | `/connexion` | Se connecter | 09 |
 | `/compte` | Mon compte : e-mail, date du consentement, déconnexion | 12 (partie) |
+| `/themes` | Liste fermée des thèmes et nombre de radios | 03 |
+| `/themes/:slug` | Radios du thème, ou thème vide et voisin proposé | 04, 05 |
 | toute autre | Page introuvable | |
 
 - **Qui est connecté** : au chargement, `AuthProvider` appelle `GET /api/auth/me` (200 : le membre ; 401 : personne). Le cookie de session est `HttpOnly` : seule l'API sait s'il est valide. Les écrans de compte affichent « Chargement… » jusqu'à la réponse, puis redirigent si besoin. Une réponse de `/me` arrivée après une connexion ou une inscription réussie est ignorée. L'onglet « Compte » mène au compte ou à la connexion selon la réponse.
@@ -182,7 +186,9 @@ web/src/
 │   ├── api-client.js         le seul appel à fetch : /api, JSON, cookie, ApiError
 │   ├── api-client.test.js
 │   ├── auth-api.js           inscription, connexion, déconnexion, qui est connecté
-│   └── auth-api.test.js
+│   ├── auth-api.test.js
+│   ├── themes-api.js         liste des thèmes et stations d'un thème (ELS-24)
+│   └── use-api-data.js       charge les données d'un écran : chargement, erreur, réessayer
 ├── auth/
 │   ├── auth-context.js       le contexte et le crochet useAuth()
 │   ├── AuthProvider.jsx      demande /api/auth/me au chargement, garde le membre
@@ -190,11 +196,14 @@ web/src/
 ├── components/
 │   ├── Layout.jsx            mise en page commune : écran + barre d'onglets
 │   ├── Layout.test.jsx       onglets selon qui est connecté, page introuvable
-│   ├── TabBar.jsx            onglets Lieux et Compte
+│   ├── TabBar.jsx            onglets Lieux, Thèmes et Compte
 │   ├── BackLink.jsx          « ← Retour »
 │   ├── TextField.jsx         champ accessible : étiquette, aide, erreur
 │   ├── FormAlert.jsx         erreur en tête de formulaire (role="alert")
-│   └── Icon.jsx              icônes SVG décoratives
+│   ├── Icon.jsx              icônes SVG décoratives
+│   ├── LoadError.jsx         erreur de chargement avec bouton « Réessayer »
+│   ├── StationRow.jsx        ligne de station : nom, lieu, titre ou « titre indisponible »
+│   └── StationRow.test.jsx
 ├── forms/
 │   ├── form-errors.js        place une erreur de l'API sous son champ ou en tête ; focus sur le premier fautif
 │   └── use-form-errors.js    état des erreurs d'un formulaire : vider, afficher, retirer celle d'un champ modifié
@@ -206,6 +215,10 @@ web/src/
 │   ├── LoginPage.test.jsx
 │   ├── AccountPage.jsx       e-mail, date du consentement, déconnexion
 │   ├── AccountPage.test.jsx
+│   ├── ThemesPage.jsx        liste des thèmes et nombre de radios (ELS-24)
+│   ├── ThemesPage.test.jsx
+│   ├── ThemePage.jsx         radios d'un thème ; thème vide, voisin, inconnu (ELS-24)
+│   ├── ThemePage.test.jsx    dont le thème vide et son voisin, preuve du ticket
 │   └── NotFoundPage.jsx
 ├── test-setup.js             préparation de Vitest (jsdom, nettoyage)
 └── test-utils.jsx            outils des tests : fausse API, application en mémoire
@@ -239,7 +252,9 @@ api/src/
 │   ├── index.js              rassemble les routes de chaque ressource
 │   ├── health-routes.js
 │   ├── auth-routes.js        /api/auth : inscription, connexion, déconnexion, me
-│   └── auth-routes.test.js   les comptes de bout en bout, dont les tests de sécurité
+│   ├── auth-routes.test.js   les comptes de bout en bout, dont les tests de sécurité
+│   ├── themes-routes.js      /api/themes : liste et stations d'un thème (ELS-24)
+│   └── themes-routes.test.js
 ├── middlewares/
 │   ├── validate.js           vérifie params, query et body avec un schéma Zod (400)
 │   ├── validate.test.js
@@ -254,10 +269,12 @@ api/src/
 │   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici
 │   ├── session.js            durée de la session, nom et options du cookie
 │   ├── starting-places.js    les 6 lieux de départ, leur fuseau et leurs alias (ELS-22)
-│   └── starting-places.test.js
+│   ├── starting-places.test.js
+│   └── themes.js             les 11 thèmes : nom, étiquettes Radio Browser, voisin (ELS-24)
 ├── controllers/
 │   ├── health-controller.js
-│   └── auth-controller.js    pose et efface le cookie de session
+│   ├── auth-controller.js    pose et efface le cookie de session
+│   └── themes-controller.js  réponses des routes de thèmes (ELS-24)
 ├── services/
 │   ├── health-service.js
 │   ├── health-service.test.js   test du service seul, sans serveur
@@ -269,7 +286,12 @@ api/src/
 │   ├── station-selection.js  règles du tri des stations : lieu, hors ligne, HTTPS, doublons
 │   ├── station-selection.test.js   sur des stations simulées, sans base ni réseau
 │   ├── stations-import-service.js   annuaire → tri → base, en une transaction
-│   └── stations-import-service.test.js   annuaire simulé : en erreur, trop lent, 2e importation
+│   ├── stations-import-service.test.js   annuaire simulé : en erreur, trop lent, 2e importation
+│   ├── theme-rules.js        étiquettes → thèmes, voisin d'un thème vide (module pur)
+│   ├── theme-rules.test.js
+│   ├── themes-service.js     liste, stations actives, titres frais, voisin (ELS-24)
+│   ├── fresh-title.js        jamais de faux titre : un titre de moins de 5 minutes, sinon null
+│   └── fresh-title.test.js
 ├── clients/
 │   ├── radio-browser-client.js   l'annuaire Radio Browser : serveurs par DNS, délai, User-Agent
 │   └── radio-browser-client.test.js   faux fetch et faux DNS : aucun appel réseau
@@ -284,7 +306,9 @@ api/src/
 │   ├── places-repository.js  lieux : créer ou mettre à jour (ON CONFLICT)
 │   ├── places-repository.test.js
 │   ├── stations-repository.js   stations : insérer ou mettre à jour sans doublon (ON CONFLICT)
-│   └── stations-repository.test.js
+│   ├── stations-repository.test.js
+│   ├── themes-repository.js     liste, compte, stations actives et liens (ELS-24)
+│   └── themes-repository.test.js
 ├── db/
 │   ├── pool.js               connexion à PostgreSQL (réserve de connexions, TLS vérifié)
 │   ├── pool.test.js
@@ -293,7 +317,8 @@ api/src/
 │   ├── transaction.test.js
 │   ├── migrations/
 │   │   ├── 001_initial_schema.sql   les 9 tables, contraintes, index, déclencheur, RLS
-│   │   └── 002_sessions.sql      la table des sessions de connexion (ELS-17)
+│   │   ├── 002_sessions.sql      la table des sessions de connexion (ELS-17)
+│   │   └── 003_themes.sql        les thèmes fermés d'Elsewhere (ELS-24)
 │   ├── postgres-error-codes.js   noms des codes d'erreur de PostgreSQL (23505…)
 │   ├── schema.test.js        les 10 tables et les contraintes du modèle
 │   └── start-database-for-tests.js  schéma jetable pour chaque fichier de test
@@ -417,6 +442,21 @@ sequenceDiagram
 - **La connexion ne révèle pas qui est inscrit** : e-mail inconnu et mauvais mot de passe reçoivent la même réponse 401, en un temps comparable.
 - **Une route protégée** branche `requireAuth` avant son contrôleur et lit le membre dans `req.user`. Les droits (« ce moment est-il à toi ? ») restent vérifiés dans le service.
 
+### Entrée par thème (F2, ELS-24)
+
+Deux routes publiques (sans `requireAuth` : on écoute sans compte) servent la liste fermée des 11 thèmes. Les choix sont expliqués dans l'[ADR-0008](adr/0008-liste-fermee-des-themes.md).
+
+| Route | Middlewares | Réponse |
+| --- | --- | --- |
+| `GET /api/themes` | | 200 `{ themes: [{ slug, name, stationCount }] }`, dans l'ordre de la liste, thèmes vides compris |
+| `GET /api/themes/:slug/stations` | `validate` (forme du slug) | 200 `{ theme, stations, neighbor }` ; 400 si le slug est mal formé ; 404 s'il n'est pas dans la liste |
+
+- **La liste vit dans `config/themes.js`** (nom, étiquettes Radio Browser, voisin) ; la migration 003 n'écrit en base que le slug et le nom. Un test vérifie que les deux restent identiques.
+- **Seules les stations actives** sont comptées et montrées, avec leur lieu. Le titre passe par `freshTitle` : lu il y a moins de 5 minutes, sinon `null` (« titre indisponible »).
+- **Thème vide** : `stations` est vide et `neighbor` donne le voisin qui a des stations (le voisin, sinon le voisin du voisin, sans boucler), ou `null` si aucun n'en a. Jamais une station au hasard.
+- **L'importation rattache les thèmes** : une station porte un thème si l'une de ses étiquettes est exactement l'une de celles du thème, sans tenir compte des majuscules ni des espaces autour. Les liens sont remplacés dans la même transaction que les stations : une station dont les étiquettes changent perd les thèmes qui ne s'appliquent plus.
+- **Les écrans** comptent les radios du thème, sans dire qu'elles le jouent en ce moment.
+
 ### Importation des stations (ELS-22)
 
 La commande `npm run stations:import` (depuis `api/`) remplit le cache des stations pour les lieux de `config/starting-places.js`. Elle n'a pas de route HTTP : elle est lancée à la main, et la tâche de chaque nuit (ELS-37) appellera le même service. Les choix sont expliqués dans l'[ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md).
@@ -428,7 +468,7 @@ sequenceDiagram
     participant RB as Client Radio Browser
     participant X as Radio Browser
     participant T as Tri (station-selection)
-    participant D as Repositories lieux et stations
+    participant D as Repositories lieux, stations et thèmes
     participant B as PostgreSQL
     K->>S: importStations(pool, { client, places })
     loop un appel par pays (SN, NG, GH, CO, TR, PT)
@@ -440,7 +480,9 @@ sequenceDiagram
     Note over S,RB: un serveur en panne ou trop lent : on essaie le suivant ; tous en panne : erreur, rien n'est écrit
     S->>T: selectStations(stations par pays, lieux)
     T-->>S: par lieu : stations gardées + écartées par raison
+    S->>S: calcule les thèmes depuis les étiquettes de chaque station gardée
     S->>D: BEGIN, puis upsertPlace et upsertStations pour chaque lieu
+    S->>D: replaceStationThemes pour remplacer les liens concernés
     D->>B: INSERT … ON CONFLICT … (SQL paramétré)
     S->>D: COMMIT
     S-->>K: rapport

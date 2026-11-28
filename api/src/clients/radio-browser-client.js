@@ -54,6 +54,9 @@ const stationSchema = z
     state: z.string().catch(''),
     lastcheckok: z.number().catch(0),
     votes: z.number().catch(0),
+    // Étiquettes libres, séparées par des virgules (« highlife,ghana »).
+    // L'importation en tire les thèmes de la station (ELS-24, ADR-0008).
+    tags: z.string().catch(''),
   })
   // Un élément qui n'est même pas un objet devient une station vide.
   .catch(() => stationSchema.parse({}));

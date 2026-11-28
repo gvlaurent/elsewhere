@@ -28,6 +28,7 @@ function rbStation(overrides = {}) {
     state: 'Lagos',
     lastcheckok: 1,
     votes: 0,
+    tags: '',
     ...overrides,
   };
 }
@@ -115,7 +116,7 @@ test('écarte une station sans identifiant valide ou sans nom', () => {
 });
 
 test('renvoie la station au format de la base, nom nettoyé, site gardé seulement s\'il est une adresse web', () => {
-  const station = rbStation({ name: '  Rhythm 93.7  ', homepage: 'javascript:alert(1)' });
+  const station = rbStation({ name: '  Rhythm 93.7  ', homepage: 'javascript:alert(1)', tags: 'highlife,news' });
 
   const { places } = selectStations({ NG: [station] }, [lagos]);
 
@@ -124,6 +125,9 @@ test('renvoie la station au format de la base, nom nettoyé, site gardé seuleme
     name: 'Rhythm 93.7',
     streamUrl: station.url_resolved,
     homepageUrl: null,
+    // Les étiquettes brutes suivent la station : l'importation en tire ses
+    // thèmes (ELS-24). Le tri, lui, ne les lit pas.
+    tags: 'highlife,news',
   });
 });
 

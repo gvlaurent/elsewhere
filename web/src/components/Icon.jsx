@@ -4,6 +4,21 @@
 
 const ICONS = {
   back: <path d="M19 12H5m6-6-6 6 6 6" />,
+  music: (
+    <>
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </>
+  ),
+  radio: (
+    <>
+      <rect x="3" y="7" width="18" height="14" rx="2" />
+      <path d="M5 7l14-4" />
+      <circle cx="9" cy="14" r="2.5" />
+      <path d="M15 13h3m-3 4h3" />
+    </>
+  ),
   pin: (
     <>
       <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" />

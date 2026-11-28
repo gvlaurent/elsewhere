@@ -1,6 +1,6 @@
 // Rôle : la barre d'onglets en bas de l'écran (composant « Barre d'onglets »
-// des maquettes). Pour l'instant : Lieux et Compte. Thèmes et Passeport
-// s'y ajouteront avec leurs écrans (ELS-19 et suivants).
+// des maquettes). Lieux, Thèmes et Compte sont disponibles ; le passeport
+// s'y ajoutera avec son écran.
 import { NavLink } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { Icon } from './Icon.jsx'
@@ -10,8 +10,11 @@ import { Icon } from './Icon.jsx'
 export function TabBar() {
   const { user } = useAuth()
   const tabs = [
-    { to: '/', label: 'Lieux', icon: 'pin' },
-    { to: user ? '/compte' : '/connexion', label: 'Compte', icon: 'user' },
+    // end : « Lieux » n'est actif que sur l'accueil lui-même. Sans end,
+    // « Thèmes » reste actif sur la page d'un thème (/themes/highlife).
+    { to: '/', label: 'Lieux', icon: 'pin', end: true },
+    { to: '/themes', label: 'Thèmes', icon: 'music' },
+    { to: user ? '/compte' : '/connexion', label: 'Compte', icon: 'user', end: true },
   ]
 
   return (
@@ -21,7 +24,7 @@ export function TabBar() {
           <li key={tab.label}>
             {/* NavLink ajoute aria-current="page" sur l'onglet de l'écran
                 affiché : le lecteur d'écran annonce « page actuelle ». */}
-            <NavLink to={tab.to} end className="tab">
+            <NavLink to={tab.to} end={tab.end} className="tab">
               <Icon name={tab.icon} size={24} />
               {tab.label}
             </NavLink>

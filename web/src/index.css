@@ -264,3 +264,162 @@ a {
   color: var(--primaire);
   font-weight: 600;
 }
+
+/* Les thèmes sont des liens de navigation, et non des filtres temporaires. */
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--primaire-clair);
+  color: var(--primaire);
+  text-decoration: none;
+}
+
+.chip:hover {
+  background: #d7e4f8;
+}
+
+/* Les radios restent une liste lisible, séparée par de fins repères. */
+.station-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.station-list li {
+  border-bottom: 1px solid #e3e1dc;
+}
+
+.station-list li:first-child {
+  border-top: 1px solid #e3e1dc;
+}
+
+.station-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+}
+
+.station-mark {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primaire-clair);
+  color: var(--primaire);
+}
+
+.station-mark--muted {
+  color: var(--texte-secondaire);
+}
+
+.station-text {
+  min-width: 0;
+}
+
+.station-name {
+  margin: 0;
+  font-weight: 600;
+}
+
+.station-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 5px 0 0;
+  color: var(--texte-secondaire);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.station-title .icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.back-link--anchor {
+  text-decoration: none;
+}
+
+.station-title--missing {
+  font-style: italic;
+}
+
+/* Erreur de chargement d'un écran, avec « Réessayer ». */
+.load-error {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.button-secondary {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 2px solid var(--primaire);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--primaire);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Un lien qui a l'allure d'un bouton principal (« Aller au thème… »). */
+.button-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 16px;
+  text-decoration: none;
+}
+
+/* Thème vide (maquette 05) : le message honnête, puis le thème voisin. */
+.card {
+  border: 1px solid #e3e1dc;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.empty-card {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 0;
+  background: #eef0f3;
+  color: var(--texte-secondaire);
+}
+
+.empty-title {
+  margin: 8px 0 0;
+  color: var(--texte);
+  font-weight: 700;
+}
+
+.empty-text {
+  margin: 6px 0 0;
+}
+
+.neighbor-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 17px;
+}
+
+.neighbor-card p {
+  margin: 0;
+}
