@@ -20,9 +20,13 @@ describe('Écran des thèmes', () => {
     const list = await screen.findByRole('list', { name: 'Tous les thèmes' })
     const links = within(list).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual(['Highlife · 11', 'Jazz · 1', 'Fado · 0'])
-    expect(within(list).getByRole('link', { name: 'Highlife, 11 radios' })).toHaveAttribute('href', '/themes/highlife')
-    expect(within(list).getByRole('link', { name: 'Jazz, 1 radio' })).toHaveAttribute('href', '/themes/jazz')
-    expect(within(list).getByRole('link', { name: 'Fado, aucune radio' })).toHaveAttribute('href', '/themes/fado')
+    // Le nom accessible est exactement le texte visible (RGAA 6.1 : on peut
+    // dire « Highlife · 11 » à une commande vocale et trouver le lien).
+    expect(within(list).getByRole('link', { name: 'Highlife · 11' })).toHaveAttribute('href', '/themes/highlife')
+    expect(within(list).getByRole('link', { name: 'Jazz · 1' })).toHaveAttribute('href', '/themes/jazz')
+    expect(within(list).getByRole('link', { name: 'Fado · 0' })).toHaveAttribute('href', '/themes/fado')
+    // Un seul élément porte le nom « Tous les thèmes » : la liste.
+    expect(document.querySelectorAll('[aria-labelledby="all-themes"]')).toHaveLength(1)
     // On compte les radios du thème, sans prétendre qu'elles le jouent maintenant.
     expect(screen.queryByText(/en ce moment|maintenant/)).not.toBeInTheDocument()
 

@@ -69,3 +69,22 @@ test('sur la vraie liste : fado vide renvoie vers arabesk, puis türkü', () => 
   assert.equal(findNeighborWithStations('fado', { arabesk: 4 })?.slug, 'arabesk');
   assert.equal(findNeighborWithStations('fado', { arabesk: 0, turku: 3 })?.slug, 'turku');
 });
+
+test('les étiquettes ajoutées par Gabriel le 28/11/2026 désignent leur thème', () => {
+  assert.deepEqual(themeSlugsForTags('türk halk müziği'), ['turku']);
+  assert.deepEqual(themeSlugsForTags('Cumbia Colombiana'), ['cumbia']);
+  assert.deepEqual(themeSlugsForTags('arabsk'), ['arabesk']);
+});
+
+test('une étiquette en forme Unicode décomposée est reconnue (NFC des deux côtés)', () => {
+  // « türkü » écrit avec des « u » suivis d'un tréma séparé (U+0308) : à
+  // l'écran, rien ne le distingue de la forme composée de la liste.
+  const decomposed = 'türkü';
+  assert.notEqual(decomposed, 'türkü');
+  assert.deepEqual(themeSlugsForTags(decomposed), ['turku']);
+
+  // Et l'inverse : une étiquette de la liste écrite décomposée reconnaît
+  // l'étiquette reçue composée.
+  const themes = [{ slug: 'turku', name: 'Türkü', tags: [decomposed], neighbor: 'turku' }];
+  assert.deepEqual(themeSlugsForTags('türkü', themes), ['turku']);
+});

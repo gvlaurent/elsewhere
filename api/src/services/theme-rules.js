@@ -7,8 +7,13 @@ import { THEMES } from '../config/themes.js';
 // Met une étiquette sous une forme comparable : minuscules, sans espaces
 // autour. Les accents sont gardés : « türkü » et « turku » sont deux
 // étiquettes de la liste, écrites chacune telle qu'elle existe dans l'annuaire.
+// Contournement Unicode : une même lettre accentuée peut s'écrire d'un seul
+// caractère (« ü ») ou de deux (« u » + tréma séparé), selon l'outil qui a
+// saisi le texte. Les deux s'affichent pareil mais ne sont pas égales pour
+// JavaScript. normalize('NFC') ramène les deux à la forme d'un seul
+// caractère ; on l'applique aux étiquettes reçues comme à celles de la liste.
 function normalizeTag(tag) {
-  return tag.trim().toLowerCase();
+  return tag.normalize('NFC').trim().toLowerCase();
 }
 
 // Dit quels thèmes porte une station, d'après ses étiquettes Radio Browser.

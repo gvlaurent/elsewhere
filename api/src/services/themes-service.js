@@ -35,24 +35,21 @@ export async function listThemes(db) {
 // - neighbor : { slug, name, stationCount } si le thème n'a aucune station
 //   et qu'un thème de sa chaîne de voisins en a, sinon null.
 // Lève une HttpError 404 si le slug n'est pas dans la liste fermée.
-export async function getThemeStations(db, slug, { now = new Date() } = {}) {
+export async function getThemeWithStations(db, slug, { now = new Date() } = {}) {
   const theme = THEMES.find((candidate) => candidate.slug === slug);
   if (!theme) throw new HttpError(404, 'Thème introuvable');
 
-  // Asynchrone : les deux lectures sont indépendantes, on les lance en même
-  // temps plutôt que l'une après l'autre.
-  const [rows, counts] = await Promise.all([
-    findActiveStationsByTheme(db, slug),
-    countActiveStationsByTheme(db),
-  ]);
-
+  const rows = await findActiveStationsByTheme(db, slug);
   const stations = rows.map(({ lastTitle, lastTitleReadAt, ...station }) => ({
     ...station,
     title: freshTitle(lastTitle, lastTitleReadAt, now),
   }));
 
+  // Le compte des stations de chaque thème ne sert qu'à choisir le voisin :
+  // il n'est demandé à la base que si le thème est vide.
   let neighbor = null;
   if (stations.length === 0) {
+    const counts = await countActiveStationsByTheme(db);
     const found = findNeighborWithStations(slug, counts);
     if (found) neighbor = toThemeSummary(found, counts);
   }

@@ -10,8 +10,10 @@
 // - tags : les étiquettes libres de Radio Browser qui désignent ce thème.
 //   Une station porte le thème si l'une de ses étiquettes est exactement
 //   l'une d'elles, sans tenir compte des majuscules ni des espaces autour
-//   (voir services/theme-rules.js). « highife » est une faute de frappe
-//   fréquente dans l'annuaire, gardée exprès ;
+//   (voir services/theme-rules.js). « highife » et « arabsk » sont des
+//   fautes de frappe de l'annuaire, gardées exprès ; « türk halk müziği »
+//   (« musique populaire turque ») et « cumbia colombiana » ont été ajoutées
+//   par Gabriel le 28/11/2026, après l'essai d'importation ;
 // - neighbor : le thème proposé quand celui-ci n'a aucune station, plutôt
 //   qu'une station au hasard (maquette 05).
 //
@@ -21,11 +23,11 @@ export const THEMES = Object.freeze([
   { slug: 'afrobeats', name: 'Afrobeats', tags: ['afrobeats', 'afrobeat', 'afrofusion', 'amapiano'], neighbor: 'highlife' },
   { slug: 'highlife', name: 'Highlife', tags: ['highlife', 'highife', 'hiplife'], neighbor: 'afrobeats' },
   { slug: 'salsa', name: 'Salsa', tags: ['salsa'], neighbor: 'cumbia' },
-  { slug: 'cumbia', name: 'Cumbia', tags: ['cumbia'], neighbor: 'vallenato' },
+  { slug: 'cumbia', name: 'Cumbia', tags: ['cumbia', 'cumbia colombiana'], neighbor: 'vallenato' },
   { slug: 'vallenato', name: 'Vallenato', tags: ['vallenato'], neighbor: 'cumbia' },
   { slug: 'reggaeton', name: 'Reggaeton', tags: ['reggaeton'], neighbor: 'afrobeats' },
-  { slug: 'arabesk', name: 'Arabesk', tags: ['arabesk'], neighbor: 'turku' },
-  { slug: 'turku', name: 'Türkü', tags: ['türkü', 'turku', 'turkish folk'], neighbor: 'arabesk' },
+  { slug: 'arabesk', name: 'Arabesk', tags: ['arabesk', 'arabsk'], neighbor: 'turku' },
+  { slug: 'turku', name: 'Türkü', tags: ['türkü', 'turku', 'turkish folk', 'türk halk müziği'], neighbor: 'arabesk' },
   { slug: 'jazz', name: 'Jazz', tags: ['jazz'], neighbor: 'highlife' },
   { slug: 'rock', name: 'Rock', tags: ['rock'], neighbor: 'jazz' },
   { slug: 'fado', name: 'Fado', tags: ['fado'], neighbor: 'arabesk' },

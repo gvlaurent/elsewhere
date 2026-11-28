@@ -234,6 +234,8 @@ web/src/
 │   ├── ThemesPage.test.jsx
 │   ├── ThemePage.jsx         radios d'un thème ; thème vide, voisin, inconnu (ELS-24)
 │   ├── ThemePage.test.jsx    dont le thème vide et son voisin, preuve du ticket
+│   ├── theme-text.js         textes des thèmes : « 3 radios », « d'afrobeats », « à Accra et à Lagos »
+│   ├── theme-text.test.js
 │   └── NotFoundPage.jsx
 ├── time/
 │   ├── local-time.js         heure d'un fuseau IANA, « 21 h 58 »
@@ -315,7 +317,8 @@ api/src/
 │   ├── stations-import-service.test.js   annuaire simulé : en erreur, trop lent, 2e importation
 │   ├── theme-rules.js        étiquettes → thèmes, voisin d'un thème vide (module pur)
 │   ├── theme-rules.test.js
-│   └── themes-service.js     liste, stations actives, titres frais, voisin (ELS-24)
+│   ├── themes-service.js     liste, stations actives, titres frais, voisin (ELS-24)
+│   └── themes-service.test.js   base simulée : le compte par thème n'est lu que pour un thème vide
 ├── clients/
 │   ├── radio-browser-client.js   l'annuaire Radio Browser : serveurs par DNS, délai, User-Agent
 │   └── radio-browser-client.test.js   faux fetch et faux DNS : aucun appel réseau
@@ -478,7 +481,7 @@ Deux routes publiques (sans `requireAuth` : on écoute sans compte) servent la l
 - **La liste vit dans `config/themes.js`** (nom, étiquettes Radio Browser, voisin) ; la migration 003 n'écrit en base que le slug et le nom. Un test vérifie que les deux restent identiques.
 - **Seules les stations actives** sont comptées et montrées, avec leur lieu. Le titre passe par `freshTitle` : lu il y a moins de 5 minutes, sinon `null` (« titre indisponible »).
 - **Thème vide** : `stations` est vide et `neighbor` donne le voisin qui a des stations (le voisin, sinon le voisin du voisin, sans boucler), ou `null` si aucun n'en a. Jamais une station au hasard.
-- **L'importation rattache les thèmes** : une station porte un thème si l'une de ses étiquettes est exactement l'une de celles du thème, sans tenir compte des majuscules ni des espaces autour. Les liens sont remplacés dans la même transaction que les stations : une station dont les étiquettes changent perd les thèmes qui ne s'appliquent plus.
+- **L'importation rattache les thèmes** : une station porte un thème si l'une de ses étiquettes est exactement l'une de celles du thème, sans tenir compte des majuscules, des espaces autour ni de la façon d'écrire un accent (normalisation Unicode NFC). Les liens sont remplacés dans la même transaction que les stations : une station dont les étiquettes changent perd les thèmes qui ne s'appliquent plus.
 - **Les écrans** comptent les radios du thème, sans dire qu'elles le jouent en ce moment.
 
 ### Importation des stations (ELS-22)

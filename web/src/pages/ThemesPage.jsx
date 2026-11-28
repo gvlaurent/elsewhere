@@ -22,14 +22,16 @@ export function ThemesPage() {
       {themes.status === 'loading' && <p role="status">Chargement…</p>}
       {themes.status === 'error' && <LoadError error={themes.error} onRetry={themes.retry} />}
       {themes.status === 'success' && (
-        <section className="section" aria-labelledby="all-themes">
+        <section className="section">
           <h2 id="all-themes">Tous les thèmes</h2>
           <ul className="chip-list" aria-labelledby="all-themes">
             {themes.data.map((theme) => (
               <li key={theme.slug}>
-                {/* Le texte visible (« Highlife · 11 ») est court ; le nom
-                    accessible le dit en entier au lecteur d'écran. */}
-                <Link className="chip" to={`/themes/${theme.slug}`} aria-label={`${theme.name}, ${radioCount(theme.stationCount)}`}>
+                {/* Pas d'aria-label : le nom accessible reste le texte
+                    visible (« Highlife · 11 »), pour qu'une commande vocale
+                    le retrouve (RGAA 6.1). La note sous la liste dit ce que
+                    compte le nombre. */}
+                <Link className="chip" to={`/themes/${theme.slug}`}>
                   {theme.name} · {theme.stationCount}
                 </Link>
               </li>
@@ -43,11 +45,4 @@ export function ThemesPage() {
       )}
     </>
   )
-}
-
-// Reçoit un nombre de radios ; renvoie « aucune radio », « 1 radio » ou
-// « 11 radios ».
-function radioCount(count) {
-  if (count === 0) return 'aucune radio'
-  return count === 1 ? '1 radio' : `${count} radios`
 }

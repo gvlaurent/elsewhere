@@ -121,4 +121,16 @@ describe("Page d'un thème", () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Highlife' })).toBeInTheDocument()
     expect(callsTo(fetchMock, 'GET', '/themes/highlife/stations')).toHaveLength(2)
   })
+
+  it("élide « de » devant une voyelle dans le message du thème vide (d'afrobeats)", async () => {
+    stubApi({
+      'GET /themes/afrobeats/stations': {
+        status: 200,
+        body: { theme: { slug: 'afrobeats', name: 'Afrobeats', stationCount: 0 }, stations: [], neighbor: null },
+      },
+    })
+    renderApp('/themes/afrobeats')
+
+    expect(await screen.findByText('Aucune radio d’afrobeats pour l’instant.')).toBeInTheDocument()
+  })
 })

@@ -9,9 +9,7 @@ import { useApiData } from '../api/use-api-data.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { StationRow } from '../components/StationRow.jsx'
-
-// « à Accra et à Lagos » : la liste française, avec « et » avant le dernier.
-const PLACES_FORMAT = new Intl.ListFormat('fr', { style: 'long', type: 'conjunction' })
+import { describePlaces, formatRadioCount, ofTheme } from './theme-text.js'
 
 // Ne reçoit rien : le slug est lu dans l'adresse (/themes/:slug).
 // Renvoie la page du thème, son chargement, son erreur, ou « Thème
@@ -46,15 +44,12 @@ export function ThemePage() {
 function ThemeContent({ theme, stations, neighbor }) {
   if (stations.length === 0) return <EmptyTheme theme={theme} neighbor={neighbor} />
 
-  // Les lieux, sans doublon, dans l'ordre où l'API range les stations.
-  const places = [...new Set(stations.map((station) => station.placeName))]
-
   return (
     <>
       <header className="screen-header">
         <h1>{theme.name}</h1>
         <p className="lead">
-          {radioCount(stations.length)}, {PLACES_FORMAT.format(places.map((place) => `à ${place}`))}
+          {formatRadioCount(stations.length)}, {describePlaces(stations)}
         </p>
       </header>
       <p className="note">
@@ -82,7 +77,7 @@ function EmptyTheme({ theme, neighbor }) {
       </header>
       <div className="empty-card">
         <Icon name="info" size={28} />
-        <p className="empty-title">Aucune radio de {theme.name.toLowerCase()} pour l’instant.</p>
+        <p className="empty-title">Aucune radio {ofTheme(theme.name)} pour l’instant.</p>
         <p className="empty-text">Nous préférons vous le dire plutôt que de lancer une station au hasard.</p>
       </div>
 
@@ -97,7 +92,7 @@ function EmptyTheme({ theme, neighbor }) {
             </span>
             <div className="place-card__text">
               <p className="place-card__name">{neighbor.name}</p>
-              <p className="place-card__meta">{radioCount(neighbor.stationCount)}</p>
+              <p className="place-card__meta">{formatRadioCount(neighbor.stationCount)}</p>
             </div>
           </div>
           <Link className="button-primary button-link" to={`/themes/${neighbor.slug}`}>
@@ -123,9 +118,4 @@ function UnknownTheme() {
       </p>
     </header>
   )
-}
-
-// Reçoit un nombre de radios (au moins 1) ; renvoie « 1 radio » ou « 3 radios ».
-function radioCount(count) {
-  return count === 1 ? '1 radio' : `${count} radios`
 }

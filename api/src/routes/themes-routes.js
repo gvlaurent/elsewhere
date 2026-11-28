@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { z } from '../config/zod.js';
 import { validate } from '../middlewares/validate.js';
-import { getStationsOfTheme, getThemes } from '../controllers/themes-controller.js';
+import { getThemeStations, getThemes } from '../controllers/themes-controller.js';
 
 // Forme d'un slug, la même que la contrainte CHECK de la table themes
 // (migration 001) : minuscules, chiffres et tirets. Un texte d'une autre
@@ -19,7 +19,7 @@ export function createThemesRoutes() {
   const router = Router();
 
   router.get('/', getThemes);
-  router.get('/:slug/stations', validate({ params: themeParams }), getStationsOfTheme);
+  router.get('/:slug/stations', validate({ params: themeParams }), getThemeStations);
 
   return router;
 }
