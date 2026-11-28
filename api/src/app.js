@@ -7,14 +7,19 @@ import { createRoutes } from './routes/index.js';
 import { notFound } from './middlewares/not-found.js';
 import { errorHandler } from './middlewares/error-handler.js';
 import { createNowPlayingService } from './services/now-playing-service.js';
+import { createIcyClient } from './clients/icy-client.js';
 
 // Fabrique l'application. Reçoit { db }, le pool de connexions à la base :
 // server.js passe celui de la vraie base, un test celui de sa base jetable.
 // db peut manquer pour un test qui ne touche pas la base (santé, 404).
 // Reçoit aussi, en option, nowPlaying : le service du titre en cours
-// (ELS-71) ; un test y passe un service dont le flux est simulé.
+// (ELS-71). Par défaut, createApp le fabrique et lui branche le vrai client
+// ICY ; un test y passe un service dont le flux est simulé.
 // Renvoie l'application Express, prête à être mise à l'écoute.
-export function createApp({ db, nowPlaying = createNowPlayingService() } = {}) {
+export function createApp({
+  db,
+  nowPlaying = createNowPlayingService({ readStreamTitle: createIcyClient().readStreamTitle }),
+} = {}) {
   const app = express();
 
   // Le pool est rangé dans app.locals : les contrôleurs et les middlewares

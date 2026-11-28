@@ -14,6 +14,8 @@ Ce qui était déjà acquis :
 
 Il restait à décider comment l'API lit le flux, quand elle le relit, comment elle se protège, et quelle règle sépare un vrai titre d'un faux.
 
+Cet ADR rend caduque la conséquence de l'ADR-0007 selon laquelle `last_title` reste vide tant qu'aucun ticket ne relève le titre des flux : il est désormais écrit pendant l'écoute.
+
 ## Décision
 
 ### 1. Une route publique, appelée par le lecteur pendant l'écoute
@@ -84,7 +86,7 @@ Le titre accepté est renvoyé sous la forme « Artiste – Titre » (tiret moye
 ## Conséquences
 
 - **Des vrais titres sont refusés exprès** : ceux qui contiennent un mot d'antenne (« Queen - Radio Ga Ga »), un tiret collé ou un « / ». C'est le prix de la règle « jamais de faux titre ».
-- **Un faux titre de forme parfaite passe encore** : « Wild Bill Hickok - Ghost Town Gold », épisode d'un feuilleton sur une radio de parole, ressemble en tout à un morceau. Aucune règle de forme ne le distingue ; le filtre des radios musicales (ELS-22) en écarte la plupart en amont.
+- **Un faux titre de forme parfaite passe encore** : « Wild Bill Hickok - Ghost Town Gold », épisode d'un feuilleton sur une radio de parole, ressemble en tout à un morceau. Aucune règle de forme ne le distingue ; un test fixe ce comportement. Le filtre en amont prévu est le filtre des radios musicales (`isMusicStation`, qui écarte les radios de parole par leurs étiquettes) : **il n'existe encore que dans le script d'enquête d'ELS-5**, pas dans l'importation de l'application. Tant qu'il n'y est pas, une radio de parole importée peut afficher ce genre de faux titre.
 - **HLS et OGG restent sans titre** (environ 13 % des stations testées par ELS-5).
 - **La mémoire des relevés est propre à chaque application** (`createApp` fabrique un service) : les tests ne se gênent pas, et plusieurs machines (si un jour) feraient chacune leurs lectures, au plus une toutes les 25 secondes par station et par machine.
 - **`updated_at` d'une station change à chaque titre écrit** (déclencheur de la migration 001). Une station qui reste sans titre n'est pas réécrite.

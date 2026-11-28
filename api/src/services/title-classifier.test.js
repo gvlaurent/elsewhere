@@ -132,3 +132,20 @@ test('un préfixe d\'annonce suivi de deux-points est retiré, pas un deux-point
   assert.equal(classifyTitle('On Air : Burna Boy - Last Last', 'X'), 'Burna Boy – Last Last');
   assert.equal(classifyTitle('Burna Boy - Ye: Remix', 'X'), 'Burna Boy – Ye: Remix');
 });
+
+test('limite connue : un faux titre de forme parfaite est accepté, faute d\'indice dans le texte', () => {
+  // Faux titre relevé par ELS-5 (tirage 1, ligne 3) : un épisode de
+  // feuilleton sur une radio de parole (« ROKit Radio : Adventure
+  // Stories »). Le texte a exactement la forme d'un morceau : deux parties
+  // avec des lettres, aucun mot d'antenne. La règle l'accepte donc. Le
+  // filtre en amont prévu est le filtre musique (Elsewhere ne propose que
+  // des radios musicales) : il écarterait cette radio de parole par ses
+  // étiquettes. Attention : aujourd'hui il n'existe que dans le script
+  // d'enquête d'ELS-5 (isMusicStation), pas encore dans l'importation.
+  // Ce test fixe le comportement réel, pour qu'un changement de la règle
+  // sur ce cas soit visible (ADR-0010).
+  assert.equal(
+    classifyTitle('Wild Bill Hickok - Ghost Town Gold', 'ROKit Radio : Adventure Stories'),
+    'Wild Bill Hickok – Ghost Town Gold',
+  );
+});

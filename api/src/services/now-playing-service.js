@@ -22,9 +22,10 @@
 //
 // La mémoire des relevés (quelle station a été lue, et quand ; quelle
 // lecture est en cours) vit dans le service fabriqué par
-// createNowPlayingService : createApp en fabrique un par application.
+// createNowPlayingService : createApp en fabrique un par application, et
+// lui branche le client ICY, comme une commande branche le client Radio
+// Browser sur le service d'importation.
 import { HttpError } from '../errors/http-error.js';
-import { createIcyClient } from '../clients/icy-client.js';
 import { findStationForNowPlaying, saveStationTitle } from '../repositories/stations-repository.js';
 import { classifyTitle } from './title-classifier.js';
 import { freshTitle } from './fresh-title.js';
@@ -52,15 +53,17 @@ function toNowPlaying(stationId, lastTitle, lastTitleReadAt, now) {
 }
 
 // Fabrique le service du titre en cours, avec sa mémoire des relevés.
-// Reçoit, en option, ce que les tests remplacent :
-// - readStreamTitle : la lecture du texte d'un flux (par défaut, le
-//   client ICY) ; elle renvoie un texte ou null, et ne rejette jamais ;
+// Reçoit :
+// - readStreamTitle (obligatoire) : la lecture du texte d'un flux, fournie
+//   par createApp (le client ICY) ou simulée par un test ; elle renvoie un
+//   texte ou null, et ne rejette jamais ;
+// et, en option, ce que les tests remplacent :
 // - repositories : findStationForNowPlaying et saveStationTitle ;
 // - clock : une fonction qui renvoie l'instant présent ;
 // - maxConcurrentReads et recheckAfterMs : les deux réglages ci-dessus.
 // Renvoie { getNowPlaying }.
 export function createNowPlayingService({
-  readStreamTitle = createIcyClient().readStreamTitle,
+  readStreamTitle,
   repositories = defaultRepositories,
   clock = () => new Date(),
   maxConcurrentReads = MAX_CONCURRENT_READS,
@@ -69,6 +72,9 @@ export function createNowPlayingService({
   // Identifiant de station → instant (en ms) de son dernier relevé fini,
   // avec ou sans titre. En mémoire : l'API tourne sur une seule machine,
   // et un redémarrage ne coûte qu'une lecture de plus par station.
+  if (typeof readStreamTitle !== 'function') {
+    throw new TypeError('createNowPlayingService : readStreamTitle est obligatoire');
+  }
   const lastReadAt = new Map();
   // Identifiant de station → promesse de la lecture en cours : un second
   // auditeur arrivé pendant la lecture attend la même réponse.

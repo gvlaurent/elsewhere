@@ -18,7 +18,7 @@
 // HLS, OGG, sans ICY, muet, lent, en erreur ou mal formé : il renvoie null
 // (« pas de titre »), jamais une exception qui remonterait en 500.
 import https from 'node:https';
-import { USER_AGENT } from './radio-browser-client.js';
+import { USER_AGENT } from '../config/user-agent.js';
 
 // Délai maximal de toute la lecture (connexion, redirections, son sauté),
 // en millisecondes. Une station envoie son titre dès la connexion, ou

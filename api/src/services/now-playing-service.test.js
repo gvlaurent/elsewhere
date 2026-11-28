@@ -180,3 +180,7 @@ test('chaque service a sa propre mémoire des relevés', async () => {
 
   assert.equal(stream.reads.length, 2);
 });
+
+test('le service exige qu\'on lui fournisse la lecture du flux (createApp branche le client ICY)', () => {
+  assert.throws(() => createNowPlayingService(), TypeError);
+});

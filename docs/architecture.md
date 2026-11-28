@@ -272,7 +272,7 @@ Deux contrôles d'accès se complètent, chacun dans une seule couche :
 
 **Pourquoi ce découpage.** Une règle métier qui change ne touche que le service. Un changement de base ne touche que l'accès aux données. Un service, qui ne connaît pas HTTP, peut se tester sans lancer de serveur.
 
-**Style des nouveaux services** (depuis ELS-19, `moments-service.js`) : chaque fonction reçoit en dernier argument un objet facultatif `{ repositories, now }`, que l'application n'envoie jamais (elle utilise alors les vrais repositories et l'heure réelle) et qu'un test remplit avec des repositories simulés et une heure fixe, pour vérifier les règles métier sans base ; `auth-service.js`, plus ancien, ne suit pas encore ce style.
+**Style des nouveaux services** (depuis ELS-19, `moments-service.js`) : chaque fonction reçoit en dernier argument un objet facultatif `{ repositories, now }`, que l'application n'envoie jamais (elle utilise alors les vrais repositories et l'heure réelle) et qu'un test remplit avec des repositories simulés et une heure fixe, pour vérifier les règles métier sans base ; `auth-service.js`, plus ancien, ne suit pas encore ce style. **Exception : `now-playing-service.js`** (ELS-71) est une fabrique, `createNowPlayingService({ readStreamTitle, repositories, clock })`, parce que le service garde un état en mémoire (dernier relevé de chaque station, lectures en cours, places de lecture) ; `createApp` le fabrique une fois et lui fournit le client ICY. Il reçoit `clock`, une fonction qui donne l'heure, à la place de `now` : une lecture dure jusqu'à 5 secondes, l'heure doit être reprise après.
 
 ### Arborescence
 
@@ -304,7 +304,8 @@ api/src/
 ├── errors/
 │   └── http-error.js         erreur prévue, qui porte son code HTTP
 ├── config/
-│   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici
+│   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici ; pathId, l'identifiant d'une adresse (lieux, stations)
+│   ├── user-agent.js         nom envoyé aux services extérieurs (Radio Browser, serveurs de flux)
 │   ├── session.js            durée de la session, nom et options du cookie
 │   ├── starting-places.js    les 6 lieux de départ, leur fuseau et leurs alias (ELS-22)
 │   ├── starting-places.test.js

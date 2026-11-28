@@ -16,10 +16,8 @@
 // - les stations sont identifiées par stationuuid et cherchées par code pays.
 import { resolveSrv } from 'node:dns/promises';
 import { z } from '../config/zod.js';
-
-// Nom envoyé à Radio Browser à chaque requête. Générique : ni nom de
-// personne, ni adresse e-mail.
-export const USER_AGENT = 'Elsewhere/0.1';
+// Nom envoyé à Radio Browser à chaque requête (générique, voir ce fichier).
+import { USER_AGENT } from '../config/user-agent.js';
 
 // Nom officiel de Radio Browser qui répartit les demandes entre ses
 // serveurs. Utilisé seulement si la recherche DNS n'en trouve aucun.
