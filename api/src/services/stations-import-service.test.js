@@ -32,6 +32,7 @@ function rbStation(n, overrides) {
     state: 'Lagos',
     lastcheckok: 1,
     votes: 0,
+    tags: '',
     ...overrides,
   };
 }
@@ -149,4 +150,75 @@ test('annuaire trop lent : l\'importation abandonne et le cache précédent rest
   );
   const { rows } = await db.query('SELECT count(*) AS total FROM stations');
   assert.equal(rows[0].total, '2');
+});
+
+// Thèmes (ELS-24) : l'importation rattache chaque station gardée aux thèmes
+// que désignent ses étiquettes, dans la même transaction.
+
+// Compte les stations de chaque thème dans la base, thèmes vides exclus.
+async function stationsPerTheme(db) {
+  const { rows } = await db.query(
+    `SELECT t.slug, count(*)::int AS total
+     FROM station_themes st JOIN themes t ON t.id = st.theme_id
+     GROUP BY t.slug ORDER BY t.slug`,
+  );
+  return Object.fromEntries(rows.map((row) => [row.slug, row.total]));
+}
+
+// Fabrique un faux client à partir d'un annuaire donné.
+function clientFor(stationsByCountry) {
+  return { searchStationsByCountry: async (countryCode) => stationsByCountry[countryCode] ?? [] };
+}
+
+test('rattache chaque station gardée à ses thèmes et les compte dans le rapport', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  const client = clientFor({
+    NG: [
+      rbStation(11, { name: 'Afro FM', tags: 'Afrobeats, HIGHLIFE ,news' }),
+      rbStation(12, { name: 'Talk FM', tags: 'news,talk' }),
+      // Écartée (pas en HTTPS) : ses étiquettes ne comptent pas.
+      rbStation(13, { name: 'Old FM', tags: 'highlife', url_resolved: 'http://old.example/' }),
+    ],
+    GH: [rbStation(14, { name: 'Joy FM', countrycode: 'GH', state: 'Accra', tags: 'highife' })],
+  });
+
+  const report = await importStations(db, { client, places: [lagos, accra] });
+
+  assert.deepEqual(await stationsPerTheme(db), { afrobeats: 1, highlife: 2 });
+  // Les 11 thèmes, dans l'ordre de la liste, même vides.
+  assert.equal(report.themes.length, 11);
+  assert.deepEqual(report.themes.slice(0, 2), [
+    { slug: 'afrobeats', name: 'Afrobeats', stations: 1 },
+    { slug: 'highlife', name: 'Highlife', stations: 2 },
+  ]);
+  assert.deepEqual(report.themes.at(-1), { slug: 'fado', name: 'Fado', stations: 0 });
+});
+
+test('une station dont les étiquettes changent perd les thèmes qui ne s\'appliquent plus', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  await importStations(db, {
+    client: clientFor({ NG: [rbStation(21, { name: 'Afro FM', tags: 'afrobeats,jazz' })] }),
+    places: [lagos],
+  });
+  assert.deepEqual(await stationsPerTheme(db), { afrobeats: 1, jazz: 1 });
+
+  await importStations(db, {
+    client: clientFor({ NG: [rbStation(21, { name: 'Afro FM', tags: 'afrobeats,rock' })] }),
+    places: [lagos],
+  });
+
+  assert.deepEqual(await stationsPerTheme(db), { afrobeats: 1, rock: 1 });
+});
+
+test('annuaire en erreur : les thèmes déjà rattachés restent intacts', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  await importStations(db, {
+    client: clientFor({ NG: [rbStation(31, { name: 'Afro FM', tags: 'afrobeats' })] }),
+    places: [lagos],
+  });
+  const broken = { searchStationsByCountry: async () => { throw new RadioBrowserUnavailableError('panne'); } };
+
+  await assert.rejects(importStations(db, { client: broken, places: [lagos] }), RadioBrowserUnavailableError);
+
+  assert.deepEqual(await stationsPerTheme(db), { afrobeats: 1 });
 });

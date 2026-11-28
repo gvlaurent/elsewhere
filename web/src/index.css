@@ -376,3 +376,62 @@ a {
 h1[tabindex='-1']:focus {
   outline: none;
 }
+
+/* Thèmes (maquettes 03 à 05, ELS-24). */
+
+/* Liste des thèmes : des puces qui passent à la ligne. Ce sont des liens de
+   navigation vers la page du thème, pas des filtres. */
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* zone tactile d'au moins 44 px */
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--primaire-clair);
+  color: var(--primaire);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* « ← Thèmes » est un vrai lien (et non un bouton) : pas de soulignement,
+   pour garder l'allure du lien retour des autres écrans. */
+.back-link--anchor {
+  text-decoration: none;
+}
+
+/* Thème vide : le message honnête, puis le thème voisin et son bouton. */
+.empty-card {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #eef0f3;
+  color: var(--texte-secondaire);
+}
+
+.empty-title {
+  margin: 8px 0 0;
+  color: var(--texte);
+  font-weight: 700;
+}
+
+.empty-text {
+  margin: 6px 0 0;
+}
+
+/* Un lien qui a l'allure d'un bouton principal (« Aller au thème… »). */
+.button-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 16px;
+  text-decoration: none;
+}

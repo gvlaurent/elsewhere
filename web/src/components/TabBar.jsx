@@ -1,6 +1,6 @@
 // Rôle : la barre d'onglets en bas de l'écran (composant « Barre d'onglets »
-// des maquettes). Pour l'instant : Lieux et Compte. Thèmes et Passeport
-// s'y ajouteront avec leurs écrans (ELS-19 et suivants).
+// des maquettes). Lieux, Thèmes et Compte sont disponibles ; le passeport
+// s'y ajoutera avec son écran.
 import { NavLink } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { Icon } from './Icon.jsx'
@@ -13,6 +13,8 @@ export function TabBar() {
     // L'onglet Lieux reste actif dans le tableau d'un lieu (/lieux/3),
     // comme sur la maquette 02 : il ne demande pas une adresse exacte.
     { to: '/lieux', label: 'Lieux', icon: 'pin', end: false },
+    // De même, Thèmes reste actif sur la page d'un thème (/themes/highlife).
+    { to: '/themes', label: 'Thèmes', icon: 'music', end: false },
     { to: user ? '/compte' : '/connexion', label: 'Compte', icon: 'user', end: true },
   ]
 

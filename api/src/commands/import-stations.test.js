@@ -19,6 +19,10 @@ const report = {
     { countryCode: 'NG', received: 140, unknownPlace: 100, invalid: 3 },
     { countryCode: 'GH', received: 0, unknownPlace: 0, invalid: 0 },
   ],
+  themes: [
+    { slug: 'highlife', name: 'Highlife', stations: 7 },
+    { slug: 'fado', name: 'Fado', stations: 0 },
+  ],
 };
 
 test('le rapport donne, lieu par lieu, les stations gardées et écartées raison par raison', () => {
@@ -42,4 +46,10 @@ test('le rapport se termine par les totaux', () => {
 
   // 12 gardées ; écartées : 25 (Lagos) + 100 lieu inconnu + 3 invalides.
   assert.match(text, /Total : 12 stations gardées, 128 écartées/);
+});
+
+test('le rapport donne le nombre de stations gardées par thème, thèmes vides compris', () => {
+  const text = formatImportReport(report);
+
+  assert.match(text, /Stations par thème :\n- Highlife : 7\n- Fado : 0/);
 });

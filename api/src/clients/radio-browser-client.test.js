@@ -15,6 +15,7 @@ const lagosStation = {
   state: 'Lagos',
   lastcheckok: 1,
   votes: 12,
+  tags: 'afrobeats,lagos',
   champ_inutile: 'retiré',
 };
 
@@ -59,6 +60,7 @@ test('searchStationsByCountry demande les stations du pays et garde les champs u
       state: 'Lagos',
       lastcheckok: 1,
       votes: 12,
+      tags: 'afrobeats,lagos',
     },
   ]);
 });

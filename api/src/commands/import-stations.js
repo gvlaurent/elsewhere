@@ -5,9 +5,10 @@
 //
 // Elle importe les stations des lieux de départ (config/starting-places.js)
 // depuis Radio Browser, puis affiche ce qu'elle a gardé et écarté, avec la
-// raison. Elle ne contient aucune règle : elle branche le vrai client de
-// l'annuaire et le vrai pool de la base sur le service d'importation, puis
-// met son rapport en forme. La tâche de chaque nuit (ELS-37) appellera le
+// raison, et combien de stations porte chaque thème (ELS-24). Elle ne
+// contient aucune règle : elle branche le vrai client de l'annuaire et le
+// vrai pool de la base sur le service d'importation, puis met son rapport
+// en forme. La tâche de chaque nuit (ELS-37) appellera le
 // même service.
 import { createPool } from '../db/pool.js';
 import { createRadioBrowserClient } from '../clients/radio-browser-client.js';
@@ -16,10 +17,10 @@ import { STARTING_PLACES } from '../config/starting-places.js';
 import { DISCARD_REASONS } from '../services/station-selection.js';
 
 // Met en forme le rapport du service pour le terminal.
-// Reçoit le rapport { places, countries } de importStations.
-// Renvoie un texte de plusieurs lignes : une par lieu, une par pays, puis
-// les totaux.
-export function formatImportReport({ places, countries }) {
+// Reçoit le rapport { places, countries, themes } de importStations.
+// Renvoie un texte de plusieurs lignes : une par lieu, une par pays, une
+// par thème, puis les totaux.
+export function formatImportReport({ places, countries, themes }) {
   const lines = ['Stations par lieu :'];
   let totalKept = 0;
   let totalDiscarded = 0;
@@ -43,6 +44,11 @@ export function formatImportReport({ places, countries }) {
       `- ${country.countryCode} : ${country.received} reçues de Radio Browser, ` +
         `${country.unknownPlace} lieu inconnu, ${country.invalid} invalides`,
     );
+  }
+
+  lines.push('', 'Stations par thème :');
+  for (const theme of themes) {
+    lines.push(`- ${theme.name} : ${theme.stations}`);
   }
 
   lines.push('', `Total : ${totalKept} stations gardées, ${totalDiscarded} écartées.`);

@@ -12,6 +12,8 @@ import { NotFoundPage } from './pages/NotFoundPage.jsx'
 import { PlaceBoardPage } from './pages/PlaceBoardPage.jsx'
 import { PlacesPage } from './pages/PlacesPage.jsx'
 import { RegisterPage } from './pages/RegisterPage.jsx'
+import { ThemePage } from './pages/ThemePage.jsx'
+import { ThemesPage } from './pages/ThemesPage.jsx'
 
 // Ne reçoit rien ; renvoie l'écran de l'adresse actuelle.
 function App() {
@@ -25,6 +27,8 @@ function App() {
         <Route path="inscription" element={<RegisterPage />} />
         <Route path="connexion" element={<LoginPage />} />
         <Route path="compte" element={<AccountPage />} />
+        <Route path="themes" element={<ThemesPage />} />
+        <Route path="themes/:slug" element={<ThemePage />} />
         {/* « * » attrape toute adresse qui n'a pas d'écran. */}
         <Route path="*" element={<NotFoundPage />} />
       </Route>

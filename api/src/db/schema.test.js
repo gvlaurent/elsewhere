@@ -160,9 +160,8 @@ test('un lieu qui porte encore des stations ne peut pas être supprimé', requir
 test('un moment relié à un thème en garde aussi le nom', requiresDatabase, async (t) => {
   const db = await startTestDatabase(t);
   const { stationId, userId } = await insertPlaceStationAndMember(db);
-  const theme = await db.query(
-    `INSERT INTO themes (slug, name) VALUES ('highlife', 'Highlife') RETURNING id`,
-  );
+  // Le thème vient de la liste fermée remplie par la migration 003.
+  const theme = await db.query(`SELECT id FROM themes WHERE slug = 'highlife'`);
 
   await assert.rejects(
     insertMoment(db, { userId, stationId, themeId: theme.rows[0].id, themeName: null }),

@@ -14,7 +14,9 @@ Le vocabulaire du projet. Les termes sont en français ; la colonne « Dans le c
 | Flux | `stream` | Le son en direct d'une station, lu par le navigateur sans passer par l'API. |
 | Titre en cours | `last_title` (station) | Dernier artiste et morceau lus dans les métadonnées du flux d'une station, gardés seulement s'ils sont classés lisibles, avec l'heure de cette lecture (`last_title_read_at`). Affiché s'il a moins de 5 minutes, sinon « titre indisponible ». Jamais inventé. |
 | Titre gardé | `track_title` (moment) | Copie du titre en cours au moment où le membre garde un moment. Vide si le titre était indisponible : on ne le complète jamais après coup. |
-| Thème | `theme` | Genre musical d'une liste fermée (cumbia, highlife, rock turc). Une station peut en avoir plusieurs. |
+| Thème | `theme` | Genre musical d'une liste fermée de 11 thèmes (cumbia, highlife, fado…), rangée dans `config/themes.js`. Une station peut en avoir plusieurs. |
+| Étiquette | `tags` | Mot libre qu'une station porte dans l'annuaire (« highlife », « news »). Une station reçoit un thème si l'une de ses étiquettes est exactement l'une de celles du thème, sans tenir compte des majuscules ni des espaces autour. |
+| Thème voisin | `neighbor` | Thème proposé quand un thème n'a aucune radio, à la place d'une station au hasard. Si le voisin est vide aussi, on prend le sien, sans boucler ; si aucun n'a de radio, rien n'est proposé. |
 | Membre | `user` (rôle `member`) | Auditeur qui a créé un compte. On écoute sans compte ; le compte n'est demandé que pour garder quelque chose. |
 | Admin | `user` (rôle `admin`) | Membre qui entretient le catalogue : il masque ou réactive les stations signalées. |
 | Consentement | `consent` (envoi), `consent_at` (base) | Accord que le nouveau membre donne lui-même, en cochant une case jamais pré-cochée, à la conservation de son e-mail, de la date de cet accord, puis de ses moments et de ses listes (C2). Sa date est prise par le serveur. Aucune question sur l'origine. |

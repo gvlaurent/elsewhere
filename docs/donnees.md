@@ -1,8 +1,8 @@
 # Données d'Elsewhere : MCD, MLD et dictionnaire
 
-État au 28 novembre 2026 (ELS-17). Ce document décrit la base PostgreSQL d'Elsewhere, du modèle conceptuel au script SQL. Il suit l'arbitrage du 11 novembre (ELS-63, `docs/prd.md` section 7) : **9 tables** pour le métier, dont deux liaisons plusieurs à plusieurs, plus une table technique, `sessions` (ELS-17).
+État au 28 novembre 2026 (ELS-24). Ce document décrit la base PostgreSQL d'Elsewhere, du modèle conceptuel au script SQL. Il suit l'arbitrage du 11 novembre (ELS-63, `docs/prd.md` section 7) : **9 tables** pour le métier, dont deux liaisons plusieurs à plusieurs, plus une table technique, `sessions` (ELS-17).
 
-Les scripts qui créent la base sont [`001_initial_schema.sql`](../api/src/db/migrations/001_initial_schema.sql) (les 9 tables) et [`002_sessions.sql`](../api/src/db/migrations/002_sessions.sql) (les sessions), dans `api/src/db/migrations/`. En cas d'écart, ce sont eux qui font foi, et ce document est corrigé.
+Les scripts qui créent la base sont [`001_initial_schema.sql`](../api/src/db/migrations/001_initial_schema.sql) (les 9 tables) et [`002_sessions.sql`](../api/src/db/migrations/002_sessions.sql) (les sessions), dans `api/src/db/migrations/`. [`003_themes.sql`](../api/src/db/migrations/003_themes.sql) remplit la liste fermée des 11 thèmes (ELS-24). En cas d'écart, ce sont eux qui font foi, et ce document est corrigé.
 
 ## Pourquoi ce document
 
@@ -227,7 +227,7 @@ Le **déclencheur** (*trigger*) `stations_set_updated_at` est une fonction que P
 | slug | text | oui | unique ; minuscules, chiffres et tirets | Nom dans les URL (`rock-turc`) |
 | name | text | oui | unique | Nom affiché (Rock turc) |
 
-La liste des thèmes sera remplie par une migration, avec la story F2 : c'est une liste fermée, que l'administrateur ne modifie pas depuis l'application.
+La migration 003 remplit cette liste fermée pour l'entrée par thème (F2, ELS-24). Elle n'est pas modifiable depuis l'application. Les étiquettes Radio Browser et le voisin de chaque thème vivent dans `api/src/config/themes.js` : ce sont des réglages, pas des données ; la base ne garde que le slug et le nom, référencés par les stations et les moments ([ADR-0008](adr/0008-liste-fermee-des-themes.md)).
 
 ### station_themes : liaison stations ↔ thèmes (F2)
 
@@ -235,6 +235,8 @@ La liste des thèmes sera remplie par une migration, avec la story F2 : c'est un
 | --- | --- | --- | --- | --- |
 | station_id | integer | oui | clé primaire avec theme_id ; → stations, effacée avec elle | Station |
 | theme_id | integer | oui | → themes, effacée avec lui | Thème |
+
+Cette table est remplie par `npm run stations:import` : chaque station gardée y est reliée aux thèmes que désignent ses étiquettes Radio Browser, et perd ceux qui ne s'appliquent plus ([ADR-0008](adr/0008-liste-fermee-des-themes.md)).
 
 ### moments : les moments gardés (F5, F6)
 

@@ -54,3 +54,4 @@ Un `state` rempli qui ne correspond à aucun alias reste un refus : on ne se rab
 - Le compte « lieu inconnu » montre qu'un alias manque. Le 28/11/2026, **aucune** station du Sénégal n'a de champ `state` rempli : avec la région seule, Dakar n'avait aucune station. C'est ce qui a motivé le repli sur le nom de la station.
 - Le repli sur le nom peut se tromper dans un cas rare : une station sans région, dont le nom cite une ville sans y émettre. Le risque est accepté : la station reste dans le bon pays, et un auditeur peut la signaler (C8).
 - Mesure du point ouvert d'ELS-6 (essai du 28/11/2026, 6 lieux) : sur 255 stations en ligne rattachées à un lieu, 75 n'ont qu'un flux en `http://`, soit environ **30 % de stations illisibles** dans une page HTTPS.
+- **L'importation remplit aussi les thèmes** des stations gardées, d'après leurs étiquettes Radio Browser, dans la même transaction (ELS-24) : voir l'[ADR-0008](0008-liste-fermee-des-themes.md).

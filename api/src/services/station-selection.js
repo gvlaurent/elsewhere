@@ -102,7 +102,8 @@ function streamKey(url) {
 // Renvoie {
 //   places : pour chaque lieu, dans le même ordre, { place, kept, discarded },
 //     où kept est la liste des stations à enregistrer, au format de la base
-//     ({ externalId, name, streamUrl, homepageUrl }), et discarded le nombre
+//     ({ externalId, name, streamUrl, homepageUrl }, plus leurs étiquettes
+//     brutes « tags »), et discarded le nombre
 //     de stations écartées par raison (une clé par raison de DISCARD_REASONS) ;
 //   countries : pour chaque pays, { countryCode, received, unknownPlace, invalid } }.
 export function selectStations(stationsByCountry, places) {
@@ -174,6 +175,9 @@ export function selectStations(stationsByCountry, places) {
         name,
         streamUrl: stream.href,
         homepageUrl: parseWebUrl(station.homepage)?.href ?? null,
+        // Étiquettes brutes, transmises telles quelles : le tri ne les lit
+        // pas, l'importation en tire les thèmes (ELS-24).
+        tags: station.tags,
       });
     }
   }
