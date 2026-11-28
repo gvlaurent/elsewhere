@@ -3,7 +3,8 @@
 // sur place au moment gardé, le titre ou « Titre indisponible », le thème
 // d'entrée s'il existe, et la suppression avec confirmation.
 import { useEffect, useRef, useState } from 'react'
-import { deleteMoment } from '../api/passport-api.js'
+import { deleteMoment } from '../api/moments-api.js'
+import { useSessionExpired } from '../hooks/use-session-expired.js'
 import { formatMomentLocalTime } from '../time/moment-time.js'
 import { FormAlert } from './FormAlert.jsx'
 import { Icon } from './Icon.jsx'
@@ -22,6 +23,7 @@ export function MomentRow({ moment, onDeleted }) {
   // Le focus ne bouge qu'après un geste de la personne, jamais au premier
   // affichage de la liste.
   const hasActedRef = useRef(false)
+  const onSessionExpired = useSessionExpired()
   const time = formatMomentLocalTime(localTime)
 
   // Accessibilité : la question remplace le bouton « Supprimer », qui
@@ -50,6 +52,13 @@ export function MomentRow({ moment, onDeleted }) {
       // onglet). Le but est atteint, on le retire de la liste.
       if (deleteError.status === 404) {
         onDeleted(id)
+        return
+      }
+      // 401 : la session a expiré. Le moment est toujours là, mais l'écran
+      // ne doit plus rien montrer de privé : la garde MembersOnly affiche
+      // le message de connexion, comme à l'ouverture.
+      if (deleteError.status === 401) {
+        onSessionExpired()
         return
       }
       // Sinon il existe toujours : on le dit, au lieu de le cacher.

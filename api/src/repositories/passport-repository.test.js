@@ -54,9 +54,18 @@ test('listCountriesOfUser groupe les moments par pays, du pays le plus récemmen
   const countries = await listCountriesOfUser(db, julien.id);
 
   assert.deepEqual(countries, [
-    { countryCode: 'NG', countryName: 'Nigeria', momentCount: 2, lastKeptAt: new Date('2026-11-27T10:00:00Z') },
-    { countryCode: 'SN', countryName: 'Sénégal', momentCount: 1, lastKeptAt: new Date('2026-11-25T10:00:00Z') },
-    { countryCode: 'PT', countryName: 'Portugal', momentCount: 1, lastKeptAt: new Date('2026-11-01T10:00:00Z') },
+    {
+      countryCode: 'NG', countryName: 'Nigeria', momentCount: 2,
+      lastKeptAt: new Date('2026-11-27T10:00:00Z'), lastLocalTime: '2026-11-27T10:00:00',
+    },
+    {
+      countryCode: 'SN', countryName: 'Sénégal', momentCount: 1,
+      lastKeptAt: new Date('2026-11-25T10:00:00Z'), lastLocalTime: '2026-11-25T10:00:00',
+    },
+    {
+      countryCode: 'PT', countryName: 'Portugal', momentCount: 1,
+      lastKeptAt: new Date('2026-11-01T10:00:00Z'), lastLocalTime: '2026-11-01T10:00:00',
+    },
   ]);
 });
 
@@ -72,6 +81,18 @@ test('listCountriesOfUser garde le nom de pays du moment le plus récent, une se
   assert.equal(countries.length, 1);
   assert.equal(countries[0].countryName, 'Türkiye');
   assert.equal(countries[0].momentCount, 2);
+});
+
+test('listCountriesOfUser donne l\'heure sur place du dernier moment, sans fuseau', requiresDatabase, async (t) => {
+  const { db, julien, insertMoment } = await setup(t);
+  const id = await insertMoment(julien.id, { countryCode: 'MX', countryName: 'Mexique', keptAt: '2026-11-28T03:30:00Z' });
+  // 3 h 30 UTC = 21 h 30 la veille à Mexico : c'est le jour vécu sur place
+  // qui compte, pas celui de l'appareil ni de UTC.
+  await db.query("UPDATE moments SET local_time = '2026-11-27T21:30:00' WHERE id = $1", [id]);
+
+  const [mexico] = await listCountriesOfUser(db, julien.id);
+
+  assert.equal(mexico.lastLocalTime, '2026-11-27T21:30:00');
 });
 
 test('listCountriesOfUser renvoie une liste vide pour un membre sans moment', requiresDatabase, async (t) => {

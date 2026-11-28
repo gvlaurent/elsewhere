@@ -16,28 +16,19 @@
 // Toutes les requêtes sont paramétrées ($1, $2…) : les valeurs voyagent à
 // part du texte SQL et ne sont jamais lues comme du SQL.
 
-// Colonnes d'un moment renvoyées au reste de l'API : exactement le format
-// de GET /api/moments (voir PUBLIC_COLUMNS dans moments-repository.js et
-// ADR-0009), pour que l'interface affiche un moment de la même façon
-// partout. Sans user_id. local_time part en texte ISO sans fuseau, pour
-// que pg ne le décale pas dans le fuseau du serveur.
-const MOMENT_COLUMNS = `
-  id,
-  station_id AS "stationId",
-  theme_id AS "themeId",
-  station_name AS "stationName",
-  place_name AS "placeName",
-  country_code AS "countryCode",
-  country_name AS "countryName",
-  theme_name AS "themeName",
-  track_title AS "trackTitle",
-  kept_at AS "keptAt",
-  to_char(local_time, 'YYYY-MM-DD"T"HH24:MI:SS') AS "localTime"`;
+// Colonnes d'un moment : celles de moments-repository.js, importées et non
+// recopiées. Un moment du passeport a ainsi exactement le format de
+// GET /api/moments (ADR-0009), et l'interface l'affiche de la même façon
+// partout.
+import { PUBLIC_COLUMNS } from './moments-repository.js';
 
 // Liste les pays du passeport d'un membre : la requête groupée par pays,
 // preuve du ticket ELS-20. Reçoit db et l'identifiant du membre. Renvoie
-// [{ countryCode, countryName, momentCount, lastKeptAt }], du pays le plus
-// récemment visité au plus ancien ; un tableau vide s'il n'a rien gardé.
+// [{ countryCode, countryName, momentCount, lastKeptAt, lastLocalTime }],
+// du pays le plus récemment visité au plus ancien ; un tableau vide s'il
+// n'a rien gardé. lastKeptAt est l'instant du dernier moment (pour trier),
+// lastLocalTime son heure sur place, en texte sans fuseau (pour afficher
+// le jour vécu là-bas, comme les moments).
 export async function listCountriesOfUser(db, userId) {
   const { rows } = await db.query(
     // GROUP BY country_code : une ligne par pays, quel que soit le nombre
@@ -51,6 +42,10 @@ export async function listCountriesOfUser(db, userId) {
     // pas perdre de précision : ::int le ramène à un nombre, sans risque à
     // l'échelle des moments d'un membre.
     //
+    // lastLocalTime suit le même principe que le nom : l'heure sur place du
+    // moment le plus récent, mise en texte par to_char pour que pg ne la
+    // décale pas dans le fuseau du serveur.
+    //
     // Le tri sur max(kept_at) met en tête le pays visité en dernier ;
     // country_code départage deux pays au même instant, pour un ordre
     // toujours identique.
@@ -58,7 +53,9 @@ export async function listCountriesOfUser(db, userId) {
        country_code AS "countryCode",
        (array_agg(country_name ORDER BY kept_at DESC, id DESC))[1] AS "countryName",
        count(*)::int AS "momentCount",
-       max(kept_at) AS "lastKeptAt"
+       max(kept_at) AS "lastKeptAt",
+       (array_agg(to_char(local_time, 'YYYY-MM-DD"T"HH24:MI:SS') ORDER BY kept_at DESC, id DESC))[1]
+         AS "lastLocalTime"
      FROM moments
      WHERE user_id = $1
      GROUP BY country_code
@@ -78,7 +75,7 @@ export async function listMomentsOfUserInCountry(db, { userId, countryCode }) {
     // d'un autre membre donne simplement zéro ligne. L'index
     // moments_user_id_kept_at_idx (migration 001) sert le filtre par membre
     // et le tri ; le pays est un filtre de plus sur ces quelques lignes.
-    `SELECT ${MOMENT_COLUMNS}
+    `SELECT ${PUBLIC_COLUMNS}
      FROM moments
      WHERE user_id = $1 AND country_code = $2
      ORDER BY kept_at DESC, id DESC`,

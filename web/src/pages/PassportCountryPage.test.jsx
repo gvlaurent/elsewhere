@@ -45,6 +45,9 @@ describe("Écran d'un pays du passeport", () => {
     expect(within(older).queryByText(/Thème d’entrée/)).not.toBeInTheDocument()
 
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Passeport' })).toHaveAttribute('href', '/passeport')
+    // Accessibilité : le titre du pays reçoit le focus, le lecteur d'écran
+    // annonce le nouvel écran (comme le tableau d'un lieu).
+    expect(screen.getByRole('heading', { level: 1, name: 'Nigeria' })).toHaveFocus()
   })
 
   it('supprime un moment seulement après confirmation, puis le retire de la liste', async () => {
@@ -131,5 +134,35 @@ describe("Écran d'un pays du passeport", () => {
     expect(await screen.findByText(/Connectez-vous pour retrouver vos moments/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription')
     expect(callsTo(fetchMock, 'GET', '/passport/NG')).toHaveLength(0)
+  })
+
+  it('session expirée à l\'ouverture (401) : le message de connexion, rien de privé', async () => {
+    stubApi({
+      ...CONNECTED,
+      'GET /passport/NG': { status: 401, body: { error: { message: 'Connexion requise', details: [] } } },
+    })
+    renderApp('/passeport/NG')
+
+    expect(await screen.findByText(/Connectez-vous pour retrouver vos moments/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/connexion')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('session expirée pendant une suppression (401) : le même message de connexion, et plus aucun moment affiché', async () => {
+    stubApi({
+      ...CONNECTED,
+      'GET /passport/NG': { status: 200, body: NIGERIA },
+      'DELETE /moments/12': { status: 401, body: { error: { message: 'Connexion requise', details: [] } } },
+    })
+    const user = userEvent.setup()
+    renderApp('/passeport/NG')
+
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le moment Cool FM' }))
+    await user.click(screen.getByRole('button', { name: 'Oui, supprimer' }))
+
+    expect(await screen.findByText(/Connectez-vous pour retrouver vos moments/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription')
+    expect(screen.queryByText('Cool FM')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

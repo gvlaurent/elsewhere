@@ -17,8 +17,9 @@ import { listCountriesOfUser, listMomentsOfUserInCountry } from '../repositories
 const defaultRepositories = { listCountriesOfUser, listMomentsOfUserInCountry };
 
 // Renvoie le passeport d'un membre. Reçoit db et l'identifiant du membre.
-// Renvoie [{ countryCode, countryName, momentCount, lastKeptAt }], du pays
-// le plus récemment visité au plus ancien ; vide s'il n'a rien gardé.
+// Renvoie [{ countryCode, countryName, momentCount, lastKeptAt,
+// lastLocalTime }], du pays le plus récemment visité au plus ancien ; vide
+// s'il n'a rien gardé.
 export async function getPassport(db, userId, { repositories = defaultRepositories } = {}) {
   return repositories.listCountriesOfUser(db, userId);
 }

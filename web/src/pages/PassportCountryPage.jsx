@@ -2,15 +2,16 @@
 // l'adresse /passeport/:countryCode. Les moments du membre dans ce pays,
 // du plus récent au plus ancien, chacun supprimable après confirmation.
 // Privé : sans compte, rien n'est montré ni demandé à l'API.
-import { useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useParams } from 'react-router'
 import { getPassportCountry } from '../api/passport-api.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
-import { MembersOnly, SignInRequired } from '../components/MembersOnly.jsx'
+import { MembersOnly } from '../components/MembersOnly.jsx'
 import { MomentRow } from '../components/MomentRow.jsx'
-import { useApiData } from '../hooks/use-api-data.js'
-import { formatMomentCount } from '../time/moment-time.js'
+import { useMemberData } from '../hooks/use-member-data.js'
+import { useRemovableMoments } from '../hooks/use-removable-moments.js'
+import { formatMomentCount } from './passport-text.js'
 
 const TITLE = 'Passeport'
 const NOT_IN_PASSPORT = 'Pays absent de votre passeport'
@@ -30,13 +31,19 @@ export function PassportCountryPage() {
 // puis le chargement, l'erreur, ou les moments.
 function CountryContent() {
   const { countryCode } = useParams()
-  const { status, data, error, retry } = useApiData(getPassportCountry, countryCode)
-  // Les moments supprimés pendant la visite : retirés de la liste sans
-  // recharger la page. Les identifiants sont uniques pour tous les pays.
-  const [removedIds, setRemovedIds] = useState([])
-  const visible = (data?.moments ?? []).filter((moment) => !removedIds.includes(moment.id))
+  const { status, data, error, retry } = useMemberData(getPassportCountry, countryCode)
+  // Les moments supprimés pendant la visite sont retirés de la liste. Les
+  // identifiants sont uniques pour tous les pays.
+  const { visible, remove } = useRemovableMoments(data?.moments)
+  const headingRef = useRef(null)
 
-  if (status === 'error' && error.status === 401) return <SignInRequired title={TITLE} />
+  // Accessibilité : à l'ouverture d'un pays (ou au passage à un autre), le
+  // focus va sur le titre, comme dans le tableau d'un lieu : le lecteur
+  // d'écran annonce le nouvel écran. Le titre est le même élément du
+  // chargement aux moments, il garde donc le focus.
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [countryCode])
 
   // 404 : aucun moment du membre dans ce pays ; 400 ou adresse mal formée
   // (refusée sans requête par passport-api.js) : pareil pour la personne.
@@ -54,7 +61,11 @@ function CountryContent() {
         Passeport
       </Link>
       <header className="screen-header">
-        <h1>{heading}</h1>
+        {/* tabIndex -1 : le titre peut recevoir le focus par le code, sans
+            devenir une étape de la touche Tab. */}
+        <h1 ref={headingRef} tabIndex={-1}>
+          {heading}
+        </h1>
         {isAbsent && (
           <p className="lead">
             Vous n’avez gardé aucun moment dans ce pays. <Link to="/passeport">Retour au passeport</Link>
@@ -70,7 +81,7 @@ function CountryContent() {
         <CountryMoments
           countryName={data.country.countryName}
           moments={visible}
-          onDeleted={(id) => setRemovedIds((ids) => [...ids, id])}
+          onDeleted={remove}
         />
       )}
     </>

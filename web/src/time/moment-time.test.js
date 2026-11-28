@@ -1,7 +1,7 @@
 // Tests des textes de date d'un moment : l'heure locale gardée par le
-// serveur, recopiée telle quelle, et le nombre de moments.
+// serveur, recopiée telle quelle, sans fuseau.
 import { describe, expect, it } from 'vitest'
-import { formatMomentCount, formatMomentLocalTime } from './moment-time.js'
+import { formatMomentLocalDate, formatMomentLocalTime } from './moment-time.js'
 
 describe('formatMomentLocalTime', () => {
   it("écrit l'heure locale du moment à la française, sans la décaler", () => {
@@ -16,9 +16,9 @@ describe('formatMomentLocalTime', () => {
   })
 })
 
-describe('formatMomentCount', () => {
-  it('accorde « moment » au nombre', () => {
-    expect(formatMomentCount(1)).toBe('1 moment')
-    expect(formatMomentCount(3)).toBe('3 moments')
+describe('formatMomentLocalDate', () => {
+  it("écrit le jour vécu sur place, sans fuseau", () => {
+    expect(formatMomentLocalDate('2026-11-26T23:00:00')).toBe('26 novembre 2026')
+    expect(formatMomentLocalDate('n\'importe quoi')).toBeNull()
   })
 })

@@ -75,8 +75,14 @@ test('le passeport range les pays du plus récemment visité au plus ancien, ave
 
   assert.equal(response.status, 200);
   assert.deepEqual(response.json.countries, [
-    { countryCode: 'NG', countryName: 'Nigeria', momentCount: 2, lastKeptAt: '2026-11-27T10:00:00.000Z' },
-    { countryCode: 'SN', countryName: 'Sénégal', momentCount: 1, lastKeptAt: '2026-11-25T10:00:00.000Z' },
+    {
+      countryCode: 'NG', countryName: 'Nigeria', momentCount: 2,
+      lastKeptAt: '2026-11-27T10:00:00.000Z', lastLocalTime: '2026-11-27T10:00:00',
+    },
+    {
+      countryCode: 'SN', countryName: 'Sénégal', momentCount: 1,
+      lastKeptAt: '2026-11-25T10:00:00.000Z', lastLocalTime: '2026-11-25T10:00:00',
+    },
   ]);
 });
 
@@ -94,10 +100,11 @@ test('un pays renvoie ses moments du plus récent au plus ancien, au format de G
   assert.equal(response.status, 200);
   assert.deepEqual(response.json.country, { countryCode: 'NG', countryName: 'Nigeria' });
   assert.deepEqual(response.json.moments.map((m) => m.id), [newer, older]);
-  assert.deepEqual(Object.keys(response.json.moments[0]).sort(), [
-    'countryCode', 'countryName', 'id', 'keptAt', 'localTime', 'placeName',
-    'stationId', 'stationName', 'themeId', 'themeName', 'trackTitle',
-  ]);
+  // Même format que GET /api/moments : on compare avec un moment de cette
+  // route-là, plutôt qu'avec une liste écrite à la main.
+  const fromMoments = await sendRequest(url('/api/moments'), { cookie: julien.cookie });
+  assert.deepEqual(Object.keys(response.json.moments[0]), Object.keys(fromMoments.json.moments[0]));
+  assert.deepEqual(response.json.moments[0], fromMoments.json.moments.find((m) => m.id === newer));
   assert.equal(response.json.moments[0].placeName, 'Abuja');
   assert.equal(response.json.moments[0].trackTitle, null);
   assert.deepEqual(lowercase.json, response.json);
@@ -133,4 +140,30 @@ test('un membre B ne voit jamais les pays ni les moments d\'un membre A', requir
   const senegalForAminata = await sendRequest(url('/api/passport/SN'), { cookie: aminata.cookie });
   assert.equal(senegalForAminata.status, 200);
   assert.equal(senegalForAminata.json.moments.length, 1);
+});
+
+test('A et B ont des moments dans le même pays : chacun ne voit et ne compte que les siens', requiresDatabase, async (t) => {
+  const { db, url } = await startPassportApi(t);
+  const aminata = await signUp(url, 'aminata@example.com');
+  const julien = await signUp(url, 'julien@example.com');
+  const ofAminata = [
+    await insertMoment(db, aminata.id, { countryCode: 'SN', countryName: 'Sénégal', keptAt: '2026-11-20T10:00:00Z' }),
+    await insertMoment(db, aminata.id, { countryCode: 'SN', countryName: 'Sénégal', keptAt: '2026-11-28T10:00:00Z' }),
+  ];
+  const ofJulien = await insertMoment(db, julien.id, { countryCode: 'SN', countryName: 'Sénégal', keptAt: '2026-11-25T10:00:00Z' });
+
+  const passportOfJulien = await sendRequest(url('/api/passport'), { cookie: julien.cookie });
+  const senegalOfJulien = await sendRequest(url('/api/passport/SN'), { cookie: julien.cookie });
+  const passportOfAminata = await sendRequest(url('/api/passport'), { cookie: aminata.cookie });
+  const senegalOfAminata = await sendRequest(url('/api/passport/SN'), { cookie: aminata.cookie });
+
+  // Le compte et la date du dernier moment ne mêlent jamais les deux membres.
+  assert.deepEqual(passportOfJulien.json.countries.map((c) => [c.countryCode, c.momentCount, c.lastKeptAt]), [
+    ['SN', 1, '2026-11-25T10:00:00.000Z'],
+  ]);
+  assert.deepEqual(senegalOfJulien.json.moments.map((m) => m.id), [ofJulien]);
+  assert.deepEqual(passportOfAminata.json.countries.map((c) => [c.countryCode, c.momentCount, c.lastKeptAt]), [
+    ['SN', 2, '2026-11-28T10:00:00.000Z'],
+  ]);
+  assert.deepEqual(senegalOfAminata.json.moments.map((m) => m.id), [ofAminata[1], ofAminata[0]]);
 });

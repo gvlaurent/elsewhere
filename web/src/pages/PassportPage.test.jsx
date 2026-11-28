@@ -10,8 +10,16 @@ const CONNECTED = { 'GET /auth/me': { status: 200, body: { user: MEMBER } } }
 
 const PASSPORT = {
   countries: [
-    { countryCode: 'NG', countryName: 'Nigeria', momentCount: 2, lastKeptAt: '2026-11-27T10:00:00.000Z' },
-    { countryCode: 'SN', countryName: 'Sénégal', momentCount: 1, lastKeptAt: '2026-11-25T10:00:00.000Z' },
+    // 27 novembre à 3 h UTC, mais 26 novembre au soir sur place : le
+    // passeport écrit le jour vécu sur place, comme les moments.
+    {
+      countryCode: 'NG', countryName: 'Nigeria', momentCount: 2,
+      lastKeptAt: '2026-11-27T03:00:00.000Z', lastLocalTime: '2026-11-26T23:00:00',
+    },
+    {
+      countryCode: 'SN', countryName: 'Sénégal', momentCount: 1,
+      lastKeptAt: '2026-11-25T10:00:00.000Z', lastLocalTime: '2026-11-25T10:00:00',
+    },
   ],
 }
 
@@ -26,7 +34,7 @@ describe('Écran Passeport', () => {
     const links = within(screen.getByRole('list', { name: 'Pays de mon passeport' })).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/passeport/NG', '/passeport/SN'])
     expect(links[0]).toHaveTextContent('Nigeria')
-    expect(links[0]).toHaveTextContent('2 moments')
+    expect(links[0]).toHaveTextContent('2 moments · dernier le 26 novembre 2026')
     expect(links[1]).toHaveTextContent('1 moment')
     expect(screen.getByRole('link', { name: 'Tous mes moments' })).toHaveAttribute('href', '/moments')
     // L'onglet Passeport est actif.

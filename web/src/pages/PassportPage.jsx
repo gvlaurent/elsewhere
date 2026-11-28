@@ -7,15 +7,12 @@ import { getPassport } from '../api/passport-api.js'
 import { EmptyMoments } from '../components/EmptyMoments.jsx'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
-import { MembersOnly, SignInRequired } from '../components/MembersOnly.jsx'
-import { useApiData } from '../hooks/use-api-data.js'
-import { formatMomentCount } from '../time/moment-time.js'
+import { MembersOnly } from '../components/MembersOnly.jsx'
+import { useMemberData } from '../hooks/use-member-data.js'
+import { formatMomentLocalDate } from '../time/moment-time.js'
+import { formatMomentCount } from './passport-text.js'
 
 const TITLE = 'Passeport'
-
-// « 27 novembre 2026 » : le jour du dernier moment, à l'heure de
-// l'appareil (comme la date du consentement dans AccountPage).
-const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 
 // Ne reçoit rien. Renvoie l'écran du passeport, ou le message « connectez-
 // vous » sans compte.
@@ -27,14 +24,11 @@ export function PassportPage() {
   )
 }
 
-// Le passeport d'un membre connecté. Composant à part : useApiData appelle
-// l'API dès son affichage, ce qui ne doit arriver qu'avec une session.
+// Le passeport d'un membre connecté. Composant à part : useMemberData
+// appelle l'API dès son affichage, ce qui ne doit arriver qu'avec une
+// session. Une session expirée (401) est confiée à MembersOnly.
 function PassportContent() {
-  const { status, data: countries, error, retry } = useApiData(getPassport)
-
-  // Session expirée entre-temps : l'API répond 401, on affiche le même
-  // message que sans compte.
-  if (status === 'error' && error.status === 401) return <SignInRequired title={TITLE} />
+  const { status, data: countries, error, retry } = useMemberData(getPassport)
 
   return (
     <>
@@ -69,9 +63,11 @@ function CountryList({ countries }) {
               </span>
               <span className="place-card__text">
                 <span className="place-card__name">{country.countryName}</span>
+                {/* Le jour vécu sur place lors du dernier moment, comme
+                    l'heure des moments, et non le jour de l'appareil. */}
                 <span className="place-card__meta">
                   {formatMomentCount(country.momentCount)} · dernier le{' '}
-                  {DATE_FORMAT.format(new Date(country.lastKeptAt))}
+                  {formatMomentLocalDate(country.lastLocalTime)}
                 </span>
               </span>
               <Icon name="chevron" />

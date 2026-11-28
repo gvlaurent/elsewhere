@@ -7,9 +7,8 @@ import { Navigate } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { FormAlert } from '../components/FormAlert.jsx'
 import { Icon } from '../components/Icon.jsx'
+import { formatLongDate } from '../time/long-date.js'
 
-// « 11 novembre 2026 » : la date lisible en français, à l'heure du navigateur.
-const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 
 // Ne reçoit rien. Renvoie la page du compte ; mène à la connexion si
 // personne n'est connecté (y compris juste après la déconnexion).
@@ -49,7 +48,7 @@ export function AccountPage() {
         <h2 id="account-data">Mes données</h2>
         <p className="note">
           <Icon name="info" size={16} />
-          Consentement donné le {DATE_FORMAT.format(new Date(user.consentAt))}.
+          Consentement donné le {formatLongDate(new Date(user.consentAt))}.
         </p>
       </section>
 

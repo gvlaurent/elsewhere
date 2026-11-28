@@ -3,16 +3,16 @@
 // au plus ancien (GET /api/moments) : c'est là qu'on retrouve un titre
 // entendu il y a sept jours. Même ligne de moment que l'écran d'un pays.
 // Privé : sans compte, rien n'est montré ni demandé à l'API.
-import { useState } from 'react'
 import { Link } from 'react-router'
-import { getMoments } from '../api/passport-api.js'
+import { getMoments } from '../api/moments-api.js'
 import { EmptyMoments } from '../components/EmptyMoments.jsx'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
-import { MembersOnly, SignInRequired } from '../components/MembersOnly.jsx'
+import { MembersOnly } from '../components/MembersOnly.jsx'
 import { MomentRow } from '../components/MomentRow.jsx'
-import { useApiData } from '../hooks/use-api-data.js'
-import { formatMomentCount } from '../time/moment-time.js'
+import { useMemberData } from '../hooks/use-member-data.js'
+import { useRemovableMoments } from '../hooks/use-removable-moments.js'
+import { formatMomentCount } from './passport-text.js'
 
 const TITLE = 'Mes moments'
 
@@ -30,13 +30,9 @@ export function MomentsPage() {
 // <h1> du chargement à la liste (le lecteur d'écran ne perd pas sa place),
 // puis le chargement, l'erreur, ou la liste.
 function MomentsContent() {
-  const { status, data: moments, error, retry } = useApiData(getMoments)
-  // Les moments supprimés pendant la visite : retirés de la liste sans
-  // recharger toute la page.
-  const [removedIds, setRemovedIds] = useState([])
-  const visible = (moments ?? []).filter((moment) => !removedIds.includes(moment.id))
-
-  if (status === 'error' && error.status === 401) return <SignInRequired title={TITLE} />
+  const { status, data: moments, error, retry } = useMemberData(getMoments)
+  // Les moments supprimés pendant la visite sont retirés de la liste.
+  const { visible, remove } = useRemovableMoments(moments)
 
   return (
     <>
@@ -57,7 +53,7 @@ function MomentsContent() {
       {status === 'loading' && <p role="status">Chargement…</p>}
       {status === 'error' && <LoadError error={error} onRetry={retry} />}
       {status === 'success' && (
-        <MomentList moments={visible} onDeleted={(id) => setRemovedIds((ids) => [...ids, id])} />
+        <MomentList moments={visible} onDeleted={remove} />
       )}
     </>
   )
