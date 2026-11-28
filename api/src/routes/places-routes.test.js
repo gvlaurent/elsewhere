@@ -115,7 +115,7 @@ test('GET /api/places/:id/stations d\'un lieu inconnu : 404', requiresDatabase, 
 test('GET /api/places/:id/stations refuse un identifiant qui n\'est pas un entier positif (400)', requiresDatabase, async (t) => {
   const { url } = await startPlacesApi(t);
 
-  for (const id of ['abc', '0', '-3', '1.5', '1%20OR%201=1', '2147483648']) {
+  for (const id of ['abc', '0', '-3', '1.5', '1%20OR%201=1', '2147483648', '1e3', '0x10', '%201']) {
     const response = await sendRequest(url(`/api/places/${id}/stations`));
     assert.equal(response.status, 400, `identifiant ${id}`);
     assert.equal(response.json.error.message, 'Requête invalide');

@@ -369,3 +369,10 @@ a {
 .note + .card-list {
   margin-top: 12px;
 }
+
+/* Un titre qui reçoit le focus par le code (tabIndex -1, PlaceBoardPage)
+   n'est pas un élément interactif : pas de contour, le lecteur d'écran
+   l'annonce quand même. */
+h1[tabindex='-1']:focus {
+  outline: none;
+}
