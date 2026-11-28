@@ -36,7 +36,7 @@ function fakeRepositories({ station = COOL_FM, theme = null, deleted = true, cre
   };
   const repositories = {
     findStationWithPlace: record('findStationWithPlace', () => station),
-    findThemeById: record('findThemeById', () => theme),
+    findThemeBySlug: record('findThemeBySlug', () => theme),
     createMoment: record('createMoment', (db, moment) => {
       if (createError) throw createError;
       return { id: 1, ...moment };
@@ -57,13 +57,13 @@ async function assertHttpError(promise, status, message) {
   });
 }
 
-test('keepMoment sans thème copie la station, le lieu et le titre récent', async () => {
+test('keepMoment sans thème copie la station, le lieu et le titre vu s\'il est le titre frais', async () => {
   const { repositories, calls } = fakeRepositories();
 
-  await keepMoment(DB, 42, { stationId: 7 }, { repositories, now: NOW });
+  await keepMoment(DB, 42, { stationId: 7, seenTitle: 'Fela Kuti - Zombie' }, { repositories, now: NOW });
 
   assert.deepEqual(calls.findStationWithPlace, [DB, 7]);
-  assert.equal(calls.findThemeById, undefined);
+  assert.equal(calls.findThemeBySlug, undefined);
   // La station lue voyage en un seul objet : ses copies (nom, lieu, pays)
   // et son fuseau vont toujours ensemble.
   assert.deepEqual(calls.createMoment, [DB, {
@@ -75,12 +75,12 @@ test('keepMoment sans thème copie la station, le lieu et le titre récent', asy
   }]);
 });
 
-test('keepMoment avec un thème copie aussi son nom', async () => {
+test('keepMoment avec un thème, reçu par son slug, copie aussi son nom', async () => {
   const { repositories, calls } = fakeRepositories({ theme: { id: 3, name: 'Highlife' } });
 
-  await keepMoment(DB, 42, { stationId: 7, themeId: 3 }, { repositories, now: NOW });
+  await keepMoment(DB, 42, { stationId: 7, themeSlug: 'highlife' }, { repositories, now: NOW });
 
-  assert.deepEqual(calls.findThemeById, [DB, 3]);
+  assert.deepEqual(calls.findThemeBySlug, [DB, 'highlife']);
   assert.deepEqual(calls.createMoment[1].theme, { id: 3, name: 'Highlife' });
 });
 
@@ -96,7 +96,7 @@ test('un titre lu il y a plus de 5 minutes n\'est pas gardé', async () => {
   const station = { ...COOL_FM, lastTitleReadAt: new Date('2026-11-28T20:24:00Z') }; // il y a 6 min
   const { repositories, calls } = fakeRepositories({ station });
 
-  await keepMoment(DB, 42, { stationId: 7 }, { repositories, now: NOW });
+  await keepMoment(DB, 42, { stationId: 7, seenTitle: 'Fela Kuti - Zombie' }, { repositories, now: NOW });
 
   assert.equal(calls.createMoment[1].trackTitle, null);
 });
@@ -124,15 +124,59 @@ test('une station masquée par un admin : même 404, rien n\'est enregistré', a
   assert.equal(calls.createMoment, undefined);
 });
 
-test('un thème inconnu : 404, rien n\'est enregistré', async () => {
+test('un thème hors de la liste fermée : 404 sans même lire la base', async () => {
+  const { repositories, calls } = fakeRepositories({ theme: { id: 3, name: 'Polka' } });
+
+  await assertHttpError(
+    keepMoment(DB, 42, { stationId: 7, themeSlug: 'polka' }, { repositories, now: NOW }),
+    404,
+    'Thème introuvable',
+  );
+  assert.equal(calls.findThemeBySlug, undefined);
+  assert.equal(calls.createMoment, undefined);
+});
+
+test('un thème de la liste absent de la base : 404, rien n\'est enregistré', async () => {
   const { repositories, calls } = fakeRepositories({ theme: null });
 
   await assertHttpError(
-    keepMoment(DB, 42, { stationId: 7, themeId: 99 }, { repositories, now: NOW }),
+    keepMoment(DB, 42, { stationId: 7, themeSlug: 'highlife' }, { repositories, now: NOW }),
     404,
     'Thème introuvable',
   );
   assert.equal(calls.createMoment, undefined);
+});
+
+// Jamais de faux titre en différé (ELS-26) : le navigateur dit quel titre il
+// affichait (seenTitle). Le serveur ne garde le titre que s'il est égal à
+// celui qu'il lit lui-même, encore frais : le navigateur ne peut pas en
+// imposer un.
+test('un titre vu différent du titre frais n\'est pas gardé', async () => {
+  const { repositories, calls } = fakeRepositories();
+
+  await keepMoment(DB, 42, { stationId: 7, seenTitle: 'Titre inventé' }, { repositories, now: NOW });
+
+  assert.equal(calls.createMoment[1].trackTitle, null);
+});
+
+test('sans titre vu (le navigateur affichait « titre indisponible »), aucun titre n\'est gardé', async () => {
+  const { repositories, calls } = fakeRepositories();
+
+  await keepMoment(DB, 42, { stationId: 7, seenTitle: null }, { repositories, now: NOW });
+  const withNull = calls.createMoment[1].trackTitle;
+  await keepMoment(DB, 42, { stationId: 7 }, { repositories, now: NOW });
+
+  assert.equal(withNull, null);
+  assert.equal(calls.createMoment[1].trackTitle, null);
+});
+
+test('un titre vu égal à un titre devenu trop vieux n\'est pas gardé', async () => {
+  const station = { ...COOL_FM, lastTitleReadAt: new Date('2026-11-28T20:24:00Z') }; // il y a 6 min
+  const { repositories, calls } = fakeRepositories({ station });
+
+  await keepMoment(DB, 42, { stationId: 7, seenTitle: 'Fela Kuti - Zombie' }, { repositories, now: NOW });
+
+  assert.equal(calls.createMoment[1].trackTitle, null);
 });
 
 // Course rare : la station ou le thème est supprimé entre sa lecture et
@@ -159,7 +203,7 @@ test('thème supprimé entre la lecture et l\'enregistrement : 404 Thème introu
   });
 
   await assertHttpError(
-    keepMoment(DB, 42, { stationId: 7, themeId: 3 }, { repositories, now: NOW }),
+    keepMoment(DB, 42, { stationId: 7, themeSlug: 'highlife' }, { repositories, now: NOW }),
     404,
     'Thème introuvable',
   );

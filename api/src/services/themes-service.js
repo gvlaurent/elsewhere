@@ -31,7 +31,8 @@ export async function listThemes(db) {
 // Renvoie { theme, stations, neighbor } :
 // - theme : { slug, name, stationCount } ;
 // - stations : [{ id, name, streamUrl, homepageUrl, placeName, countryName,
-//   title }], title valant null quand il est « indisponible » ;
+//   timezone, title }], title valant null quand il est « indisponible » ;
+//   le fuseau du lieu sert au lecteur, qui affiche l'heure locale (ELS-25) ;
 // - neighbor : { slug, name, stationCount } si le thème n'a aucune station
 //   et qu'un thème de sa chaîne de voisins en a, sinon null.
 // Lève une HttpError 404 si le slug n'est pas dans la liste fermée.
