@@ -435,3 +435,216 @@ h1[tabindex='-1']:focus {
   margin-top: 16px;
   text-decoration: none;
 }
+
+/* Lecteur (maquettes 04, 06, 07 et 08, ELS-25, ELS-26). */
+
+/* Bouton rond de lecture d'une ligne de station et du mini-lecteur :
+   48 px, au-delà des 44 px de zone tactile. */
+.play-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primaire);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+/* Mini-lecteur collé au-dessus de la barre d'onglets. */
+.mini-player {
+  position: fixed;
+  bottom: 81px; /* hauteur de la barre d'onglets */
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 24px);
+  max-width: 406px;
+  padding: 8px 10px 8px 12px;
+  transform: translateX(-50%);
+  border: 1px solid #e3e1dc;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgb(27 36 48 / 12%);
+}
+
+/* Avec le mini-lecteur, le bas de l'écran lui laisse aussi la place. */
+.app-shell:has(.mini-player) .screen {
+  padding-bottom: 184px;
+}
+
+.mini-player__link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  color: var(--texte);
+  text-decoration: none;
+}
+
+.mini-player__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-player__detail {
+  overflow: hidden;
+  color: var(--texte-secondaire);
+  font-size: 14px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Écran Lecteur (maquette 06). */
+.player-art {
+  display: grid;
+  place-items: center;
+  height: 200px;
+  margin-bottom: 20px;
+  border-radius: 20px;
+  background: var(--primaire-clair);
+  color: var(--primaire);
+}
+
+.now-playing {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid #e3e1dc;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.now-playing__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.now-playing__title .icon {
+  flex: none;
+  color: var(--primaire);
+}
+
+/* Sans titre : écrit en italique, avec une icône d'information, pas
+   seulement en gris (RGAA 3.1). */
+.now-playing--missing .now-playing__title {
+  font-style: italic;
+}
+
+.now-playing--missing .now-playing__title .icon {
+  color: var(--texte-secondaire);
+}
+
+.now-playing__age {
+  margin: 6px 0 0;
+  color: var(--texte-secondaire);
+  font-size: 14px;
+}
+
+.player-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  margin-top: 20px;
+}
+
+.player-toggle {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primaire);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.player-next {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--texte);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.player-state {
+  margin: 8px 0 0;
+  color: var(--texte-secondaire);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Flux en panne (maquette 07) et son bloqué : cause, puis les actions. */
+.player-problem {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--erreur);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.player-problem p {
+  margin: 0;
+}
+
+.player-problem .player-problem__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--erreur);
+  font-weight: 700;
+}
+
+.player-problem__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* Garder ce moment (maquettes 06 et 08). */
+.keep-moment {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.keep-moment__status {
+  margin: 0;
+  font-weight: 600;
+}
+
+.keep-moment .empty-card {
+  margin-top: 0;
+}
+
+.keep-moment__login {
+  margin-top: 12px;
+}
+
+.pending-moment {
+  margin: 12px 0 0;
+}

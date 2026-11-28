@@ -2,13 +2,16 @@
 // stations du thème, de tous les lieux, avec leur lieu et leur titre. Pour
 // un thème vide, le message honnête de la maquette 05 et un lien vers le
 // thème voisin proposé par l'API, jamais une station au hasard.
-// La lecture et « radio suivante » viendront avec ELS-25.
+// Chaque station a son bouton de lecture (ELS-25) : la liste d'entrée est
+// ce thème, et « Radio suivante » restera dans ses stations.
+import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { getThemeStations } from '../api/themes-api.js'
 import { useApiData } from '../hooks/use-api-data.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { StationRow } from '../components/StationRow.jsx'
+import { themeEntry } from '../player/entry-list.js'
 import { describePlaces, formatRadioCount, ofTheme } from './theme-text.js'
 
 // Ne reçoit rien : le slug est lu dans l'adresse (/themes/:slug).
@@ -42,6 +45,9 @@ export function ThemePage() {
 // que les renvoie l'API. Renvoie l'en-tête et la liste des stations, ou le
 // message du thème vide.
 function ThemeContent({ theme, stations, neighbor }) {
+  // La liste d'entrée du lecteur : les stations de ce thème, dans l'ordre
+  // de l'écran, avec le slug du thème (thème d'entrée d'un moment).
+  const entry = useMemo(() => themeEntry(theme, stations), [theme, stations])
   if (stations.length === 0) return <EmptyTheme theme={theme} neighbor={neighbor} />
 
   return (
@@ -59,7 +65,7 @@ function ThemeContent({ theme, stations, neighbor }) {
       {/* StationRow rend lui-même son élément de liste (<li>). */}
       <ul className="card-list" aria-label={`Radios du thème ${theme.name}`}>
         {stations.map((station) => (
-          <StationRow key={station.id} station={station} />
+          <StationRow key={station.id} station={station} entry={entry} />
         ))}
       </ul>
     </>

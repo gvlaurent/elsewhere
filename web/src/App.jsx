@@ -9,6 +9,7 @@ import { Layout } from './components/Layout.jsx'
 import { AccountPage } from './pages/AccountPage.jsx'
 import { LoginPage } from './pages/LoginPage.jsx'
 import { NotFoundPage } from './pages/NotFoundPage.jsx'
+import { PlayerPage } from './pages/PlayerPage.jsx'
 import { PlaceBoardPage } from './pages/PlaceBoardPage.jsx'
 import { PlacesPage } from './pages/PlacesPage.jsx'
 import { RegisterPage } from './pages/RegisterPage.jsx'
@@ -29,6 +30,7 @@ function App() {
         <Route path="compte" element={<AccountPage />} />
         <Route path="themes" element={<ThemesPage />} />
         <Route path="themes/:slug" element={<ThemePage />} />
+        <Route path="lecteur" element={<PlayerPage />} />
         {/* « * » attrape toute adresse qui n'a pas d'écran. */}
         <Route path="*" element={<NotFoundPage />} />
       </Route>
