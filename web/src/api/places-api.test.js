@@ -28,10 +28,18 @@ describe('places-api', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/places/4/stations')
   })
 
-  it("getPlaceBoard encode l'identifiant venu de l'adresse et laisse remonter l'erreur", async () => {
-    const fetchMock = stubFetch(400, { error: { message: 'Requête invalide', details: [] } })
+  it("getPlaceBoard refuse sans requête un identifiant qui n'est pas fait de chiffres", async () => {
+    const fetchMock = stubFetch(200, {})
 
-    await expect(getPlaceBoard('a/b')).rejects.toBeInstanceOf(ApiError)
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/places/a%2Fb/stations')
+    for (const id of ['..', 'abc', '1e3', ' 1', 'a/b']) {
+      await expect(getPlaceBoard(id)).rejects.toMatchObject({ status: 404, message: 'Lieu introuvable' })
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("getPlaceBoard laisse remonter l'erreur de l'API", async () => {
+    stubFetch(404, { error: { message: 'Lieu introuvable', details: [] } })
+
+    await expect(getPlaceBoard('99')).rejects.toBeInstanceOf(ApiError)
   })
 })

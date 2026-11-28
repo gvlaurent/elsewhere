@@ -20,6 +20,8 @@ L'interface n'avait qu'une page d'accueil. Les écrans de compte (inscription, c
 
 **4. Une organisation de `web/src` par rôle** : `api/` (appels à l'API), `auth/` (état de connexion), `components/` (morceaux réutilisés : champ de formulaire, barre d'onglets…), `forms/` (règles communes aux formulaires), `pages/` (un écran par fichier). Les tests sont à côté du fichier testé.
 
+*Ajout du 28 novembre 2026 (ELS-23)* : deux dossiers rejoignent la liste. `hooks/` range les crochets React communs à plusieurs écrans et sans thème propre, comme `useApiData` (chargement, erreur, nouvel essai) : un crochet n'est pas un appel à l'API, il reçoit la fonction de `api/` qu'il doit lancer. `time/` range ce qui touche à l'heure locale d'un lieu : son calcul (`local-time.js`), le crochet qui la renouvelle chaque minute (`use-current-minute.js`) et la ligne qui la montre avec le nombre de radios (`place-summary.js`). Un crochet propre à un thème reste dans le dossier de ce thème, comme `useAuth` dans `auth/` ou `useCurrentMinute` dans `time/`. `components/` ne garde que des composants React.
+
 **5. Les tests de l'interface avec Vitest et Testing Library**, dans un faux navigateur (jsdom). Ils vérifient ce que voit et fait la personne (étiquettes, messages, clavier), avec une fausse API : ils ne demandent ni serveur ni base, et tournent en CI dans le job « Interface ».
 
 ## Options écartées
