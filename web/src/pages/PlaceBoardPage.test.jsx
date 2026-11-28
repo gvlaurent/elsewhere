@@ -3,7 +3,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderApp, stubApi } from '../test-utils.jsx'
+import { callsTo, renderApp, stubApi } from '../test-utils.jsx'
 
 const DAKAR = { id: 1, name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar' }
 const BOARD = {
@@ -52,11 +52,23 @@ describe('Tableau du direct', () => {
     expect(screen.getByRole('link', { name: 'Voir les lieux en direct' })).toHaveAttribute('href', '/lieux')
   })
 
-  it("traite une adresse au format faux (400) comme un lieu inconnu", async () => {
-    stubApi({ 'GET /places/abc/stations': { status: 400, body: { error: { message: 'Requête invalide', details: [] } } } })
-    renderApp('/lieux/abc')
+  it("affiche « Lieu introuvable » sans appeler l'API pour une adresse qui n'est pas faite de chiffres", async () => {
+    const fetchMock = stubApi()
+    renderApp('/lieux/..%2F1')
 
     expect(await screen.findByRole('heading', { name: 'Lieu introuvable' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/places'))).toHaveLength(0)
+  })
+
+  it('garde un titre pendant le chargement, puis donne le focus au titre du lieu', async () => {
+    const fetchMock = stubApi({ 'GET /places/1/stations': { status: 200, body: BOARD } })
+    renderApp('/lieux/1')
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Tableau du direct' })).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Dakar' })
+    // Le lecteur d'écran annonce le lieu ouvert, comme une nouvelle page.
+    expect(heading).toHaveFocus()
+    expect(callsTo(fetchMock, 'GET', '/places/1/stations')).toHaveLength(1)
   })
 
   it('annonce le chargement, puis une panne avec un bouton pour réessayer', async () => {
