@@ -240,6 +240,21 @@ describe('Lecteur', () => {
     expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
   })
 
+  it("un flux en direct qui s'arrête (le serveur de la radio coupe) est une panne : connexion coupée", async () => {
+    stubAudio()
+    stubDakar()
+    const user = userEvent.setup()
+    renderApp('/lieux/3')
+
+    await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
+    soundArrives()
+    await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
+    fireEvent(theAudio(), new Event('ended'))
+
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(/La connexion à cette radio a été coupée/)).toBeInTheDocument()
+  })
+
   it('son bloqué par le navigateur : message clair et bouton pour relancer', async () => {
     const blocked = Object.assign(new Error('play() refusé'), { name: 'NotAllowedError' })
     const { play } = stubAudio({ playError: blocked })

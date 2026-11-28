@@ -153,6 +153,12 @@ export function PlayerProvider({ children }) {
     fail(MEDIA_ERROR_CAUSES[audioRef.current.error?.code] ?? 'unsupported')
   }
 
+  // Un flux en direct ne finit jamais de lui-même : s'il s'arrête, c'est
+  // que le serveur de la radio a coupé la connexion.
+  function handleEnded() {
+    if (streamActiveRef.current) fail('network')
+  }
+
   // Pause venue d'ailleurs que nos boutons : écran verrouillé, casque,
   // appel entrant. On le reflète dans l'écran. La vérification de
   // audio.paused écarte une pause passagère pendant un changement de flux.
@@ -197,6 +203,7 @@ export function PlayerProvider({ children }) {
         onPlaying={handlePlaying}
         onWaiting={handleWaiting}
         onError={handleError}
+        onEnded={handleEnded}
         onPause={handlePause}
       />
     </PlayerContext.Provider>
