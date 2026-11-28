@@ -435,3 +435,116 @@ h1[tabindex='-1']:focus {
   margin-top: 16px;
   text-decoration: none;
 }
+
+/* Passeport et moments (maquettes 10 et 11, ELS-20). */
+
+/* La carte d'un pays reprend celle des lieux (place-card). */
+.passport-list {
+  margin-bottom: 16px;
+}
+
+/* « Tous mes moments » : un lien à l'allure de bouton secondaire. */
+.button-secondary.button-link {
+  min-height: 48px;
+}
+
+/* Une ligne de moment : badge, texte, puis l'action de suppression. */
+.moment-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid #e3e1dc;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.moment-row__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--primaire-clair);
+  color: var(--primaire);
+}
+
+.moment-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.moment-row__station {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.moment-row__meta,
+.moment-row__title {
+  margin: 0;
+  color: var(--texte-secondaire);
+}
+
+.moment-row__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Sans titre : en toutes lettres, en italique, avec une icône (RGAA 3.1). */
+.moment-row__title--missing {
+  font-style: italic;
+}
+
+/* « Supprimer » : discret, mais une vraie zone tactile de 44 px. */
+.moment-row__delete {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--erreur);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.moment-row__confirm p {
+  margin: 8px 0;
+  color: var(--texte);
+  font-weight: 600;
+}
+
+.moment-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.moment-row__actions button {
+  padding: 0 16px;
+}
+
+/* Bouton d'une action qui efface : rouge, texte blanc (contraste ≈ 6,5:1). */
+.button-danger {
+  min-height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: var(--erreur);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button-danger[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: wait;
+}

@@ -1,6 +1,6 @@
 // Rôle : la barre d'onglets en bas de l'écran (composant « Barre d'onglets »
-// des maquettes). Lieux, Thèmes et Compte sont disponibles ; le passeport
-// s'y ajoutera avec son écran.
+// des maquettes). Lieux, Thèmes, Passeport et Compte, dans l'ordre des
+// maquettes.
 import { NavLink } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { Icon } from './Icon.jsx'
@@ -15,6 +15,9 @@ export function TabBar() {
     { to: '/lieux', label: 'Lieux', icon: 'pin', end: false },
     // De même, Thèmes reste actif sur la page d'un thème (/themes/highlife).
     { to: '/themes', label: 'Thèmes', icon: 'music', end: false },
+    // Passeport reste actif dans un pays (/passeport/NG). Sans compte, il
+    // mène quand même à l'écran, qui invite à se connecter.
+    { to: '/passeport', label: 'Passeport', icon: 'book', end: false },
     { to: user ? '/compte' : '/connexion', label: 'Compte', icon: 'user', end: true },
   ]
 
