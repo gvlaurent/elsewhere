@@ -47,9 +47,10 @@ describe("Page d'un thème", () => {
     expect(screen.getByText('2 radios, à Accra et à Lagos')).toBeInTheDocument()
     const rows = within(screen.getByRole('list', { name: 'Radios du thème Highlife' })).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
-    expect(within(rows[0]).getByText('Joy FM · Accra')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Joy FM')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Accra, Ghana')).toBeInTheDocument()
     expect(within(rows[0]).getByText('Amakye Dede – Iron Boy')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('Cool FM · Lagos')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Lagos, Nigeria')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Titre indisponible')).toBeInTheDocument()
     // Aucune promesse sur ce qui joue « en ce moment » : on compte les radios du thème.
     expect(screen.queryByText(/en ce moment/)).not.toBeInTheDocument()
@@ -80,7 +81,7 @@ describe("Page d'un thème", () => {
     // Le lien mène bien au voisin, qui se charge à son tour.
     await user.click(link)
     expect(await screen.findByRole('heading', { level: 1, name: 'Arabesk' })).toBeInTheDocument()
-    expect(screen.getByText('Arabesk FM · Istanbul')).toBeInTheDocument()
+    expect(screen.getByText('Istanbul, Turquie')).toBeInTheDocument()
     expect(callsTo(fetchMock, 'GET', '/themes/arabesk/stations')).toHaveLength(1)
   })
 

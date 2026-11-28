@@ -265,111 +265,98 @@ a {
   font-weight: 600;
 }
 
-/* Les thèmes sont des liens de navigation, et non des filtres temporaires. */
-.chip-list {
+/* Lieux et tableau du direct (maquettes 01 et 02, ELS-23). */
+.section h2#places-title {
+  font-size: 20px;
+}
+
+.card-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 12px 0 0;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.chip {
-  display: inline-flex;
+.place-card,
+.station-row {
+  display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--primaire-clair);
-  color: var(--primaire);
+  gap: 14px;
+  min-height: 72px;
+  padding: 12px 16px;
+  border: 1px solid #e3e1dc;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.place-card {
+  color: var(--texte);
+  font-weight: 400;
   text-decoration: none;
 }
 
-.chip:hover {
-  background: #d7e4f8;
-}
-
-/* Les radios restent une liste lisible, séparée par de fins repères. */
-.station-list {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.station-list li {
-  border-bottom: 1px solid #e3e1dc;
-}
-
-.station-list li:first-child {
-  border-top: 1px solid #e3e1dc;
-}
-
-.station-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 0;
-}
-
-.station-mark {
+.place-card__badge,
+.station-row__badge {
   display: grid;
   flex: none;
-  width: 40px;
-  height: 40px;
   place-items: center;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--primaire-clair);
   color: var(--primaire);
 }
 
-.station-mark--muted {
-  color: var(--texte-secondaire);
-}
-
-.station-text {
+.place-card__text,
+.station-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-.station-name {
+.place-card__name,
+.station-row__name {
   margin: 0;
+  font-size: 18px;
   font-weight: 600;
 }
 
-.station-title {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 5px 0 0;
+.place-card__meta,
+.station-row__place,
+.station-row__title {
+  margin: 0;
   color: var(--texte-secondaire);
-  font-size: 14px;
-  overflow-wrap: anywhere;
 }
 
-.station-title .icon {
-  flex: none;
-  margin-top: 1px;
+.station-row__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.back-link--anchor {
-  text-decoration: none;
-}
-
-.station-title--missing {
+/* Sans titre : le texte est écrit en italique, avec une icône d'information,
+   et le badge passe au gris. Jamais seulement une couleur (RGAA 3.1). */
+.station-row__title--missing {
   font-style: italic;
 }
 
-/* Erreur de chargement d'un écran, avec « Réessayer ». */
+.station-row--no-title .station-row__badge {
+  background: #efeeea;
+  color: var(--texte-secondaire);
+}
+
 .load-error {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-top: 20px;
 }
 
 .button-secondary {
   min-height: 48px;
-  padding: 0 20px;
   border: 2px solid var(--primaire);
   border-radius: 12px;
   background: var(--surface);
@@ -379,26 +366,46 @@ a {
   cursor: pointer;
 }
 
-/* Un lien qui a l'allure d'un bouton principal (« Aller au thème… »). */
-.button-link {
+.note + .card-list {
+  margin-top: 12px;
+}
+
+/* Thèmes (maquettes 03 à 05, ELS-24). */
+
+/* Liste des thèmes : des puces qui passent à la ligne. Ce sont des liens de
+   navigation vers la page du thème, pas des filtres. */
+.chip-list {
   display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  margin-top: 16px;
+  min-height: 44px; /* zone tactile d'au moins 44 px */
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--primaire-clair);
+  color: var(--primaire);
+  font-weight: 500;
   text-decoration: none;
 }
 
-/* Thème vide (maquette 05) : le message honnête, puis le thème voisin. */
-.card {
-  border: 1px solid #e3e1dc;
-  border-radius: 12px;
-  background: var(--surface);
+/* « ← Thèmes » est un vrai lien (et non un bouton) : pas de soulignement,
+   pour garder l'allure du lien retour des autres écrans. */
+.back-link--anchor {
+  text-decoration: none;
 }
 
+/* Thème vide : le message honnête, puis le thème voisin et son bouton. */
 .empty-card {
   margin-top: 20px;
   padding: 14px 16px;
-  border: 0;
+  border-radius: 12px;
   background: #eef0f3;
   color: var(--texte-secondaire);
 }
@@ -413,13 +420,11 @@ a {
   margin: 6px 0 0;
 }
 
-.neighbor-card {
+/* Un lien qui a l'allure d'un bouton principal (« Aller au thème… »). */
+.button-link {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 15px 17px;
-}
-
-.neighbor-card p {
-  margin: 0;
+  justify-content: center;
+  margin-top: 16px;
+  text-decoration: none;
 }

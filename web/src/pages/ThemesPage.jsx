@@ -21,7 +21,7 @@ export function ThemesPage() {
 
       {themes.status === 'loading' && <p role="status">Chargement…</p>}
       {themes.status === 'error' && <LoadError error={themes.error} onRetry={themes.retry} />}
-      {themes.status === 'ready' && (
+      {themes.status === 'success' && (
         <section className="section" aria-labelledby="all-themes">
           <h2 id="all-themes">Tous les thèmes</h2>
           <ul className="chip-list" aria-labelledby="all-themes">

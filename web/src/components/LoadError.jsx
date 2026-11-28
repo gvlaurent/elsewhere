@@ -1,13 +1,15 @@
-// Rôle : message d'un écran dont les données n'ont pas pu être chargées
-// (API en panne, réseau coupé), avec un bouton pour réessayer.
+// Rôle : l'état « erreur » d'un écran qui n'a pas pu lire l'API : la cause
+// et une action pour réessayer (maquettes, « messages d'erreur qui donnent
+// la cause et une action »).
+import { FormAlert } from './FormAlert.jsx'
 
-// Reçoit l'erreur (une ApiError, dont le message est déjà lisible) et la
-// fonction à appeler pour réessayer. Renvoie le message et le bouton.
+// Reçoit error (une ApiError, dont le message est déjà écrit pour la
+// personne) et onRetry, appelé au clic sur « Réessayer ». Renvoie le message
+// annoncé aux lecteurs d'écran (role="alert") et le bouton.
 export function LoadError({ error, onRetry }) {
   return (
     <div className="load-error">
-      {/* role="alert" : le lecteur d'écran annonce le message dès qu'il paraît. */}
-      <p className="form-alert" role="alert">{error.message}</p>
+      <FormAlert message={error.message} />
       <button type="button" className="button-secondary" onClick={onRetry}>
         Réessayer
       </button>

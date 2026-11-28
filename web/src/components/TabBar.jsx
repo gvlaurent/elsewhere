@@ -10,10 +10,11 @@ import { Icon } from './Icon.jsx'
 export function TabBar() {
   const { user } = useAuth()
   const tabs = [
-    // end : « Lieux » n'est actif que sur l'accueil lui-même. Sans end,
-    // « Thèmes » reste actif sur la page d'un thème (/themes/highlife).
-    { to: '/', label: 'Lieux', icon: 'pin', end: true },
-    { to: '/themes', label: 'Thèmes', icon: 'music' },
+    // L'onglet Lieux reste actif dans le tableau d'un lieu (/lieux/3),
+    // comme sur la maquette 02 : il ne demande pas une adresse exacte.
+    { to: '/lieux', label: 'Lieux', icon: 'pin', end: false },
+    // De même, Thèmes reste actif sur la page d'un thème (/themes/highlife).
+    { to: '/themes', label: 'Thèmes', icon: 'music', end: false },
     { to: user ? '/compte' : '/connexion', label: 'Compte', icon: 'user', end: true },
   ]
 

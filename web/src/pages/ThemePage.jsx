@@ -15,22 +15,27 @@ const PLACES_FORMAT = new Intl.ListFormat('fr', { style: 'long', type: 'conjunct
 
 // Ne reçoit rien : le slug est lu dans l'adresse (/themes/:slug).
 // Renvoie la page du thème, son chargement, son erreur, ou « Thème
-// introuvable » si l'API répond 404.
+// introuvable ».
 export function ThemePage() {
   const { slug } = useParams()
-  const page = useApiData(getThemeStations, slug)
+  const { status, data, error, retry } = useApiData(getThemeStations, slug)
+  // 404 : le thème n'est pas dans la liste ; 400 : l'adresse ne contient
+  // pas un slug valable. Dans les deux cas, aucun thème à montrer.
+  const isUnknown = status === 'error' && (error.status === 404 || error.status === 400)
 
   return (
     <>
+      {/* Un vrai lien vers la liste, et non « page précédente » : un thème
+          ouvert directement (lien partagé) ramène aussi aux thèmes. */}
       <Link className="back-link back-link--anchor" to="/themes">
         <Icon name="back" />
         Thèmes
       </Link>
 
-      {page.status === 'loading' && <p role="status">Chargement…</p>}
-      {page.status === 'error' && page.error.status === 404 && <UnknownTheme />}
-      {page.status === 'error' && page.error.status !== 404 && <LoadError error={page.error} onRetry={page.retry} />}
-      {page.status === 'ready' && <ThemeContent {...page.data} />}
+      {status === 'loading' && <p role="status">Chargement…</p>}
+      {isUnknown && <UnknownTheme />}
+      {status === 'error' && !isUnknown && <LoadError error={error} onRetry={retry} />}
+      {status === 'success' && <ThemeContent {...data} />}
     </>
   )
 }
@@ -56,11 +61,10 @@ function ThemeContent({ theme, stations, neighbor }) {
         <Icon name="info" size={16} />
         Titres relevés il y a moins de 5 minutes. Sinon : « titre indisponible ».
       </p>
-      <ul className="station-list" aria-label={`Radios du thème ${theme.name}`}>
+      {/* StationRow rend lui-même son élément de liste (<li>). */}
+      <ul className="card-list" aria-label={`Radios du thème ${theme.name}`}>
         {stations.map((station) => (
-          <li key={station.id}>
-            <StationRow station={station} />
-          </li>
+          <StationRow key={station.id} station={station} />
         ))}
       </ul>
     </>
@@ -76,7 +80,7 @@ function EmptyTheme({ theme, neighbor }) {
         <h1>{theme.name}</h1>
         <p className="lead">Aucune radio pour l’instant</p>
       </header>
-      <div className="card empty-card">
+      <div className="empty-card">
         <Icon name="info" size={28} />
         <p className="empty-title">Aucune radio de {theme.name.toLowerCase()} pour l’instant.</p>
         <p className="empty-text">Nous préférons vous le dire plutôt que de lancer une station au hasard.</p>
@@ -85,13 +89,15 @@ function EmptyTheme({ theme, neighbor }) {
       {neighbor ? (
         <section className="section" aria-labelledby="neighbor-theme">
           <h2 id="neighbor-theme">Thème voisin</h2>
-          <div className="card neighbor-card">
-            <span className="station-mark">
+          {/* Même carte que les lieux (place-card), ici sans lien : le
+              bouton en dessous mène au voisin. */}
+          <div className="place-card">
+            <span className="place-card__badge">
               <Icon name="music" size={22} />
             </span>
-            <div>
-              <p className="station-name">{neighbor.name}</p>
-              <p className="station-title">{radioCount(neighbor.stationCount)}</p>
+            <div className="place-card__text">
+              <p className="place-card__name">{neighbor.name}</p>
+              <p className="place-card__meta">{radioCount(neighbor.stationCount)}</p>
             </div>
           </div>
           <Link className="button-primary button-link" to={`/themes/${neighbor.slug}`}>
@@ -107,7 +113,7 @@ function EmptyTheme({ theme, neighbor }) {
   )
 }
 
-// Le thème demandé n'est pas dans la liste fermée (404 de l'API).
+// Le thème demandé n'est pas dans la liste fermée (404 ou 400 de l'API).
 function UnknownTheme() {
   return (
     <header className="screen-header">
