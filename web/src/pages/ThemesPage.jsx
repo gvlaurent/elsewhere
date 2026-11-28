@@ -4,7 +4,7 @@
 // radios du thème, sans prétendre qu'elles le jouent en ce moment.
 import { Link } from 'react-router'
 import { getThemes } from '../api/themes-api.js'
-import { useApiData } from '../api/use-api-data.js'
+import { useApiData } from '../hooks/use-api-data.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 

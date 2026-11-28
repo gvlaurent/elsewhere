@@ -2,8 +2,8 @@
 // ThemePage) : le nombre de radios, « de » ou « d' » devant le nom d'un
 // thème, et la liste des lieux d'un thème. Écrits une seule fois ici, pour
 // que les deux écrans disent la même chose de la même façon.
-// (Les lieux ont leur propre mise en forme, components/place-summary.js ;
-// les réunir se fera après ELS-23 et la PR #39.)
+// (Les lieux ont leur propre mise en forme, time/place-summary.js ; les
+// deux pourront être réunies plus tard.)
 
 // Reçoit un nombre de radios ; renvoie « aucune radio », « 1 radio » ou
 // « 11 radios ».

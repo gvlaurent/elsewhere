@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 28 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 et ELS-24). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 28 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, et ELS-24). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -181,7 +181,7 @@ flowchart LR
 
 - **Qui est connecté** : au chargement, `AuthProvider` appelle `GET /api/auth/me` (200 : le membre ; 401 : personne). Le cookie de session est `HttpOnly` : seule l'API sait s'il est valide. Les écrans de compte affichent « Chargement… » jusqu'à la réponse, puis redirigent si besoin. Une réponse de `/me` arrivée après une connexion ou une inscription réussie est ignorée. L'onglet « Compte » mène au compte ou à la connexion selon la réponse.
 - **Les erreurs de l'API** sont placées par `forms/form-errors.js` : un champ fautif (400, ou 409 pour l'e-mail déjà inscrit) a son message sous le champ, relié par `aria-describedby`, et reçoit le focus ; les autres (401, 429, 500, réseau coupé) s'affichent en tête du formulaire, dans une zone `role="alert"` lue par les lecteurs d'écran. Les erreurs sont vidées à chaque envoi (une erreur identique est ainsi annoncée de nouveau), et celle d'un champ disparaît dès qu'on le modifie.
-- **Les écrans qui lisent l'API** (lieux, tableau du direct) passent par le crochet `useApiData` : « Chargement… » annoncé (`role="status"`), puis l'erreur avec un bouton « Réessayer », ou les données. Une réponse qui arrive après un changement de lieu est ignorée. Un lieu inconnu (404) ou une adresse mal formée (400) affiche « Lieu introuvable ».
+- **Les écrans qui lisent l'API** (lieux, tableau du direct) passent par le crochet `useApiData` : « Chargement… » annoncé (`role="status"`), puis l'erreur avec un bouton « Réessayer », ou les données. Une réponse qui arrive après un changement de lieu est ignorée. Un lieu inconnu (404) affiche « Lieu introuvable » ; une adresse qui ne contient pas que des chiffres (`/lieux/abc`, `/lieux/..`) l'affiche aussi, sans même appeler l'API. L'écran garde toujours un titre `<h1>`, y compris pendant le chargement, et lui donne le focus à l'ouverture d'un lieu : le lecteur d'écran annonce le nouvel écran.
 - **L'heure locale** est calculée par le navigateur avec `Intl.DateTimeFormat` et le fuseau IANA du lieu ; elle avance au début de chaque minute, sans rappeler l'API ([ADR-0007](adr/0007-lieux-et-tableau-du-direct.md)).
 - **Toucher une station ne joue rien** pour l'instant : le lecteur arrive avec ELS-25. La ligne de station (`StationRow`) n'a donc pas de bouton de lecture.
 - **Le consentement** est vérifié deux fois : l'écran bloque l'envoi tant que la case n'est pas cochée, et l'API exige `consent: true` et enregistre la date, prise sur le serveur. Son texte dit seulement ce qui est gardé (l'e-mail, la date de l'accord, puis les moments et les listes) ; il parlera de l'export et de la suppression quand ELS-40 les aura codés.
@@ -198,8 +198,7 @@ web/src/
 │   ├── auth-api.test.js
 │   ├── places-api.js         lieux et tableau du direct (ELS-23)
 │   ├── places-api.test.js
-│   ├── themes-api.js         liste des thèmes et stations d'un thème (ELS-24)
-│   └── use-api-data.js       crochet : chargement, erreur avec nouvel essai, données
+│   └── themes-api.js         liste des thèmes et stations d'un thème (ELS-24)
 ├── auth/
 │   ├── auth-context.js       le contexte et le crochet useAuth()
 │   ├── AuthProvider.jsx      demande /api/auth/me au chargement, garde le membre
@@ -211,7 +210,6 @@ web/src/
 │   ├── StationRow.jsx        ligne de station : nom, titre ou « Titre indisponible », lieu s'il est fourni
 │   ├── StationRow.test.jsx
 │   ├── LoadError.jsx         erreur de chargement et bouton « Réessayer »
-│   ├── place-summary.js      « 21 h 58 · 7 radios en direct »
 │   ├── BackLink.jsx          « ← Retour »
 │   ├── TextField.jsx         champ accessible : étiquette, aide, erreur
 │   ├── FormAlert.jsx         erreur en tête de formulaire (role="alert")
@@ -237,10 +235,16 @@ web/src/
 │   ├── theme-text.js         textes des thèmes : « 3 radios », « d'afrobeats », « à Accra et à Lagos »
 │   ├── theme-text.test.js
 │   └── NotFoundPage.jsx
+├── hooks/
+│   ├── use-api-data.js       crochet : chargement, erreur avec nouvel essai, données ; réponse en retard ignorée
+│   └── use-api-data.test.js
 ├── time/
 │   ├── local-time.js         heure d'un fuseau IANA, « 21 h 58 »
 │   ├── local-time.test.js
-│   └── use-current-minute.js crochet : l'instant présent, renouvelé chaque minute
+│   ├── place-summary.js      « 21 h 58 · 7 radios en direct », commun aux deux écrans
+│   ├── place-summary.test.js
+│   ├── use-current-minute.js crochet : l'instant présent, renouvelé chaque minute
+│   └── use-current-minute.test.js
 ├── test-setup.js             préparation de Vitest (jsdom, nettoyage)
 └── test-utils.jsx            outils des tests : fausse API, application en mémoire
 ```
@@ -530,7 +534,7 @@ Les deux routes des lieux sont **publiques** : pas de `requireAuth`, on écoute 
 | Route | Middlewares | Réponse |
 | --- | --- | --- |
 | `GET /api/places` | | 200 `{ places: [{ id, name, countryCode, countryName, timezone, stationCount }] }` : les lieux qui ont au moins une station active, triés par nom |
-| `GET /api/places/:id/stations` | `validate` (id entier positif) | 200 `{ place, stations: [{ id, name, streamUrl, homepageUrl, title }] }` ; 404 lieu introuvable ; 400 identifiant invalide |
+| `GET /api/places/:id/stations` | `validate` (id : chiffres seulement, entier positif) | 200 `{ place, stations: [{ id, name, streamUrl, homepageUrl, title }] }` ; 404 lieu introuvable ; 400 identifiant invalide |
 
 ```mermaid
 sequenceDiagram

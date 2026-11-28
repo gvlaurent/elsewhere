@@ -51,6 +51,7 @@ flowchart LR
     W -- "HTTPS · JSON" --> R
     D -- "SQL" --> DB
     W -- "live audio" --> RS
+    S -- "reads now-playing titles" --> RS
     RC -- "copies stations<br/>(nightly sync later)" --> RB
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000

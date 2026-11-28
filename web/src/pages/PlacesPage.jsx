@@ -7,11 +7,10 @@
 // de départ, la liste se lit d'un coup d'œil.
 import { Link } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
-import { useApiData } from '../api/use-api-data.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
-import { describePlace } from '../components/place-summary.js'
-import { formatLocalTime } from '../time/local-time.js'
+import { useApiData } from '../hooks/use-api-data.js'
+import { placeSummary } from '../time/place-summary.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 
 // Ne reçoit rien. Renvoie l'en-tête, puis la liste des lieux, ou l'état du
@@ -59,7 +58,7 @@ function PlaceList({ places }) {
                   {place.name}, {place.countryName}
                 </span>
                 <span className="place-card__meta">
-                  {describePlace(formatLocalTime(place.timezone, now), place.stationCount)}
+                  {placeSummary(place, now)}
                 </span>
               </span>
               <Icon name="chevron" />

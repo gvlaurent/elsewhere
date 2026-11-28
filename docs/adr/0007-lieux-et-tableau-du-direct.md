@@ -16,7 +16,7 @@ L'écran des lieux montre chaque lieu avec son heure locale et son nombre de rad
 
 **2. L'heure locale est calculée par le navigateur**, avec `Intl.DateTimeFormat` et l'option `timeZone` (le fuseau IANA du lieu, `Africa/Dakar`). L'API n'envoie que le fuseau. Un crochet React (`useCurrentMinute`) renouvelle l'instant au début de chaque minute, pour que l'heure avance sans recharger la page ni rappeler l'API.
 
-**3. Les routes des lieux sont publiques** (`GET /api/places`, `GET /api/places/:id/stations`), sans `requireAuth` : on écoute sans compte. L'identifiant du lieu est validé par Zod (entier positif, au plus la limite d'un `integer` PostgreSQL) ; un lieu inconnu répond 404.
+**3. Les routes des lieux sont publiques** (`GET /api/places`, `GET /api/places/:id/stations`), sans `requireAuth` : on écoute sans compte. L'identifiant du lieu est validé par Zod (chiffres seulement, puis entier positif, au plus la limite d'un `integer` PostgreSQL ; « 1e3 » ou « 0x10 » sont refusés) ; un lieu inconnu répond 404.
 
 **4. Le service des lieux reçoit ses repositories en option** (`{ repositories }`), les vrais par défaut. Ses tests lui passent des fonctions simulées et prouvent la règle du titre sans base ; les repositories, eux, sont testés sur la base jetable (ADR-0002).
 

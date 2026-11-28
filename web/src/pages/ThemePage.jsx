@@ -5,7 +5,7 @@
 // La lecture et « radio suivante » viendront avec ELS-25.
 import { Link, useParams } from 'react-router'
 import { getThemeStations } from '../api/themes-api.js'
-import { useApiData } from '../api/use-api-data.js'
+import { useApiData } from '../hooks/use-api-data.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { StationRow } from '../components/StationRow.jsx'
