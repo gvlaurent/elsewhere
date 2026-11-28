@@ -24,3 +24,29 @@ export function usePlayer() {
   if (!value) throw new Error('usePlayer doit être utilisé à l’intérieur de <PlayerProvider>')
   return value
 }
+
+// Les textes de l'état du lecteur, écrits en toutes lettres. Une seule
+// table, lue par l'écran Lecteur (zone annoncée role="status") et par le
+// mini-lecteur. « idle » n'a pas de texte : aucune radio n'est choisie.
+export const STATUS_TEXT = {
+  loading: 'Connexion à la radio…',
+  playing: 'En direct',
+  paused: 'En pause',
+  error: 'Radio en panne',
+  blocked: 'Son bloqué',
+}
+
+// Dit si le son est « en marche » : il joue, ou il est en train d'arriver.
+// Reçoit l'état du lecteur ; renvoie true pendant le chargement et la
+// lecture. Les boutons montrent alors « pause », et le téléphone aussi.
+export function isSoundOn(status) {
+  return status === 'playing' || status === 'loading'
+}
+
+// Le nom accessible d'un bouton lecture ou pause : il contient le nom de la
+// station et dit ce que fera le bouton. Reçoit le nom de la station et
+// soundOn (voir isSoundOn) ; renvoie « Mettre en pause Cool FM » ou
+// « Écouter Cool FM ».
+export function toggleLabel(stationName, soundOn) {
+  return soundOn ? `Mettre en pause ${stationName}` : `Écouter ${stationName}`
+}

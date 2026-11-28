@@ -70,7 +70,8 @@ describe('useNowPlaying', () => {
     expect(result.current).toEqual(ZOMBIE)
 
     await advance(NOW_PLAYING_INTERVAL_MS)
-    expect(result.current).toEqual({ title: null, readAt: null })
+    // failed : l'appel a échoué, ce n'est pas la radio qui n'a pas de titre.
+    expect(result.current).toEqual({ title: null, readAt: null, failed: true })
   })
 
   it("s'arrête à la pause et oublie le titre", async () => {

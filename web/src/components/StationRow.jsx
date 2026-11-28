@@ -3,6 +3,7 @@
 // indisponible », son lieu quand l'écran le demande, et son bouton de
 // lecture (ELS-25). Partagée par le tableau du direct (ELS-23) et les
 // thèmes (ELS-24).
+import { formatPlace } from '../pages/place-text.js'
 import { Icon } from './Icon.jsx'
 import { PlayStationButton } from './PlayStationButton.jsx'
 
@@ -15,8 +16,8 @@ import { PlayStationButton } from './PlayStationButton.jsx'
 //   la ligne n'a pas de bouton de lecture.
 // Renvoie un élément de liste <li>.
 export function StationRow({ station, entry }) {
-  const { name, title, placeName, countryName } = station
-  const place = [placeName, countryName].filter(Boolean).join(', ')
+  const { name, title } = station
+  const place = formatPlace(station)
 
   return (
     <li className={title ? 'station-row' : 'station-row station-row--no-title'}>

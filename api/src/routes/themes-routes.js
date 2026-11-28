@@ -3,16 +3,13 @@
 // entrées (400). Routes publiques, sans requireAuth : on écoute sans compte.
 import { Router } from 'express';
 import { z } from '../config/zod.js';
+import { themeSlugSchema } from '../config/themes.js';
 import { validate } from '../middlewares/validate.js';
 import { getThemeStations, getThemes } from '../controllers/themes-controller.js';
 
-// Forme d'un slug, la même que la contrainte CHECK de la table themes
-// (migration 001) : minuscules, chiffres et tirets. Un texte d'une autre
-// forme est refusé (400) avant d'atteindre le service ; un slug bien formé
-// mais hors de la liste fermée part en 404 depuis le service.
-const themeParams = z.object({
-  slug: z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Thème mal formé'),
-});
+// Le slug de l'adresse : sa forme est vérifiée par themeSlugSchema
+// (config/themes.js, partagé avec les moments) ; mal formé, 400.
+const themeParams = z.object({ slug: themeSlugSchema });
 
 // Fabrique le routeur des thèmes. Ne reçoit rien ; renvoie un routeur Express.
 export function createThemesRoutes() {

@@ -11,11 +11,13 @@ import { getNowPlaying } from '../api/stations-api.js'
 
 export const NOW_PLAYING_INTERVAL_MS = 30_000
 
-const UNAVAILABLE = { title: null, readAt: null }
+// Appel en échec : pas de titre, et failed dit que c'est l'appel qui a
+// échoué (réseau, serveur), pas la radio qui n'a pas de titre lisible.
+const CALL_FAILED = { title: null, readAt: null, failed: true }
 
 // Reçoit l'identifiant de la station en cours (ou null) et active : true
 // pendant la lecture. Renvoie { title, readAt } (title null = « titre
-// indisponible »), ou null tant qu'aucune réponse n'est arrivée pour cette
+// indisponible » ; failed: true en plus si l'appel a échoué), ou null tant qu'aucune réponse n'est arrivée pour cette
 // station, ou quand la radio ne joue pas.
 export function useNowPlaying(stationId, active) {
   // La réponse est rangée avec la station qu'elle concerne : on ne la
@@ -34,7 +36,7 @@ export function useNowPlaying(stationId, active) {
       try {
         nowPlaying = await getNowPlaying(stationId)
       } catch {
-        nowPlaying = UNAVAILABLE
+        nowPlaying = CALL_FAILED
       }
       if (!cancelled) setAnswer({ stationId, nowPlaying })
     }

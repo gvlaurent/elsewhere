@@ -17,6 +17,10 @@
 // - neighbor : le thème proposé quand celui-ci n'a aucune station, plutôt
 //   qu'une station au hasard (maquette 05).
 //
+// Ce fichier donne aussi la forme d'un slug et la recherche d'un thème
+// dans la liste, partagées par les routes et les services (thèmes, moments).
+import { z } from './zod.js';
+
 // L'ordre de la liste est celui de l'écran des thèmes.
 // Object.freeze : la liste ne peut pas être modifiée par erreur ailleurs.
 export const THEMES = Object.freeze([
@@ -32,3 +36,18 @@ export const THEMES = Object.freeze([
   { slug: 'rock', name: 'Rock', tags: ['rock'], neighbor: 'jazz' },
   { slug: 'fado', name: 'Fado', tags: ['fado'], neighbor: 'arabesk' },
 ]);
+
+// Forme d'un slug, la même que la contrainte CHECK de la table themes
+// (migration 001) : minuscules, chiffres et tirets. Partagée par les routes
+// qui reçoivent un slug (thèmes, moments) : un texte d'une autre forme est
+// refusé (400) avant d'atteindre le service ; un slug bien formé mais hors
+// de la liste fermée part en 404 depuis le service.
+export const themeSlugSchema = z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Thème mal formé');
+
+// Cherche un thème dans la liste fermée. Reçoit un slug. Renvoie le thème
+// ({ slug, name, tags, neighbor }), ou undefined s'il n'est pas dans la
+// liste. La liste fait foi (ADR-0008) : pas besoin de la base pour savoir
+// si un thème existe.
+export function findThemeBySlugInList(slug) {
+  return THEMES.find((candidate) => candidate.slug === slug);
+}

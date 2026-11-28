@@ -115,6 +115,10 @@ export function PlayerProvider({ children }) {
     [startStream],
   )
 
+  // Met la radio en pause : bouton pause, mini-lecteur ou écran verrouillé.
+  // Ne reçoit rien, ne renvoie rien. Le flux est débranché, pas seulement
+  // arrêté : une radio en direct n'a pas de « suite » à garder, et le
+  // téléphone ne télécharge plus rien ; la reprise rebranche le direct.
   const pause = useCallback(() => {
     detachStream()
     setStatus('paused')
@@ -133,7 +137,10 @@ export function PlayerProvider({ children }) {
     if (nextInEntry) play(nextInEntry, entry)
   }, [nextInEntry, entry, play])
 
-  // Le son est arrivé : la radio joue.
+  // Événement « playing » de l'élément audio : le son est arrivé. Existe
+  // pour passer l'état à « lecture » (ce qui lance le sondage du titre) et
+  // annuler le délai de panne. Ne reçoit rien d'utile (l'événement), ne
+  // renvoie rien. Ignoré si le flux a été débranché entre-temps.
   function handlePlaying() {
     if (!streamActiveRef.current) return
     clearStallTimer()
@@ -148,6 +155,11 @@ export function PlayerProvider({ children }) {
     if (streamActiveRef.current) armStallTimer()
   }
 
+  // Événement « error » de l'élément audio : le flux n'a pas pu être lu.
+  // Existe pour déclarer la panne avec sa cause, tirée du code de l'erreur
+  // (MediaError : 2 réseau, 3 son abîmé, 4 flux illisible ; sinon flux
+  // illisible). Ne reçoit rien d'utile, ne renvoie rien. Ignoré si le flux
+  // a été débranché : retirer la source peut lever une erreur sans panne.
   function handleError() {
     if (!streamActiveRef.current) return
     fail(MEDIA_ERROR_CAUSES[audioRef.current.error?.code] ?? 'unsupported')

@@ -68,8 +68,8 @@ flowchart LR
         N1["Écrans codés : inscription<br/>avec consentement, connexion, compte"]:::code
         N1b["Écrans codés : lieux avec heure locale,<br/>tableau du direct (ELS-23)"]:::code
         N1c["Écrans codés : thèmes, stations d'un thème,<br/>thème vide et son voisin (ELS-24)"]:::code
-        N2["Écrans codés : lecteur, mini-lecteur,<br/>flux en panne, garder ce moment,<br/>y compris sans compte (ELS-25, ELS-26)"]:::code
-        L25a["Écran : passeport<br/>(maquettes ELS-7)"]:::decide
+        N2["Écran : passeport<br/>(maquettes ELS-7)"]:::decide
+        L25a["Écrans codés : lecteur, mini-lecteur,<br/>flux en panne, garder ce moment,<br/>y compris sans compte (ELS-25, ELS-26)"]:::code
         N3["Lecteur audio unique (contexte React) :<br/>lit le flux de la station, sans relais ;<br/>titre demandé toutes les 30 s ;<br/>Media Session (ELS-25, ELS-65)"]:::code
     end
 
@@ -255,6 +255,8 @@ web/src/
 │   ├── ThemePage.test.jsx    dont le thème vide et son voisin, preuve du ticket
 │   ├── theme-text.js         textes des thèmes : « 3 radios », « d'afrobeats », « à Accra et à Lagos »
 │   ├── theme-text.test.js
+│   ├── place-text.js         nom d'un lieu « Accra, Ghana », commun à la ligne de station, au lecteur et à Media Session
+│   ├── place-text.test.js
 │   ├── PlayerPage.jsx        écran Lecteur : station, heure locale, titre, pause, suivante, panne (ELS-25)
 │   ├── PlayerPage.test.jsx   lecture, radio suivante, panne, son bloqué, Media Session
 │   └── NotFoundPage.jsx
@@ -267,7 +269,7 @@ web/src/
 │   ├── title-age.js          « Titre relevé il y a 2 minutes »
 │   ├── pending-moment.js     moment en attente dans sessionStorage
 │   ├── use-keep-moment.js    garder un moment, ou l'envoyer après l'inscription
-│   └── *.test.js             un test à côté de chaque fichier
+│   └── *.test.js             tests à côté de player-context, entry-list, use-now-playing, media-session, title-age et pending-moment ; PlayerProvider et use-keep-moment sont testés par les écrans (PlayerPage.test.jsx, KeepMomentPanel.test.jsx)
 ├── hooks/
 │   ├── use-api-data.js       crochet : chargement, erreur avec nouvel essai, données ; réponse en retard ignorée
 │   └── use-api-data.test.js

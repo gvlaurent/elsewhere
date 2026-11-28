@@ -6,7 +6,7 @@ import { describeTitleAge } from '../player/title-age.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 import { Icon } from './Icon.jsx'
 
-// Reçoit nowPlaying = { title, readAt } ou null (rien de reçu, ou radio
+// Reçoit nowPlaying = { title, readAt, failed? } ou null (rien de reçu, ou radio
 // qui ne joue pas), et isPlaying : true si la radio joue. Renvoie la carte
 // du titre.
 export function NowPlayingTitle({ nowPlaying, isPlaying }) {
@@ -17,11 +17,7 @@ export function NowPlayingTitle({ nowPlaying, isPlaying }) {
           <Icon name="info" size={20} />
           Titre indisponible
         </p>
-        <p className="now-playing__age">
-          {isPlaying
-            ? 'Cette radio ne transmet pas de titre lisible en ce moment.'
-            : 'Le titre en cours s’affiche pendant l’écoute.'}
-        </p>
+        <p className="now-playing__age">{missingReason(nowPlaying, isPlaying)}</p>
       </div>
     )
   }
@@ -34,6 +30,15 @@ export function NowPlayingTitle({ nowPlaying, isPlaying }) {
       <TitleAge readAt={nowPlaying.readAt} />
     </div>
   )
+}
+
+// Pourquoi il n'y a pas de titre. Reçoit la réponse (ou null) et
+// isPlaying ; renvoie une phrase. Un appel en échec n'accuse pas la radio :
+// c'est le relevé qui a échoué, pas elle qui se tait.
+function missingReason(nowPlaying, isPlaying) {
+  if (!isPlaying) return 'Le titre en cours s’affiche pendant l’écoute.'
+  if (nowPlaying?.failed) return "Le titre n'a pas pu être relevé."
+  return 'Cette radio ne transmet pas de titre lisible en ce moment.'
 }
 
 // L'âge du titre, renouvelé chaque minute. Reçoit l'heure de lecture.

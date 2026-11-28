@@ -16,7 +16,7 @@
 // objet facultatif { repositories, now } : l'application utilise les vrais
 // repositories et l'heure réelle, un test passe des faux pour vérifier les
 // règles sans base.
-import { THEMES } from '../config/themes.js';
+import { findThemeBySlugInList } from '../config/themes.js';
 import { HttpError } from '../errors/http-error.js';
 import { PG_ERROR } from '../db/postgres-error-codes.js';
 import { freshTitle } from './fresh-title.js';
@@ -65,7 +65,7 @@ export async function keepMoment(
   if (themeSlug !== null) {
     // La liste fermée fait foi (ADR-0008) : un slug qui n'y est pas est
     // refusé sans même interroger la base.
-    if (!THEMES.some((candidate) => candidate.slug === themeSlug)) {
+    if (!findThemeBySlugInList(themeSlug)) {
       throw new HttpError(404, THEME_NOT_FOUND);
     }
     theme = await repositories.findThemeBySlug(db, themeSlug);

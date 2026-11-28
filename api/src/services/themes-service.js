@@ -8,7 +8,7 @@
 // - un thème vide propose un thème voisin qui a des stations, jamais une
 //   station au hasard (theme-rules.js).
 // Le contrôleur l'appelle ; il appelle le repository des thèmes.
-import { THEMES } from '../config/themes.js';
+import { THEMES, findThemeBySlugInList } from '../config/themes.js';
 import { HttpError } from '../errors/http-error.js';
 import {
   countActiveStationsByTheme,
@@ -37,7 +37,7 @@ export async function listThemes(db) {
 //   et qu'un thème de sa chaîne de voisins en a, sinon null.
 // Lève une HttpError 404 si le slug n'est pas dans la liste fermée.
 export async function getThemeWithStations(db, slug, { now = new Date() } = {}) {
-  const theme = THEMES.find((candidate) => candidate.slug === slug);
+  const theme = findThemeBySlugInList(slug);
   if (!theme) throw new HttpError(404, 'Thème introuvable');
 
   const rows = await findActiveStationsByTheme(db, slug);

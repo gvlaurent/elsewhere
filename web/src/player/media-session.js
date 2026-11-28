@@ -6,6 +6,8 @@
 //
 // Jamais de faux titre : le titre en cours n'est affiché que s'il est
 // réellement transmis par l'API ; sinon, seulement le nom de la station.
+import { formatPlace } from '../pages/place-text.js'
+import { isSoundOn } from './player-context.js'
 
 // Les trois boutons branchés, avec l'action du lecteur qui leur répond.
 const ACTIONS = [
@@ -32,13 +34,13 @@ export function updateMediaSession(session, Metadata, { station, title, status, 
     return
   }
 
-  const place = [station.placeName, station.countryName].filter(Boolean).join(', ')
+  const place = formatPlace(station)
   if (typeof Metadata === 'function') {
     session.metadata = new Metadata({ title: station.name, artist: title ?? '', album: place })
   }
   // « playing » pendant le chargement aussi : le téléphone montre le bouton
   // pause, qui permet d'arrêter un flux trop long à venir.
-  session.playbackState = status === 'playing' || status === 'loading' ? 'playing' : 'paused'
+  session.playbackState = isSoundOn(status) ? 'playing' : 'paused'
   for (const [action, name] of ACTIONS) {
     const run = actions[name]
     setHandler(session, action, run ? () => run() : null)

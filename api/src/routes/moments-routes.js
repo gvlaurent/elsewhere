@@ -5,6 +5,7 @@
 // le service.
 import { Router } from 'express';
 import { z } from '../config/zod.js';
+import { themeSlugSchema } from '../config/themes.js';
 import { validate } from '../middlewares/validate.js';
 import { requireAuth } from '../middlewares/require-auth.js';
 import { create, list, remove } from '../controllers/moments-controller.js';
@@ -14,11 +15,6 @@ import { create, list, remove } from '../controllers/moments-controller.js';
 // erreur (500) au lieu d'un simple « introuvable » : on refuse dès l'entrée.
 const databaseId = z.number().int().positive().max(2_147_483_647);
 
-// Le slug d'un thème : même forme que la contrainte CHECK de la table themes
-// (minuscules, chiffres, tirets) et que la route des thèmes. Un slug bien
-// formé mais hors de la liste fermée part en 404 depuis le service.
-const themeSlug = z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Thème mal formé');
-
 // Le navigateur envoie la station, le thème d'entrée et le titre qu'il
 // affichait. Les copies, l'heure et le titre gardé sont calculés par le
 // serveur : seenTitle sert seulement à vérifier que le titre frais lu par
@@ -27,7 +23,7 @@ const themeSlug = z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Thème m
 const keepBody = z.object({
   stationId: databaseId,
   // Facultatif : absent ou null quand l'auditeur est entré par un lieu.
-  themeSlug: themeSlug.nullish(),
+  themeSlug: themeSlugSchema.nullish(),
   // Facultatif : absent ou null quand l'écran affichait « titre
   // indisponible ». Borné pour qu'un texte énorme ne soit pas comparé.
   seenTitle: z.string().max(500).nullish(),

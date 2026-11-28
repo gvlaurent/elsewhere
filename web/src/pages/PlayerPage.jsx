@@ -11,10 +11,11 @@ import { Link } from 'react-router'
 import { Icon } from '../components/Icon.jsx'
 import { KeepMomentPanel } from '../components/KeepMomentPanel.jsx'
 import { NowPlayingTitle } from '../components/NowPlayingTitle.jsx'
-import { usePlayer } from '../player/player-context.js'
+import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
 import { useKeepMoment } from '../player/use-keep-moment.js'
 import { formatLocalTime } from '../time/local-time.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
+import { formatPlace } from './place-text.js'
 
 // La cause d'une panne, en mots simples (maquette 07).
 const FAILURE_TEXT = {
@@ -22,13 +23,6 @@ const FAILURE_TEXT = {
   network: 'La connexion à cette radio a été coupée. Vérifiez votre connexion, ou essayez une autre radio.',
   decode: 'Le son de cette radio est arrivé abîmé : votre navigateur n’a pas pu le lire.',
   unsupported: 'Cette radio n’émet pas en ce moment, ou votre navigateur ne sait pas lire son flux.',
-}
-
-// L'état du lecteur, écrit en toutes lettres et annoncé (role="status").
-const STATUS_TEXT = {
-  loading: 'Connexion à la radio…',
-  playing: 'En direct',
-  paused: 'En pause',
 }
 
 // Ne reçoit rien. Renvoie l'écran du lecteur, ou un message et un lien vers
@@ -54,7 +48,7 @@ export function PlayerPage() {
     )
   }
 
-  const isOn = status === 'playing' || status === 'loading'
+  const isOn = isSoundOn(status)
   return (
     <>
       {/* Retour à l'écran d'où l'on a lancé la radio : « ← Dakar ». */}
@@ -82,7 +76,7 @@ export function PlayerPage() {
         <button
           type="button"
           className="player-toggle"
-          aria-label={isOn ? `Mettre en pause ${station.name}` : `Écouter ${station.name}`}
+          aria-label={toggleLabel(station.name, isOn)}
           onClick={isOn ? player.pause : player.resume}
         >
           <Icon name={isOn ? 'pause' : 'play'} size={36} />
@@ -94,6 +88,7 @@ export function PlayerPage() {
           </button>
         )}
       </div>
+      {/* L'état écrit en toutes lettres et annoncé (table commune). */}
       <p role="status" className="player-state">
         {STATUS_TEXT[status] ?? ''}
       </p>
@@ -110,7 +105,7 @@ export function PlayerPage() {
 // l'heure avance chaque minute (time/).
 function StationPlace({ station }) {
   const now = useCurrentMinute()
-  const place = [station.placeName, station.countryName].filter(Boolean).join(', ')
+  const place = formatPlace(station)
   const time = station.timezone ? formatLocalTime(station.timezone, now) : null
   return <p className="lead">{time ? `${place} · ${time} heure locale` : place}</p>
 }

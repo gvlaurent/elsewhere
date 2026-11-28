@@ -4,7 +4,7 @@
 // pause, et mène à l'écran Lecteur. Il se cache sur l'écran Lecteur, qui
 // montre déjà tout cela en grand.
 import { Link, useLocation } from 'react-router'
-import { usePlayer } from '../player/player-context.js'
+import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
 import { Icon } from './Icon.jsx'
 
 // Ne reçoit rien. Renvoie le mini-lecteur, ou rien s'il n'y a pas de radio.
@@ -13,7 +13,7 @@ export function MiniPlayer() {
   const { pathname } = useLocation()
   if (!station || pathname === '/lecteur') return null
 
-  const isOn = status === 'playing' || status === 'loading'
+  const isOn = isSoundOn(status)
   return (
     <section className="mini-player" aria-label="Mini-lecteur">
       <span className="station-row__badge">
@@ -28,7 +28,7 @@ export function MiniPlayer() {
       <button
         type="button"
         className="play-button"
-        aria-label={isOn ? `Mettre en pause ${station.name}` : `Écouter ${station.name}`}
+        aria-label={toggleLabel(station.name, isOn)}
         onClick={isOn ? pause : resume}
       >
         <Icon name={isOn ? 'pause' : 'play'} size={22} />
@@ -38,11 +38,9 @@ export function MiniPlayer() {
 }
 
 // La ligne sous le nom de la station. Reçoit l'état du lecteur et le titre
-// en cours ; renvoie un texte court.
+// en cours ; renvoie le titre pendant la lecture, sinon le texte de l'état
+// (table commune STATUS_TEXT).
 function describeState(status, nowPlaying) {
-  if (status === 'loading') return 'Connexion à la radio…'
-  if (status === 'error') return 'Radio en panne : ouvrez le lecteur'
-  if (status === 'blocked') return 'Son bloqué : touchez lecture'
-  if (status === 'paused') return 'En pause'
-  return nowPlaying?.title ?? 'Titre indisponible'
+  if (status === 'playing') return nowPlaying?.title ?? 'Titre indisponible'
+  return STATUS_TEXT[status]
 }

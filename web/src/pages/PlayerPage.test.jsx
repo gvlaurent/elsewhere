@@ -109,7 +109,21 @@ describe('Lecteur', () => {
     expect(screen.queryByRole('region', { name: 'Mini-lecteur' })).not.toBeInTheDocument()
   })
 
-  it("écrit « Titre indisponible » quand la station n'en transmet pas, ou quand l'appel échoue", async () => {
+  it("écrit « Titre indisponible » quand la station ne transmet pas de titre lisible", async () => {
+    stubAudio()
+    stubDakar()
+    const user = userEvent.setup()
+    renderApp('/lieux/3')
+
+    await user.click(await screen.findByRole('button', { name: 'Écouter Sabar FM' }))
+    soundArrives()
+    await user.click(screen.getByRole('link', { name: /Sabar FM/ }))
+
+    expect(await screen.findByText('Cette radio ne transmet pas de titre lisible en ce moment.')).toBeInTheDocument()
+    expect(screen.getByText('Titre indisponible')).toBeInTheDocument()
+  })
+
+  it("quand l'appel du titre échoue : « Titre indisponible », sans accuser la radio ni montrer d'ancien titre", async () => {
     stubAudio()
     stubDakar({ 'GET /stations/1/now-playing': { status: 500, body: { error: { message: 'Erreur', details: [] } } } })
     const user = userEvent.setup()
@@ -119,7 +133,9 @@ describe('Lecteur', () => {
     soundArrives()
     await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
 
-    expect(await screen.findByText('Titre indisponible')).toBeInTheDocument()
+    expect(await screen.findByText("Le titre n'a pas pu être relevé.")).toBeInTheDocument()
+    expect(screen.getByText('Titre indisponible')).toBeInTheDocument()
+    expect(screen.queryByText(/ne transmet pas/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Birima/)).not.toBeInTheDocument()
   })
 
@@ -219,7 +235,7 @@ describe('Lecteur', () => {
     })
 
     const mini = screen.getByRole('region', { name: 'Mini-lecteur' })
-    expect(within(mini).getByText('Radio en panne : ouvrez le lecteur')).toBeInTheDocument()
+    expect(within(mini).getByText('Radio en panne')).toBeInTheDocument()
     expect(theAudio()).not.toHaveAttribute('src')
   })
 
@@ -236,7 +252,7 @@ describe('Lecteur', () => {
       await vi.advanceTimersByTimeAsync(STALL_TIMEOUT_MS * 2)
     })
 
-    expect(screen.queryByText('Radio en panne : ouvrez le lecteur')).not.toBeInTheDocument()
+    expect(screen.queryByText('Radio en panne')).not.toBeInTheDocument()
     expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
   })
 

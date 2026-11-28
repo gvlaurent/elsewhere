@@ -2,7 +2,7 @@
 // 04, ELS-25). Il lance la station dans le lecteur commun, avec la liste
 // d'entrée de l'écran (lieu ou thème) : « Radio suivante » restera dans
 // cette liste. Si la station joue déjà, il la met en pause.
-import { usePlayer } from '../player/player-context.js'
+import { isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
 import { Icon } from './Icon.jsx'
 
 // Reçoit la station de la ligne ({ id, name }) et la liste d'entrée de
@@ -10,7 +10,7 @@ import { Icon } from './Icon.jsx'
 export function PlayStationButton({ station, entry }) {
   const player = usePlayer()
   const isCurrent = player.station?.id === station.id
-  const isOn = isCurrent && (player.status === 'playing' || player.status === 'loading')
+  const isOn = isCurrent && isSoundOn(player.status)
 
   // Le son démarre ici, dans le gestionnaire du toucher ou du clic, et
   // nulle part ailleurs : les navigateurs mobiles l'exigent (ELS-65), et
@@ -32,7 +32,7 @@ export function PlayStationButton({ station, entry }) {
     <button
       type="button"
       className="play-button"
-      aria-label={isOn ? `Mettre en pause ${station.name}` : `Écouter ${station.name}`}
+      aria-label={toggleLabel(station.name, isOn)}
       onClick={handleClick}
     >
       <Icon name={isOn ? 'pause' : 'play'} size={22} />
