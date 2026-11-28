@@ -18,8 +18,10 @@
 //   qu'une station au hasard (maquette 05).
 //
 // L'ordre de la liste est celui de l'écran des thèmes.
-// Object.freeze : la liste ne peut pas être modifiée par erreur ailleurs.
-export const THEMES = Object.freeze([
+// Object.freeze ne fige qu'un niveau : il faut figer la liste, chaque thème
+// et sa liste d'étiquettes pour qu'aucun ne puisse être modifié par erreur
+// ailleurs (une tentative lève une TypeError, en mode strict).
+export const THEMES = deepFreezeThemes([
   { slug: 'afrobeats', name: 'Afrobeats', tags: ['afrobeats', 'afrobeat', 'afrofusion', 'amapiano'], neighbor: 'highlife' },
   { slug: 'highlife', name: 'Highlife', tags: ['highlife', 'highife', 'hiplife'], neighbor: 'afrobeats' },
   { slug: 'salsa', name: 'Salsa', tags: ['salsa'], neighbor: 'cumbia' },
@@ -32,3 +34,14 @@ export const THEMES = Object.freeze([
   { slug: 'rock', name: 'Rock', tags: ['rock'], neighbor: 'jazz' },
   { slug: 'fado', name: 'Fado', tags: ['fado'], neighbor: 'arabesk' },
 ]);
+
+// Fige la liste des thèmes en profondeur. Reçoit la liste brute ; renvoie
+// la même liste, figée avec chacun de ses thèmes et leurs étiquettes.
+// Déclaration de fonction : elle est connue avant la ligne qui l'appelle.
+function deepFreezeThemes(themes) {
+  for (const theme of themes) {
+    Object.freeze(theme.tags);
+    Object.freeze(theme);
+  }
+  return Object.freeze(themes);
+}
