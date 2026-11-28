@@ -73,7 +73,7 @@ function AccountProposal({ keeping }) {
         </p>
       ) : (
         <p className="empty-text">
-          {describeMoment(keeping.moment)} vous attend : il sera gardé dès votre compte créé, sans rien ressaisir.
+          Votre moment sur {describeMoment(keeping.moment)} vous attend : il sera gardé dès votre compte créé, sans rien ressaisir.
         </p>
       )}
       <Link className="button-primary button-link" to="/inscription">
