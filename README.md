@@ -43,6 +43,8 @@ flowchart LR
         C --> TS["Theme service: closed list,<br/>stations, neighbor of an<br/>empty theme (ELS-24)"]:::code --> D
         SI -- "themes from<br/>station tags" --> D
         SI --> RC["Radio Browser client<br/>(DNS servers, timeout)"]:::code
+        C --> T71a["Now-playing service: read<br/>while you listen, at most every 25 s,<br/>strict title classification (ELS-71)"]:::code --> D
+        T71a --> T71b["ICY client<br/>(HTTPS, 5 s, 64 KB max)"]:::code
     end
     DB[("PostgreSQL on Supabase<br/>9 tables + sessions")]:::code
     RS["Station streams<br/>(audio + ICY metadata)"]:::externe
@@ -51,7 +53,7 @@ flowchart LR
     W -- "HTTPS · JSON" --> R
     D -- "SQL" --> DB
     W -- "live audio" --> RS
-    S -- "reads now-playing titles" --> RS
+    T71b -- "reads now-playing titles" --> RS
     RC -- "copies stations<br/>(nightly sync later)" --> RB
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
@@ -60,6 +62,8 @@ flowchart LR
 ```
 
 Green blocks are built (the layers are in place with `GET /api/health`, the database schema with 9 application tables plus sessions, accounts: sign-up, log-in and log-out, with Argon2id password hashes and server-side sessions in an HttpOnly cookie, the station import from Radio Browser, which keeps only HTTPS streams, the moments API: keep, list and delete your own moments, with the title kept only if read less than 5 minutes ago and the local time computed from the place's time zone, and the interface's base: navigation, a mobile layout, the sign-up screen with its unticked consent box, the log-in and account screens, the public places screen with each place's local time and the live board, which shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable"; entry by theme: the closed list of 11 themes, filled from each station's Radio Browser tags at import, the themes and theme screens, and an honest message with a neighbor theme when a theme is empty), blue ones are decided but not built yet. The data model (conceptual and logical models, data dictionary) is in [`docs/donnees.md`](docs/donnees.md) (in French). Four views (business, functional, application, infrastructure), the status of each block (built, decided, still open) and the request walkthroughs are in [`docs/architecture.md`](docs/architecture.md) (in French). It is updated in every pull request that changes the architecture.
+
+The now-playing title is built in the API (ELS-71): while someone listens to a station, the player asks `GET /api/stations/:id/now-playing` every 30 seconds; the API reads the station's stream metadata (ICY) at most once every 25 seconds, never more than 10 streams at a time, and keeps a title only if a strict classification accepts it as "Artist – Title". In doubt, no title: a missed title is better than a false one.
 
 ## How the work is run
 

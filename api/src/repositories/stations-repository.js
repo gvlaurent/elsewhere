@@ -100,3 +100,39 @@ export async function findStationWithPlace(db, stationId) {
   );
   return rows[0] ?? null;
 }
+
+// --- Titre en cours, relevé pendant l'écoute (ELS-71) ---
+
+// Cherche ce qu'il faut pour relever le titre d'une station. Reçoit db et
+// l'identifiant de la station. Renvoie { id, name, status, streamUrl,
+// lastTitle, lastTitleReadAt }, ou null si elle n'existe pas. Sécurité :
+// l'adresse du flux vient d'ici, de la base, jamais du navigateur.
+export async function findStationForNowPlaying(db, stationId) {
+  const { rows } = await db.query(
+    `SELECT id, name, status, stream_url AS "streamUrl",
+            last_title AS "lastTitle", last_title_read_at AS "lastTitleReadAt"
+     FROM stations
+     WHERE id = $1`,
+    [stationId],
+  );
+  return rows[0] ?? null;
+}
+
+// Enregistre le résultat d'un relevé du titre. Reçoit db, l'identifiant de
+// la station, le titre déjà classé lisible (ou null s'il a été refusé ou
+// s'il n'y en avait pas) et l'instant de la lecture. Avec un titre null,
+// l'heure est effacée aussi : un ancien titre ne survit pas à un relevé
+// qui n'en trouve plus. Ne renvoie rien.
+export async function saveStationTitle(db, stationId, title, readAt) {
+  await db.query(
+    // Les deux colonnes changent ensemble, comme l'exige la contrainte
+    // CHECK de la table. « IS DISTINCT FROM » : une station sans titre qui
+    // reste sans titre n'est pas réécrite, pour que le déclencheur ne
+    // change pas updated_at à chaque relevé vide.
+    `UPDATE stations
+     SET last_title = $2, last_title_read_at = $3
+     WHERE id = $1
+       AND (last_title, last_title_read_at) IS DISTINCT FROM ($2::text, $3::timestamptz)`,
+    [stationId, title, title === null ? null : readAt],
+  );
+}
