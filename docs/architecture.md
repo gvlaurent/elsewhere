@@ -33,12 +33,15 @@ flowchart LR
     P1["Découvrir : par lieu ou par thème"]:::decide
     P2["Écouter une station, passer à la suivante"]:::decide
     P3["Garder un moment<br/>(compte demandé ici seulement)"]:::decide
-    P4["Retrouver : passeport (codé, ELS-20),<br/>listes"]:::decide
+    P4["Retrouver : passeport par pays,<br/>mes moments (ELS-20)"]:::code
+    P20c["Retrouver : listes personnalisées (F8)"]:::decide
     P5["Maîtriser ses données : export, suppression"]:::decide
     P6["Administrateur : entretenir le catalogue des stations"]:::decide
 
     P1 --> P2 --> P3 --> P4 --> P5
+    P3 --> P20c --> P5
 
+    classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
     classDef decide fill:#d0ebff,stroke:#1c7ed6,color:#000
 ```
 
@@ -189,10 +192,10 @@ flowchart LR
 
 - **Qui est connecté** : au chargement, `AuthProvider` appelle `GET /api/auth/me` (200 : le membre ; 401 : personne). Le cookie de session est `HttpOnly` : seule l'API sait s'il est valide. Les écrans de compte affichent « Chargement… » jusqu'à la réponse, puis redirigent si besoin. Une réponse de `/me` arrivée après une connexion ou une inscription réussie est ignorée. L'onglet « Compte » mène au compte ou à la connexion selon la réponse.
 - **Les erreurs de l'API** sont placées par `forms/form-errors.js` : un champ fautif (400, ou 409 pour l'e-mail déjà inscrit) a son message sous le champ, relié par `aria-describedby`, et reçoit le focus ; les autres (401, 429, 500, réseau coupé) s'affichent en tête du formulaire, dans une zone `role="alert"` lue par les lecteurs d'écran. Les erreurs sont vidées à chaque envoi (une erreur identique est ainsi annoncée de nouveau), et celle d'un champ disparaît dès qu'on le modifie.
-- **Les écrans qui lisent l'API** (lieux, tableau du direct) passent par le crochet `useApiData` : « Chargement… » annoncé (`role="status"`), puis l'erreur avec un bouton « Réessayer », ou les données. Une réponse qui arrive après un changement de lieu est ignorée. Un lieu inconnu (404) affiche « Lieu introuvable » ; une adresse qui ne contient pas que des chiffres (`/lieux/abc`, `/lieux/..`) l'affiche aussi, sans même appeler l'API. L'écran garde toujours un titre `<h1>`, y compris pendant le chargement, et lui donne le focus à l'ouverture d'un lieu : le lecteur d'écran annonce le nouvel écran.
+- **Les écrans qui lisent l'API** (lieux, tableau du direct, passeport, un pays du passeport, mes moments) passent par le crochet `useApiData` ; les trois écrans privés l'appellent à travers `useMemberData`, qui confie un 401 à la garde `MembersOnly` : « Chargement… » annoncé (`role="status"`), puis l'erreur avec un bouton « Réessayer », ou les données. Une réponse qui arrive après un changement de lieu est ignorée. Un lieu inconnu (404) affiche « Lieu introuvable » ; une adresse qui ne contient pas que des chiffres (`/lieux/abc`, `/lieux/..`) l'affiche aussi, sans même appeler l'API. L'écran garde toujours un titre `<h1>`, y compris pendant le chargement, et lui donne le focus à l'ouverture d'un lieu : le lecteur d'écran annonce le nouvel écran.
 - **L'heure locale** est calculée par le navigateur avec `Intl.DateTimeFormat` et le fuseau IANA du lieu ; elle avance au début de chaque minute, sans rappeler l'API ([ADR-0007](adr/0007-lieux-et-tableau-du-direct.md)).
 - **Toucher une station ne joue rien** pour l'instant : le lecteur arrive avec ELS-25. La ligne de station (`StationRow`) n'a donc pas de bouton de lecture.
-- **Les écrans privés** (passeport, un pays, mes moments) passent par `MembersOnly` : sans compte, ils ne montrent rien de privé et n'appellent pas l'API ; un message invite à se connecter ou à créer un compte. Une session expirée (401) mène au même message. Une même ligne de moment (`MomentRow`) sert aux deux listes : station, lieu, heure sur place recopiée telle que le serveur l'a calculée, titre ou « Titre indisponible », thème d'entrée. La suppression se confirme dans la ligne même, sans fenêtre du navigateur ([ADR-0012](adr/0012-passeport-calcule-a-la-lecture-par-group-by.md)).
+- **Les écrans privés** (passeport, un pays, mes moments) passent par `MembersOnly` : sans compte, ils ne montrent rien de privé et n'appellent pas l'API ; un message (`SignInRequired`) invite à se connecter ou à créer un compte. Une session expirée (401), à l'ouverture comme pendant une suppression, mène au même message : l'écran ou la ligne le signale par `useSessionExpired`, et la garde remplace l'écran. Le jour « dernier le … » d'un pays est celui vécu sur place (`lastLocalTime`), comme l'heure des moments. L'écran d'un pays donne le focus à son titre à l'ouverture. Une même ligne de moment (`MomentRow`) sert aux deux listes : station, lieu, heure sur place recopiée telle que le serveur l'a calculée, titre ou « Titre indisponible », thème d'entrée. La suppression se confirme dans la ligne même, sans fenêtre du navigateur ([ADR-0012](adr/0012-passeport-calcule-a-la-lecture-par-group-by.md)).
 - **Le consentement** est vérifié deux fois : l'écran bloque l'envoi tant que la case n'est pas cochée, et l'API exige `consent: true` et enregistre la date, prise sur le serveur. Son texte dit seulement ce qui est gardé (l'e-mail, la date de l'accord, puis les moments et les listes) ; il parlera de l'export et de la suppression quand ELS-40 les aura codés.
 
 ```text
@@ -208,7 +211,8 @@ web/src/
 │   ├── places-api.js         lieux et tableau du direct (ELS-23)
 │   ├── places-api.test.js
 │   ├── themes-api.js         liste des thèmes et stations d'un thème (ELS-24)
-│   └── passport-api.js       passeport, un pays, tous les moments, supprimer un moment (ELS-20)
+│   ├── passport-api.js       passeport et moments d'un pays (ELS-20)
+│   └── moments-api.js        tous les moments, supprimer un moment (ELS-20)
 ├── auth/
 │   ├── auth-context.js       le contexte et le crochet useAuth()
 │   ├── AuthProvider.jsx      demande /api/auth/me au chargement, garde le membre
@@ -224,7 +228,8 @@ web/src/
 │   ├── TextField.jsx         champ accessible : étiquette, aide, erreur
 │   ├── FormAlert.jsx         erreur en tête de formulaire (role="alert")
 │   ├── Icon.jsx              icônes SVG décoratives
-│   ├── MembersOnly.jsx       écrans privés : rien sans compte, liens connexion et inscription (ELS-20)
+│   ├── MembersOnly.jsx       garde des écrans privés : rien sans compte ni après un 401 (ELS-20)
+│   ├── SignInRequired.jsx    message « connectez-vous », liens connexion et inscription (ELS-20)
 │   ├── MomentRow.jsx         ligne de moment partagée, suppression confirmée (ELS-20)
 │   └── EmptyMoments.jsx      historique vide : comment le remplir (ELS-20)
 ├── forms/
@@ -253,10 +258,15 @@ web/src/
 │   ├── PassportCountryPage.test.jsx
 │   ├── MomentsPage.jsx       tous les moments du membre (ELS-21 partie 2)
 │   ├── MomentsPage.test.jsx
+│   ├── passport-text.js      textes du passeport : « 3 moments »
+│   ├── passport-text.test.js
 │   └── NotFoundPage.jsx
 ├── hooks/
 │   ├── use-api-data.js       crochet : chargement, erreur avec nouvel essai, données ; réponse en retard ignorée
-│   └── use-api-data.test.js
+│   ├── use-api-data.test.js
+│   ├── use-member-data.js    useApiData des écrans privés : un 401 part à MembersOnly (ELS-20)
+│   ├── use-session-expired.js   signal « session expirée » fourni par MembersOnly (ELS-20)
+│   └── use-removable-moments.js moments retirés de la liste après suppression (ELS-20)
 ├── time/
 │   ├── local-time.js         heure d'un fuseau IANA, « 21 h 58 »
 │   ├── local-time.test.js
@@ -264,8 +274,10 @@ web/src/
 │   ├── place-summary.test.js
 │   ├── use-current-minute.js crochet : l'instant présent, renouvelé chaque minute
 │   ├── use-current-minute.test.js
-│   ├── moment-time.js        heure sur place d'un moment, « 28 novembre 2026 à 21 h 30 », sans fuseau (ELS-20)
-│   └── moment-time.test.js
+│   ├── moment-time.js        heure et jour sur place d'un moment, « 28 novembre 2026 à 21 h 30 », sans fuseau (ELS-20)
+│   ├── moment-time.test.js
+│   ├── long-date.js          la seule date longue, « 28 novembre 2026 » (compte, moments)
+│   └── long-date.test.js
 ├── test-setup.js             préparation de Vitest (jsdom, nettoyage)
 └── test-utils.jsx            outils des tests : fausse API, application en mémoire
 ```
@@ -548,11 +560,13 @@ Le passeport (F6) range les moments du membre par pays. Il n'a pas de table : il
 
 | Route | Middlewares | Réponse |
 | --- | --- | --- |
-| `GET /api/passport` | `requireAuth` | 200 `{ countries: [{ countryCode, countryName, momentCount, lastKeptAt }] }`, du pays le plus récemment visité au plus ancien ; liste vide sans moment |
+| `GET /api/passport` | `requireAuth` | 200 `{ countries: [{ countryCode, countryName, momentCount, lastKeptAt, lastLocalTime }] }`, du pays le plus récemment visité au plus ancien ; liste vide sans moment |
 | `GET /api/passport/:countryCode` | `requireAuth`, `validate` | 200 `{ country: { countryCode, countryName }, moments }`, moments du plus récent au plus ancien, au format de `GET /api/moments` ; 400 si le code n'a pas deux lettres ; 404 si le membre n'a **aucun moment** dans ce pays |
 
 - **Les noms de pays viennent des copies du moment**, jamais d'une jointure vers `stations` : un moment survit à sa station. Si le nom copié a changé d'un moment à l'autre, le pays garde une seule ligne, avec le nom du moment le plus récent.
 - **Le même 404 pour un pays inconnu et pour le pays d'un autre membre**, comme pour les moments (ADR-0009). Le filtre `user_id` est dans la requête SQL.
+- **`lastLocalTime`** est l'heure sur place du dernier moment du pays (texte sans fuseau, comme `localTime`) : l'écran en tire le jour vécu là-bas.
+- **Les colonnes d'un moment** sont importées de `moments-repository.js` (`PUBLIC_COLUMNS`), pas recopiées : un moment du passeport a exactement le format de `GET /api/moments`, ce que le test HTTP compare.
 - **Aucun index de plus** : `moments_user_id_kept_at_idx` (migration 001) sert le filtre par membre.
 - **Supprimer un moment** reste `DELETE /api/moments/:id` : le passeport est en lecture seule.
 

@@ -14,7 +14,8 @@ F6 demande les moments d'un membre « rangés par pays, du plus récent au plus 
 SELECT country_code,
        (array_agg(country_name ORDER BY kept_at DESC, id DESC))[1],  -- nom le plus récent
        count(*)::int,
-       max(kept_at)
+       max(kept_at),
+       (array_agg(to_char(local_time, …) ORDER BY kept_at DESC, id DESC))[1]  -- heure sur place du dernier
 FROM moments
 WHERE user_id = $1
 GROUP BY country_code
@@ -24,8 +25,9 @@ ORDER BY max(kept_at) DESC, country_code
 - **On regroupe sur le code du pays seul**, qui ne change pas. Le nom copié dans chaque moment peut varier (un lieu renommé dans le catalogue) : on affiche celui du moment le plus récent, pour n'avoir jamais deux lignes pour un même pays.
 - **Les noms viennent des copies gardées dans le moment**, jamais d'une jointure vers `stations` ou `places` : un moment survit à sa station (`station_id` passe à `NULL`), son pays doit rester dans le passeport.
 - **Le pays le plus récemment visité vient en tête** (`max(kept_at)`) : c'est le pays qu'on cherche le plus souvent, et l'ordre suit celui des moments.
+- **La date « dernier le … » est le jour vécu sur place** : la requête renvoie aussi `lastLocalTime`, l'heure locale du moment le plus récent, en texte sans fuseau comme `localTime`. L'écran l'écrit telle quelle, sans la convertir dans le fuseau de l'appareil : un moment gardé à 23 h à Lagos reste « le 26 », même lu depuis Tokyo.
 
-**2. Deux routes à part, en lecture seule, derrière `requireAuth`** : `GET /api/passport` (200 `{ countries: [{ countryCode, countryName, momentCount, lastKeptAt }] }`) et `GET /api/passport/:countryCode` (200 `{ country: { countryCode, countryName }, moments }`, moments au format de `GET /api/moments`). Chaque couche a son fichier `passport-*`. Supprimer un moment reste `DELETE /api/moments/:id` : il n'y a qu'une seule façon d'effacer un moment.
+**2. Deux routes à part, en lecture seule, derrière `requireAuth`** : `GET /api/passport` (200 `{ countries: [{ countryCode, countryName, momentCount, lastKeptAt, lastLocalTime }] }`) et `GET /api/passport/:countryCode` (200 `{ country: { countryCode, countryName }, moments }`, moments au format de `GET /api/moments`). Les colonnes d'un moment ne sont pas recopiées : `passport-repository.js` importe `PUBLIC_COLUMNS` de `moments-repository.js`. Chaque couche a son fichier `passport-*`. Supprimer un moment reste `DELETE /api/moments/:id` : il n'y a qu'une seule façon d'effacer un moment.
 
 **3. Le code du pays est validé à l'entrée** : deux lettres (`NG`, accepté aussi en minuscules puis mis en majuscules), sinon 400 avant d'atteindre la base.
 
@@ -33,7 +35,7 @@ ORDER BY max(kept_at) DESC, country_code
 
 **5. Aucune migration, aucun index de plus.** L'index `moments_user_id_kept_at_idx (user_id, kept_at DESC)` de la migration 001 sert déjà le filtre par membre ; un membre garde au plus quelques centaines de moments, que PostgreSQL regroupe ou filtre par pays sans effort. La migration 005, réservée pour ce ticket, n'est pas utilisée. Un index `(user_id, country_code, kept_at)` se justifiera si une mesure le demande.
 
-**6. Côté interface**, trois écrans privés : `/passeport` (maquette 10), `/passeport/:countryCode` (maquette 11) et `/moments` (tous les moments, `GET /api/moments`). Une seule ligne de moment (`MomentRow`) sert aux deux listes. Sans compte, ou quand l'API répond 401 (session expirée), l'écran ne montre rien de privé et n'appelle pas l'API : un message et des liens vers la connexion et l'inscription (`MembersOnly`). La suppression se confirme dans la ligne même (pas de fenêtre du navigateur, qui bloque la page et se lit mal au lecteur d'écran) ; un moment déjà supprimé ailleurs (404) est simplement retiré de la liste.
+**6. Côté interface**, trois écrans privés : `/passeport` (maquette 10), `/passeport/:countryCode` (maquette 11) et `/moments` (tous les moments, `GET /api/moments`). Une seule ligne de moment (`MomentRow`) sert aux deux listes. Sans compte, l'écran ne montre rien de privé et n'appelle pas l'API : un message et des liens vers la connexion et l'inscription (`MembersOnly`, `SignInRequired`). Quand l'API répond 401 (session expirée), à l'ouverture comme pendant une suppression, l'écran ou la ligne le signale à la garde par un contexte React (`useSessionExpired`), et la garde affiche le même message : le cas 401 n'est écrit qu'une fois. La suppression se confirme dans la ligne même (pas de fenêtre du navigateur, qui bloque la page et se lit mal au lecteur d'écran) ; un moment déjà supprimé ailleurs (404) est simplement retiré de la liste.
 
 ## Options écartées
 
