@@ -253,6 +253,8 @@ Deux contrôles d'accès se complètent, chacun dans une seule couche :
 
 **Pourquoi ce découpage.** Une règle métier qui change ne touche que le service. Un changement de base ne touche que l'accès aux données. Un service, qui ne connaît pas HTTP, peut se tester sans lancer de serveur.
 
+**Style des nouveaux services** (depuis ELS-19, `moments-service.js`) : chaque fonction reçoit en dernier argument un objet facultatif `{ repositories, now }`, que l'application n'envoie jamais (elle utilise alors les vrais repositories et l'heure réelle) et qu'un test remplit avec des repositories simulés et une heure fixe, pour vérifier les règles métier sans base ; `auth-service.js`, plus ancien, ne suit pas encore ce style.
+
 ### Arborescence
 
 ```text
@@ -322,8 +324,9 @@ api/src/
 │   ├── stations-repository.js   stations : insérer ou mettre à jour sans doublon (ON CONFLICT), lire les actives d'un lieu, lire une station et son lieu
 │   ├── stations-repository.test.js
 │   ├── themes-repository.js  thèmes : lire un thème par son identifiant
+│   ├── themes-repository.test.js   un thème trouvé, un identifiant inconnu (null)
 │   ├── moments-repository.js moments : créer (heure locale par AT TIME ZONE), lister, supprimer, toujours filtrés par membre
-│   └── moments-repository.test.js   dont l'heure d'été et l'accès d'un autre membre
+│   └── moments-repository.test.js   dont l'heure d'été, l'accès d'un autre membre et la clé étrangère nommée
 ├── db/
 │   ├── pool.js               connexion à PostgreSQL (réserve de connexions, TLS vérifié)
 │   ├── pool.test.js
@@ -470,6 +473,7 @@ Un moment renvoyé : `id`, `stationId`, `themeId`, `stationName`, `placeName`, `
 
 - **L'accès propriétaire est dans le SQL** : le repository filtre toujours par `user_id`, y compris dans le `DELETE` lui-même. Le service transforme « rien supprimé » en 404.
 - **Le même 404 pour « absent » et « pas à toi »** : un 403 révélerait qu'un moment porte ce numéro.
+- **Une station ou un thème supprimés entre leur lecture et l'enregistrement** (course rare) : la clé étrangère refuse le moment (code PostgreSQL 23503) et le service répond le même 404 qu'un identifiant inconnu, au lieu d'une erreur 500.
 - **Le navigateur n'envoie que des identifiants.** Les copies, le titre (`freshTitle` : moins de 5 minutes, sinon `null`) et l'instant sont pris par le serveur. L'heure locale est calculée par PostgreSQL avec le fuseau du lieu (`AT TIME ZONE`), heure d'été comprise.
 
 ### Importation des stations (ELS-22)

@@ -14,7 +14,7 @@ F5 demande de garder un moment (lieu, station, heure locale, titre s'il est lisi
 
 **Un moment absent et le moment d'un autre membre reçoivent la même réponse : 404 « Moment introuvable ».** Le repository renvoie seulement « supprimé ou non » ; le service en fait un 404. Répondre 403 (« interdit ») au second cas confirmerait qu'un moment porte ce numéro : en essayant les numéros un à un, on apprendrait combien de moments existent et à quel rythme ils sont créés. Pour le membre honnête, les deux cas veulent dire la même chose : ce moment n'est pas dans son passeport.
 
-**Une station masquée par un admin reçoit le même 404 qu'une station inconnue** (« Station introuvable ») : elle n'est plus proposée, on ne peut donc plus la garder. Un thème inconnu donne 404 « Thème introuvable ».
+**Une station masquée par un admin reçoit le même 404 qu'une station inconnue** (« Station introuvable ») : elle n'est plus proposée, on ne peut donc plus la garder. Un thème inconnu donne 404 « Thème introuvable ». Si la station ou le thème est supprimé entre sa lecture et l'`INSERT`, la clé étrangère refuse le moment (code 23503) : le service lit le nom de la clé en cause (`error.constraint`) et répond le même 404, au lieu d'une erreur 500.
 
 **Le navigateur n'envoie que des identifiants ; le serveur calcule tout le reste.**
 
@@ -35,7 +35,7 @@ F5 demande de garder un moment (lieu, station, heure locale, titre s'il est lisi
 - **Vérifier le propriétaire dans le service** (lire le moment, comparer `user_id`, puis supprimer) : deux requêtes au lieu d'une, et une règle de sécurité qu'un futur appel au repository pourrait oublier.
 - **Calculer l'heure locale en JavaScript** (`Intl.DateTimeFormat`) : possible, mais il faudrait remettre en forme le texte produit ; PostgreSQL le fait en une expression, sur la même colonne qu'il stocke.
 - **Laisser `now()` de la base fixer `kept_at`** : plus simple, mais deux horloges (celle de l'API pour la règle du titre, celle de la base pour l'instant) pourraient se contredire de quelques secondes.
-- **Simuler les repositories avec `mock.module` de Node** : encore expérimental. Le service reçoit plutôt un dernier argument facultatif `{ repositories, now }` : l'application n'y touche pas, un test y passe des faux.
+- **Simuler les repositories avec `mock.module` de Node** : encore expérimental. Le service reçoit plutôt un dernier argument facultatif `{ repositories, now }` : l'application n'y touche pas, un test y passe des faux. Ce style vaut pour les nouveaux services (voir `docs/architecture.md`, « Les couches de l'API »).
 
 ## Conséquences
 

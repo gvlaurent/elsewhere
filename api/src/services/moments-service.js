@@ -14,6 +14,7 @@
 // repositories et l'heure réelle, un test passe des faux pour vérifier les
 // règles sans base.
 import { HttpError } from '../errors/http-error.js';
+import { PG_ERROR } from '../db/postgres-error-codes.js';
 import { freshTitle } from './fresh-title.js';
 import { findStationWithPlace } from '../repositories/stations-repository.js';
 import { findThemeById } from '../repositories/themes-repository.js';
@@ -31,6 +32,11 @@ const defaultRepositories = {
   deleteMomentOfUser,
 };
 
+// Messages des 404, partagés par la vérification avant l'enregistrement et
+// par le rattrapage de la course décrite dans keepMoment.
+const STATION_NOT_FOUND = 'Station introuvable';
+const THEME_NOT_FOUND = 'Thème introuvable';
+
 // Garde un moment pour un membre (F5). Reçoit db, l'identifiant du membre
 // et { stationId, themeId } déjà validés (themeId peut manquer : l'auditeur
 // est entré par un lieu). Renvoie le moment créé. Lève une HttpError 404 si
@@ -45,32 +51,40 @@ export async function keepMoment(
   // Une station masquée reçoit le même 404 qu'une station inconnue : pour
   // l'auditeur, elle n'est plus proposée, donc elle n'existe plus.
   if (!station || station.status === 'hidden') {
-    throw new HttpError(404, 'Station introuvable');
+    throw new HttpError(404, STATION_NOT_FOUND);
   }
 
   let theme = null;
   if (themeId !== null) {
     theme = await repositories.findThemeById(db, themeId);
-    if (!theme) throw new HttpError(404, 'Thème introuvable');
+    if (!theme) throw new HttpError(404, THEME_NOT_FOUND);
   }
 
-  return repositories.createMoment(db, {
-    userId,
-    stationId: station.id,
-    themeId: theme?.id ?? null,
-    stationName: station.name,
-    placeName: station.placeName,
-    countryCode: station.countryCode,
-    countryName: station.countryName,
-    themeName: theme?.name ?? null,
-    // Jamais de faux titre : le titre n'est gardé que s'il a été lu il y a
-    // moins de 5 minutes, sinon null (« titre indisponible »).
-    trackTitle: freshTitle(station.lastTitle, station.lastTitleReadAt, now),
-    // Le même instant sert au titre, à kept_at et à l'heure locale : le
-    // moment est cohérent avec lui-même.
-    keptAt: now,
-    timezone: station.timezone,
-  });
+  try {
+    return await repositories.createMoment(db, {
+      userId,
+      // La station lue porte les copies (nom, lieu, pays) et le fuseau.
+      station,
+      theme,
+      // Jamais de faux titre : le titre n'est gardé que s'il a été lu il y a
+      // moins de 5 minutes, sinon null (« titre indisponible »).
+      trackTitle: freshTitle(station.lastTitle, station.lastTitleReadAt, now),
+      // Le même instant sert au titre, à kept_at et à l'heure locale : le
+      // moment est cohérent avec lui-même.
+      keptAt: now,
+    });
+  } catch (error) {
+    // Course rare : la station ou le thème a été supprimé entre sa lecture
+    // ci-dessus et l'INSERT. La clé étrangère refuse alors le moment ; on
+    // répond le même 404 qu'un identifiant inconnu au lieu d'une erreur 500.
+    // pg donne dans error.constraint le nom de la clé en cause
+    // (moments_theme_id_fkey ou moments_station_id_fkey, migration 001).
+    if (error.code === PG_ERROR.FOREIGN_KEY_VIOLATION) {
+      const message = error.constraint === 'moments_theme_id_fkey' ? THEME_NOT_FOUND : STATION_NOT_FOUND;
+      throw new HttpError(404, message);
+    }
+    throw error;
+  }
 }
 
 // Liste les moments du membre connecté, du plus récent au plus ancien

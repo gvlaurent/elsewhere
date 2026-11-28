@@ -35,12 +35,19 @@ const PUBLIC_COLUMNS = `
   kept_at AS "keptAt",
   to_char(local_time, 'YYYY-MM-DD"T"HH24:MI:SS') AS "localTime"`;
 
-// Enregistre un moment. Reçoit db et { userId, stationId, themeId,
-// stationName, placeName, countryCode, countryName, themeName, trackTitle,
-// keptAt, timezone } : les copies et le titre sont déjà choisis par le
-// service ; themeId, themeName et trackTitle peuvent valoir null. Renvoie
-// le moment créé (sans user_id), avec son heure locale.
-export async function createMoment(db, moment) {
+// Enregistre un moment. Reçoit db et { userId, station, theme, trackTitle,
+// keptAt } :
+// - station : la station telle que le service l'a lue, dont on garde id,
+//   name, placeName, countryCode, countryName et timezone. Ces copies et ce
+//   fuseau voyagent toujours ensemble, d'où un seul objet ;
+// - theme : { id, name } du thème d'entrée, ou null ;
+// - trackTitle : le titre déjà choisi par le service, ou null ;
+// - keptAt : l'instant où le moment est gardé.
+// Renvoie le moment créé (sans user_id), avec son heure locale. Si la
+// station ou le thème a disparu entre-temps, lève l'erreur PostgreSQL
+// PG_ERROR.FOREIGN_KEY_VIOLATION, avec le nom de la clé en cause dans
+// error.constraint (moments_station_id_fkey ou moments_theme_id_fkey).
+export async function createMoment(db, { userId, station, theme, trackTitle, keptAt }) {
   const { rows } = await db.query(
     // AT TIME ZONE : appliqué à un instant (timestamptz) et à un fuseau IANA
     // (Africa/Lagos), il donne l'heure affichée sur place à cet instant,
@@ -54,17 +61,17 @@ export async function createMoment(db, moment) {
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10::timestamptz AT TIME ZONE $11)
      RETURNING ${PUBLIC_COLUMNS}`,
     [
-      moment.userId,
-      moment.stationId,
-      moment.themeId,
-      moment.stationName,
-      moment.placeName,
-      moment.countryCode,
-      moment.countryName,
-      moment.themeName,
-      moment.trackTitle,
-      moment.keptAt,
-      moment.timezone,
+      userId,
+      station.id,
+      theme?.id ?? null,
+      station.name,
+      station.placeName,
+      station.countryCode,
+      station.countryName,
+      theme?.name ?? null,
+      trackTitle,
+      keptAt,
+      station.timezone,
     ],
   );
   return rows[0];

@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deleteMoment, keepMoment, listMoments } from './moments-service.js';
 import { HttpError } from '../errors/http-error.js';
+import { PG_ERROR } from '../db/postgres-error-codes.js';
 
 const NOW = new Date('2026-11-28T20:30:00Z');
 const DB = { fake: 'pool' };
@@ -23,9 +24,11 @@ const COOL_FM = {
 };
 
 // Fabrique de faux repositories. Reçoit ce que la « base » contient :
-// { station, theme, deleted } ; renvoie { repositories, calls } où calls
-// garde chaque appel reçu, pour vérifier ce que le service a demandé.
-function fakeRepositories({ station = COOL_FM, theme = null, deleted = true } = {}) {
+// { station, theme, deleted } et, au besoin, createError : l'erreur que
+// l'enregistrement du moment doit lever. Renvoie { repositories, calls }
+// où calls garde chaque appel reçu, pour vérifier ce que le service a
+// demandé.
+function fakeRepositories({ station = COOL_FM, theme = null, deleted = true, createError } = {}) {
   const calls = {};
   const record = (name, value) => (...args) => {
     calls[name] = args;
@@ -34,7 +37,10 @@ function fakeRepositories({ station = COOL_FM, theme = null, deleted = true } = 
   const repositories = {
     findStationWithPlace: record('findStationWithPlace', () => station),
     findThemeById: record('findThemeById', () => theme),
-    createMoment: record('createMoment', (db, moment) => ({ id: 1, ...moment })),
+    createMoment: record('createMoment', (db, moment) => {
+      if (createError) throw createError;
+      return { id: 1, ...moment };
+    }),
     listMomentsOfUser: record('listMomentsOfUser', () => [{ id: 2 }, { id: 1 }]),
     deleteMomentOfUser: record('deleteMomentOfUser', () => deleted),
   };
@@ -58,18 +64,14 @@ test('keepMoment sans thème copie la station, le lieu et le titre récent', asy
 
   assert.deepEqual(calls.findStationWithPlace, [DB, 7]);
   assert.equal(calls.findThemeById, undefined);
+  // La station lue voyage en un seul objet : ses copies (nom, lieu, pays)
+  // et son fuseau vont toujours ensemble.
   assert.deepEqual(calls.createMoment, [DB, {
     userId: 42,
-    stationId: 7,
-    themeId: null,
-    stationName: 'Cool FM',
-    placeName: 'Lagos',
-    countryCode: 'NG',
-    countryName: 'Nigeria',
-    themeName: null,
+    station: COOL_FM,
+    theme: null,
     trackTitle: 'Fela Kuti - Zombie',
     keptAt: NOW,
-    timezone: 'Africa/Lagos',
   }]);
 });
 
@@ -79,8 +81,7 @@ test('keepMoment avec un thème copie aussi son nom', async () => {
   await keepMoment(DB, 42, { stationId: 7, themeId: 3 }, { repositories, now: NOW });
 
   assert.deepEqual(calls.findThemeById, [DB, 3]);
-  assert.equal(calls.createMoment[1].themeId, 3);
-  assert.equal(calls.createMoment[1].themeName, 'Highlife');
+  assert.deepEqual(calls.createMoment[1].theme, { id: 3, name: 'Highlife' });
 });
 
 test('keepMoment renvoie le moment créé par le repository', async () => {
@@ -132,6 +133,43 @@ test('un thème inconnu : 404, rien n\'est enregistré', async () => {
     'Thème introuvable',
   );
   assert.equal(calls.createMoment, undefined);
+});
+
+// Course rare : la station ou le thème est supprimé entre sa lecture et
+// l'INSERT. La clé étrangère refuse alors le moment (code 23503) ; l'API
+// doit répondre le même 404 qu'un identifiant inconnu, pas une erreur 500.
+// pg indique dans « constraint » le nom de la clé étrangère en cause.
+function foreignKeyError(constraint) {
+  return Object.assign(new Error('violates foreign key constraint'), {
+    code: PG_ERROR.FOREIGN_KEY_VIOLATION,
+    constraint,
+  });
+}
+
+test('station supprimée entre la lecture et l\'enregistrement : 404 Station introuvable', async () => {
+  const { repositories } = fakeRepositories({ createError: foreignKeyError('moments_station_id_fkey') });
+
+  await assertHttpError(keepMoment(DB, 42, { stationId: 7 }, { repositories, now: NOW }), 404, 'Station introuvable');
+});
+
+test('thème supprimé entre la lecture et l\'enregistrement : 404 Thème introuvable', async () => {
+  const { repositories } = fakeRepositories({
+    theme: { id: 3, name: 'Highlife' },
+    createError: foreignKeyError('moments_theme_id_fkey'),
+  });
+
+  await assertHttpError(
+    keepMoment(DB, 42, { stationId: 7, themeId: 3 }, { repositories, now: NOW }),
+    404,
+    'Thème introuvable',
+  );
+});
+
+test('une autre erreur de la base n\'est pas maquillée en 404', async () => {
+  const unexpected = Object.assign(new Error('connexion perdue'), { code: '08006' });
+  const { repositories } = fakeRepositories({ createError: unexpected });
+
+  await assert.rejects(keepMoment(DB, 42, { stationId: 7 }, { repositories, now: NOW }), unexpected);
 });
 
 test('listMoments ne demande que les moments du membre connecté', async () => {

@@ -1,9 +1,8 @@
-// Rôle : vérifie l'accès aux données des moments (moments-repository.js) et
-// la lecture d'un thème (themes-repository.js) sur une vraie base
-// PostgreSQL, dans un schéma jetable : copies enregistrées, heure locale
-// calculée par la base, tri du plus récent au plus ancien, et filtre
-// systématique par membre (un membre B ne voit ni ne supprime les moments
-// d'un membre A).
+// Rôle : vérifie l'accès aux données des moments (moments-repository.js)
+// sur une vraie base PostgreSQL, dans un schéma jetable : copies
+// enregistrées, heure locale calculée par la base, tri du plus récent au
+// plus ancien, et filtre systématique par membre (un membre B ne voit ni ne
+// supprime les moments d'un membre A).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -11,7 +10,7 @@ import {
   deleteMomentOfUser,
   listMomentsOfUser,
 } from './moments-repository.js';
-import { findThemeById } from './themes-repository.js';
+import { PG_ERROR } from '../db/postgres-error-codes.js';
 import { createUser } from './users-repository.js';
 import { upsertPlace } from './places-repository.js';
 import { upsertStations } from './stations-repository.js';
@@ -21,7 +20,8 @@ import { startTestDatabase, requiresDatabase } from '../db/start-database-for-te
 // Lagos, la station Cool FM et un thème. Le slug du thème est propre au
 // test, pour ne jamais heurter une liste de thèmes remplie par migration.
 // Renvoie { db, julien, aminata, station, theme, moment } : moment est un
-// moment complet prêt à passer à createMoment (il manque userId).
+// moment complet prêt à passer à createMoment (il manque userId), avec la
+// station et le thème tels que le service les a lus.
 async function setup(t) {
   const db = await startTestDatabase(t);
   const julien = await createUser(db, {
@@ -45,17 +45,18 @@ async function setup(t) {
   );
 
   const moment = {
-    stationId: station.id,
-    themeId: theme.id,
-    stationName: 'Cool FM',
-    placeName: 'Lagos',
-    countryCode: 'NG',
-    countryName: 'Nigeria',
-    themeName: 'Highlife de test',
+    station: {
+      id: station.id,
+      name: 'Cool FM',
+      placeName: 'Lagos',
+      countryCode: 'NG',
+      countryName: 'Nigeria',
+      timezone: 'Africa/Lagos',
+    },
+    theme: { id: theme.id, name: 'Highlife de test' },
     trackTitle: 'Fela Kuti - Zombie',
     // 20 h 30 UTC = 21 h 30 à Lagos (UTC+1, sans heure d'été).
     keptAt: new Date('2026-11-28T20:30:00Z'),
-    timezone: 'Africa/Lagos',
   };
   return { db, julien, aminata, station, theme, moment };
 }
@@ -88,7 +89,7 @@ test('createMoment accepte un moment sans thème ni titre', requiresDatabase, as
   const { db, julien, moment } = await setup(t);
 
   const created = await createMoment(db, {
-    ...moment, userId: julien.id, themeId: null, themeName: null, trackTitle: null,
+    ...moment, userId: julien.id, theme: null, trackTitle: null,
   });
 
   assert.equal(created.themeId, null);
@@ -100,11 +101,12 @@ test('l\'heure locale suit l\'heure d\'été du lieu', requiresDatabase, async (
   const { db, julien, moment } = await setup(t);
 
   // Lisbonne en juillet : UTC+1 (heure d'été) ; en novembre : UTC+0.
+  const lisbon = { ...moment.station, timezone: 'Europe/Lisbon' };
   const summer = await createMoment(db, {
-    ...moment, userId: julien.id, timezone: 'Europe/Lisbon', keptAt: new Date('2026-07-14T20:30:00Z'),
+    ...moment, userId: julien.id, station: lisbon, keptAt: new Date('2026-07-14T20:30:00Z'),
   });
   const winter = await createMoment(db, {
-    ...moment, userId: julien.id, timezone: 'Europe/Lisbon', keptAt: new Date('2026-11-28T20:30:00Z'),
+    ...moment, userId: julien.id, station: lisbon, keptAt: new Date('2026-11-28T20:30:00Z'),
   });
 
   assert.equal(summer.localTime, '2026-07-14T21:30:00');
@@ -163,9 +165,20 @@ test('un titre qui ressemble à du SQL est gardé tel quel (injection SQL)', req
   assert.equal((await listMomentsOfUser(db, julien.id)).length, 1);
 });
 
-test('findThemeById renvoie le thème, ou null s\'il n\'existe pas', requiresDatabase, async (t) => {
-  const { db, theme } = await setup(t);
+// Le service compte sur le nom de la clé étrangère (pg le donne dans
+// error.constraint) pour savoir si c'est la station ou le thème qui manque.
+// Ce test vérifie que PostgreSQL renvoie bien ces noms-là.
+test('une station ou un thème supprimés avant l\'INSERT lèvent une erreur de clé étrangère nommée', requiresDatabase, async (t) => {
+  const { db, julien, station, theme, moment } = await setup(t);
+  await db.query('DELETE FROM stations WHERE id = $1', [station.id]);
+  await db.query('DELETE FROM themes WHERE id = $1', [theme.id]);
 
-  assert.deepEqual(await findThemeById(db, theme.id), { id: theme.id, name: 'Highlife de test' });
-  assert.equal(await findThemeById(db, 999_999), null);
+  await assert.rejects(
+    createMoment(db, { ...moment, userId: julien.id, theme: null }),
+    { code: PG_ERROR.FOREIGN_KEY_VIOLATION, constraint: 'moments_station_id_fkey' },
+  );
+  await assert.rejects(
+    createMoment(db, { ...moment, userId: julien.id, station: { ...moment.station, id: null } }),
+    { code: PG_ERROR.FOREIGN_KEY_VIOLATION, constraint: 'moments_theme_id_fkey' },
+  );
 });
