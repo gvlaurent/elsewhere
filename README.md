@@ -34,13 +34,14 @@ The browser only talks to Elsewhere's own API, and only the API talks to the dat
 
 ```mermaid
 flowchart LR
-    W["Interface<br/>React + Vite<br/>(sign-up, log-in, places<br/>with local time, live board,<br/>themes; other screens next)"]:::code
+    W["Interface<br/>React + Vite<br/>(sign-up, log-in, places<br/>with local time, live board,<br/>themes, passport, my moments;<br/>other screens next)"]:::code
     subgraph API["API Express, in layers"]
         direction TB
         R["Routes + input validation<br/>+ session check when required"]:::code --> C["Controllers"]:::code --> S["Other business rules<br/>(planned)"]:::decide --> D["Data access<br/>(parameterized SQL)"]:::code
         C --> SB["Built services<br/>(accounts, places<br/>and moments)"]:::code --> D
         I["npm run stations:import"]:::code --> SI["Station import service<br/>(HTTPS only, offline and<br/>duplicates dropped, place)"]:::code --> D
         C --> TS["Theme service: closed list,<br/>stations, neighbor of an<br/>empty theme (ELS-24)"]:::code --> D
+        C --> P20r["Passport service: countries<br/>grouped in SQL (GROUP BY),<br/>moments of a country (ELS-20)"]:::code --> D
         SI -- "themes from<br/>station tags" --> D
         SI --> RC["Radio Browser client<br/>(DNS servers, timeout)"]:::code
     end
@@ -59,7 +60,7 @@ flowchart LR
     classDef externe fill:#ffffff,stroke:#333333,stroke-dasharray:4 3,color:#000
 ```
 
-Green blocks are built (the layers are in place with `GET /api/health`, the database schema with 9 application tables plus sessions, accounts: sign-up, log-in and log-out, with Argon2id password hashes and server-side sessions in an HttpOnly cookie, the station import from Radio Browser, which keeps only HTTPS streams, the moments API: keep, list and delete your own moments, with the title kept only if read less than 5 minutes ago and the local time computed from the place's time zone, and the interface's base: navigation, a mobile layout, the sign-up screen with its unticked consent box, the log-in and account screens, the public places screen with each place's local time and the live board, which shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable"; entry by theme: the closed list of 11 themes, filled from each station's Radio Browser tags at import, the themes and theme screens, and an honest message with a neighbor theme when a theme is empty), blue ones are decided but not built yet. The data model (conceptual and logical models, data dictionary) is in [`docs/donnees.md`](docs/donnees.md) (in French). Four views (business, functional, application, infrastructure), the status of each block (built, decided, still open) and the request walkthroughs are in [`docs/architecture.md`](docs/architecture.md) (in French). It is updated in every pull request that changes the architecture.
+Green blocks are built (the layers are in place with `GET /api/health`, the database schema with 9 application tables plus sessions, accounts: sign-up, log-in and log-out, with Argon2id password hashes and server-side sessions in an HttpOnly cookie, the station import from Radio Browser, which keeps only HTTPS streams, the moments API: keep, list and delete your own moments, with the title kept only if read less than 5 minutes ago and the local time computed from the place's time zone, and the interface's base: navigation, a mobile layout, the sign-up screen with its unticked consent box, the log-in and account screens, the public places screen with each place's local time and the live board, which shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable"; entry by theme: the closed list of 11 themes, filled from each station's Radio Browser tags at import, the themes and theme screens, and an honest message with a neighbor theme when a theme is empty; the private passport: a member's moments grouped by country with one SQL `GROUP BY`, the moments of one country, all moments, and deleting a moment after confirmation), blue ones are decided but not built yet. The data model (conceptual and logical models, data dictionary) is in [`docs/donnees.md`](docs/donnees.md) (in French). Four views (business, functional, application, infrastructure), the status of each block (built, decided, still open) and the request walkthroughs are in [`docs/architecture.md`](docs/architecture.md) (in French). It is updated in every pull request that changes the architecture.
 
 ## How the work is run
 
@@ -78,7 +79,7 @@ Green blocks are built (the layers are in place with `GET /api/health`, the data
 | `docs/` | Tests, decisions, mockups and the [work environment](docs/els-11-environnement.md) |
 | `scripts/` | Rerunnable test scripts |
 
-The application is being built ticket by ticket: for now, the API answers a health check, handles accounts and serves the places and their live board, lets a member keep, list and delete their moments, and the interface lets you browse places without an account, sign up, log in and log out. It also lists the themes and the stations of each theme.
+The application is being built ticket by ticket: for now, the API answers a health check, handles accounts and serves the places and their live board, lets a member keep, list and delete their moments, and the interface lets you browse places without an account, sign up, log in and log out. It also lists the themes and the stations of each theme, and shows a member's private passport: their moments grouped by country, newest first.
 
 ## Try it
 
