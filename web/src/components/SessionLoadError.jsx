@@ -6,21 +6,32 @@
 import { useAuth } from '../auth/auth-context.js'
 import { LoadError } from './LoadError.jsx'
 
-// Un seul message, le même pour une panne de réseau et une erreur du
-// serveur : la personne n'a qu'une chose à faire, attendre et réessayer.
+// Deux messages, sans jargon. Panne du réseau (statut 0) ou du serveur
+// (5xx) : « Serveur injoignable », il suffit d'attendre. Toute autre
+// réponse inattendue (400, 429…) : on ne prétend pas que le serveur est
+// éteint, on dit seulement que la session n'a pas pu être lue.
 const UNREACHABLE = { message: 'Serveur injoignable. Réessayez dans un instant.' }
+const UNREADABLE = { message: 'Impossible de lire votre session. Réessayez dans un instant.' }
 
-// Reçoit le titre de l'écran. Renvoie son <h1>, le message annoncé aux
-// lecteurs d'écran (role="alert", par LoadError) et le bouton « Réessayer »,
-// qui relance la lecture de la session (retryLoad).
+// Choisit le message selon l'erreur reçue de /me. Reçoit loadError (une
+// ApiError, ou une autre erreur inattendue) ; renvoie UNREACHABLE ou
+// UNREADABLE, l'objet { message } qu'attend LoadError.
+function messageFor(loadError) {
+  const status = loadError?.status
+  return status === 0 || status >= 500 ? UNREACHABLE : UNREADABLE
+}
+
+// Reçoit le titre de l'écran. Renvoie son <h1>, le message adapté à
+// l'erreur, annoncé aux lecteurs d'écran (role="alert", par LoadError), et
+// le bouton « Réessayer », qui relance la lecture de la session (retryLoad).
 export function SessionLoadError({ title }) {
-  const { retryLoad } = useAuth()
+  const { loadError, retryLoad } = useAuth()
   return (
     <>
       <header className="screen-header">
         <h1>{title}</h1>
       </header>
-      <LoadError error={UNREACHABLE} onRetry={retryLoad} />
+      <LoadError error={messageFor(loadError)} onRetry={retryLoad} />
     </>
   )
 }

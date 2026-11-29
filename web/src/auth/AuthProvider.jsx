@@ -33,10 +33,11 @@ export function AuthProvider({ children }) {
     authApi
       .getCurrentUser()
       // getCurrentUser renvoie null pour un 401 (visiteur) et lève une
-      // ApiError pour toute autre erreur, le plus souvent de statut 0
-      // (réseau, serveur injoignable) ou 5xx. On ne la traite plus comme un
-      // visiteur : un membre connecté serait renvoyé vers la connexion sans
-      // explication.
+      // ApiError pour toute autre erreur : statut 0 (réseau, serveur
+      // injoignable), 5xx, ou une autre réponse inattendue (400, 429…). On
+      // ne la traite plus comme un visiteur : un membre connecté serait
+      // renvoyé vers la connexion sans explication. L'erreur est gardée
+      // entière : SessionLoadError choisit son message selon son statut.
       .then(
         (currentUser) => ({ currentUser, error: null }),
         (error) => ({ currentUser: null, error }),
