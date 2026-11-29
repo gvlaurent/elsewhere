@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -76,6 +76,7 @@ flowchart LR
         E80a["Carte des lieux sur ordinateur (ELS-80) :<br/>projection partagée, menus Lieu et Radio,<br/>Écouter, Surprends-moi ;<br/>entrée à chaque visite"]:::code
         E70a["Carte dense (ELS-70) : un point par case,<br/>ondes sur le lieu choisi et au survol<br/>(sans mât, ELS-83) ;<br/>Surprends-moi lit un tirage de l'API"]:::code
         E86a["Page Lieux, écran unique sur ordinateur<br/>(ELS-86) : bandeau de lecture complet,<br/>filtre Thème ; /lecteur et /lieux/:id<br/>ramènent à /lieux"]:::code
+        E87a["Plus de page Thèmes sur ordinateur<br/>(ELS-87) : pas d'onglet, /themes et<br/>/themes/:slug → /lieux (thème choisi) ;<br/>moment gardé avec le thème du filtre"]:::code
         N3["Lecteur audio unique (contexte React) :<br/>lit le flux de la station, sans relais ;<br/>titre demandé toutes les 30 s ;<br/>Media Session (ELS-25, ELS-65)"]:::code
     end
 
@@ -227,13 +228,14 @@ flowchart LR
     E78b --- E85a["Drapeaux de 249 pays (ELS-85) :<br/>public/flags/&lt;code&gt;.svg, chargés à la demande ;<br/>flag-codes.js dit lesquels existent"]
     E80b --- E70d["Carte dense (ELS-70) : un point par case<br/>(placeDots), ondes sur le lieu choisi<br/>et au survol, sans mât (ELS-83) ; tirage lu d'avance<br/>(GET /api/places/random)"]
     E80b --- E86c["Écran unique (ELS-86) : menu Thème<br/>(?theme=) ; MiniPlayer devient PlayerBar,<br/>le bandeau qui porte tout le lecteur ;<br/>/lecteur et /lieux/:id → /lieux"]
+    E86c --- E87b["ELS-87 : TabBar sans Thèmes ;<br/>ThemesRoute, ThemeRoute → /lieux ;<br/>placeEntry porte le thème du filtre,<br/>gardé avec le moment"]
     PL -- "flux audio en direct, sans relais" --> FX["Flux HTTPS des stations"]
     P -- "useAuth()" --> AP
     AP -- "auth-api.js" --> C["api-client.js<br/>fetch /api, erreurs communes"]
     C -- "HTTPS · JSON + cookie" --> API["API Express"]
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
-    class M,BR,AP,APP,L,P,C,PL,E78a,E78b,R79b,E80b,E70d,E85a,E86c code
+    class M,BR,AP,APP,L,P,C,PL,E78a,E78b,R79b,E80b,E70d,E85a,E86c,E87b code
 ```
 
 | Adresse | Écran | Maquette |
@@ -244,8 +246,8 @@ flowchart LR
 | `/inscription` | Créer un compte, avec la case de consentement non cochée (C2) | 08 |
 | `/connexion` | Se connecter | 09 |
 | `/compte` | Mon compte : e-mail, date du consentement, déconnexion | 12 (partie) |
-| `/themes` | Liste fermée des thèmes et nombre de radios | 03 |
-| `/themes/:slug` | Radios du thème, ou thème vide et voisin proposé | 04, 05 |
+| `/themes` | Liste fermée des thèmes et nombre de radios. Sur ordinateur : ramène à `/lieux`, et l'onglet Thèmes n'existe pas (ELS-87) | 03 |
+| `/themes/:slug` | Radios du thème, ou thème vide et voisin proposé. Sur ordinateur : ramène à `/lieux` avec ce thème choisi dans le filtre, « Tous les thèmes » s'il est inconnu (ELS-87) | 04, 05 |
 | `/lecteur` | Lecteur : station, lieu et heure locale, titre et son âge ou « Titre indisponible », pause, radio suivante, flux en panne, garder ce moment ; sans radio, un lien vers les lieux (F3, F5). Sur ordinateur : ramène à `/lieux`, le bandeau de lecture porte tout cela (ELS-86) | 06, 07, 08 |
 | `/passeport` | Passeport : pays du membre et nombre de moments, privé ; lien « Tous mes moments » (F6, ELS-20) | 10 |
 | `/passeport/:countryCode` | Un pays : moments du plus récent au plus ancien, suppression confirmée ; pays absent (F6) | 11 |
@@ -267,6 +269,7 @@ flowchart LR
 - **La mise en page responsive** (ELS-79, [ADR-0016](adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md)) : mobile d'abord, avec un seul point de rupture, `@media (min-width: 64rem)` (1024 px, en rem pour suivre le zoom : à 200 %, un écran de 1280 px reçoit la version téléphone). Au-delà, **les mêmes composants changent de forme par le CSS seulement** : `TabBar` devient le menu latéral, avec le logo et le nom en tête (une seule navigation dans la page) ; `MiniPlayer` devient la barre de lecture fixe en bas, sur toute la largeur, avec en plus le lieu de la station et « Radio suivante » (cachés sur téléphone) ; elle se cache sur l'écran Lecteur, comme le mini-lecteur. Le contenu est limité à 76 rem, les textes à 40 rem, et les écrans passent en deux colonnes grâce à des enveloppes sans effet sur téléphone : `places-layout` (remplacée sur ordinateur par la page de la carte d'ELS-80, ci-dessous), `split` (en-tête à gauche, stations à droite : tableau du direct, thème), `player-layout` (station à gauche ; titre, commandes et « Garder ce moment » à droite), grilles de cartes du passeport et des moments, colonne de 30 rem des formulaires (`page-narrow`). `Layout` place le menu avant le contenu, précédé d'un lien d'évitement « Aller au contenu » (RGAA 12.7) ; le téléphone est resté identique au pixel près. La consigne de l'écran d'entrée suit le pointeur (`hooks/use-fine-pointer.js`, `matchMedia`) : « Cliquez sur l'antenne » à la souris, « Touchez l'antenne » au doigt.
 - **La page des lieux sur ordinateur** (ELS-80, [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md)) : `PlacesPage` demande au crochet `useDesktop` (la même requête `(min-width: 64rem)` que le CSS, par `hooks/use-media-query.js`) s'il est sur ordinateur, et affiche alors `PlacesDesktop` ; le téléphone garde exactement sa page (comparé pixel par pixel). La carte du monde prend toute la largeur ; avec environ 200 lieux (ELS-70, [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)), `PlacesMap` y pose **un point-bouton par case de la grille** qui a des lieux (« Choisir Lagos, Nigeria », ou « … (et 1 autre lieu ici) »), au centre de la case, d'une case de large : deux points ne se chevauchent jamais (`map/map-markers.js`, `placeDots`, sur la grille partagée avec le script des dessins, `map/world-map-grid.js`). Le point du lieu choisi et celui du point survolé se remplissent et émettent des ondes animées, sans mât d'antenne depuis ELS-83 (elles laissent passer la souris vers les points voisins) ; la bulle (nom, heure locale de chaque lieu du point) s'ouvre au survol et se ferme avec Échap. Les points sont hors de l'ordre de tabulation : le menu « Lieu » est le chemin clavier (exception « équivalent » de WCAG 2.5.8). Sous la carte, « Lieux en direct » : deux `<select>`, « Lieu » (« Nigeria — Abuja », dans l'ordre de l'API : par pays en français) et « Radio » (les radios du lieu, lues sur `GET /api/places/:id/stations`, avec le titre seulement s'il est récent), « Écouter » (le seul, avec « Surprends-moi », à lancer le son : changer d'option ne le lance jamais), « Surprends-moi » (un tirage lu d'avance sur `GET /api/places/random` et renouvelé après chaque clic, pour que le son parte pendant le clic) et « Voir tout le direct de Lagos ». Un point choisit son premier lieu dans le menu et donne le focus au menu « Radio ».
 - **La page Lieux, écran unique de l'ordinateur** (ELS-86, [ADR-0021](adr/0021-page-lieux-ecran-unique-sur-ordinateur.md), exception au gel) : sur ordinateur, `MiniPlayer` affiche `PlayerBar`, le **bandeau de lecture**, qui porte tout ce que montre l'écran Lecteur, avec les mêmes composants (drapeau, `StationPlace`, `NowPlayingTitle`, lecture et pause, « Radio suivante », l'état annoncé, `KeepMomentPanel` et `PlayerProblems`) ; ce qui ne tient pas dans ses 88 px (problèmes du flux, invitation à créer un compte, erreur) s'ouvre en bulle au-dessus de lui, avec « Fermer » pour la suite de « Garder ce moment ». Il n'y a plus de lien vers `/lecteur` ni vers `/lieux/:id` : `PlaceBoardRoute` et `PlayerRoute` (`pages/desktop-redirects.jsx`) ramènent ces adresses à `/lieux` (le lieu voyage dans l'état de navigation), et suivent la largeur. Le menu « Thème » restreint les menus « Lieu » et « Radio » et le tirage de « Surprends-moi » par le paramètre `?theme=` de l'API ; la carte garde tous ses points ; un lieu sans radio du thème est remis à vide, et un clic sur son point ramène le filtre à « Tous les thèmes ». Le téléphone ne change pas.
+- **Plus de page Thèmes sur ordinateur** (ELS-87, complément d'ELS-86, [ADR-0021](adr/0021-page-lieux-ecran-unique-sur-ordinateur.md) section 5) : `TabBar` retire l'onglet Thèmes quand `useDesktop` répond oui ; `ThemesRoute` et `ThemeRoute` (`pages/desktop-redirects.jsx`) ramènent `/themes` et `/themes/:slug` à `/lieux`, le slug voyageant dans l'état de navigation et n'étant appliqué au filtre que s'il est dans la liste des thèmes. Un moment gardé avec un thème choisi enregistre ce thème : la liste d'entrée d'un lieu porte le thème du filtre au lancement (`placeEntry(place, stations, themeSlug)`), que `useKeepMoment` envoie dans `themeSlug`, le même chemin que depuis la page d'un thème. Le téléphone ne change pas.
 - **Le consentement** est vérifié deux fois : l'écran bloque l'envoi tant que la case n'est pas cochée, et l'API exige `consent: true` et enregistre la date, prise sur le serveur. Son texte dit seulement ce qui est gardé (l'e-mail, la date de l'accord, puis les moments et les listes) ; il parlera de l'export et de la suppression quand ELS-40 les aura codés.
 
 ```text
@@ -296,7 +299,7 @@ web/src/
 ├── components/
 │   ├── Layout.jsx            mise en page commune : lien d'évitement, barre d'onglets, écran, mini-lecteur (ELS-79 : dans cet ordre de lecture)
 │   ├── Layout.test.jsx       onglets selon qui est connecté, page introuvable, une seule navigation, lien d'évitement (ELS-79)
-│   ├── TabBar.jsx            onglets Lieux, Thèmes, Passeport et Compte ; menu latéral avec logo et nom sur ordinateur (ELS-79)
+│   ├── TabBar.jsx            onglets Lieux, Thèmes, Passeport et Compte ; menu latéral avec logo et nom sur ordinateur (ELS-79), sans Thèmes (ELS-87)
 │   ├── StationRow.jsx        ligne de station : nom, titre ou « Titre indisponible », lieu s'il est fourni, bouton de lecture
 │   ├── StationRow.test.jsx
 │   ├── PlayStationButton.jsx bouton « Écouter … » : lance la station avec la liste d'entrée (ELS-25)
@@ -335,7 +338,8 @@ web/src/
 │   ├── PlacesPage.jsx        lieux en direct, heure locale (ELS-23) ; sur ordinateur, PlacesDesktop (ELS-80)
 │   ├── PlacesPage.test.jsx
 │   ├── PlacesDesktop.jsx     page des lieux sur ordinateur : carte, menus « Thème » (ELS-86), « Lieu » (drapeau du lieu choisi devant, ELS-85) et « Radio », « Écouter », « Surprends-moi » (ELS-80)
-│   ├── desktop-redirects.jsx sur ordinateur, /lieux/:id et /lecteur ramènent à /lieux ; sur téléphone, leur écran (ELS-86)
+│   ├── desktop-redirects.jsx sur ordinateur, /lieux/:id, /lecteur (ELS-86), /themes et /themes/:slug (ELS-87) ramènent à /lieux ; sur téléphone, leur écran
+│   ├── desktop-themes.test.jsx  ordinateur sans onglet Thèmes, renvois de /themes et /themes/:slug, thème du filtre gardé avec le moment (ELS-87)
 │   ├── PlacesDesktop.test.jsx  points, ondes sans mât, bulle, menus et leurs états, 200 lieux, son seulement au clic, tirage lu d'avance et renouvelé, filtre par thème (ELS-86), téléphone inchangé
 │   ├── PlaceBoardPage.jsx    tableau du direct d'un lieu (ELS-23)
 │   ├── PlaceBoardPage.test.jsx
@@ -372,7 +376,7 @@ web/src/
 │   ├── media-session.js      la radio sur l'écran verrouillé, ses boutons
 │   ├── title-age.js          « Titre relevé il y a 2 minutes »
 │   ├── pending-moment.js     moment en attente dans sessionStorage
-│   ├── use-keep-moment.js    garder un moment, ou l'envoyer après l'inscription ; dismiss() retire le message (ELS-86)
+│   ├── use-keep-moment.js    garder un moment, ou l'envoyer après l'inscription ; dismiss() retire le message (ELS-86) ; thème du filtre de la page Lieux (ELS-87)
 │   └── *.test.js             tests à côté de player-context, entry-list, use-now-playing, media-session, title-age et pending-moment ; PlayerProvider et use-keep-moment sont testés par les écrans (PlayerPage.test.jsx, KeepMomentPanel.test.jsx)
 ├── hooks/
 │   ├── use-api-data.js       crochet : chargement, erreur avec nouvel essai, données ; réponse en retard ignorée

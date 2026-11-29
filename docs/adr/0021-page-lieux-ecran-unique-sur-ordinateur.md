@@ -1,6 +1,6 @@
 # ADR-0021 : sur ordinateur, la page Lieux devient l'écran unique : le bandeau de lecture porte tout le lecteur, et un filtre « Thème » restreint les menus
 
-Date : 29 novembre 2026 (ELS-86). Statut : accepté. Remplace en partie l'[ADR-0016](0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md) (point 3 : la barre de lecture et son lien vers le lecteur ; la ligne « Lecteur » et « Tableau du direct » du tableau du point 4) et l'[ADR-0017](0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) (point 4 : le lien « Voir tout le direct »).
+Date : 29 novembre 2026 (ELS-86 ; complété par ELS-87 le même jour : plus de page Thèmes sur ordinateur, et le thème du filtre gardé avec un moment, section 5). Statut : accepté. Remplace en partie l'[ADR-0016](0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md) (point 3 : la barre de lecture et son lien vers le lecteur ; la ligne « Lecteur » et « Tableau du direct » du tableau du point 4) et l'[ADR-0017](0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) (point 4 : le lien « Voir tout le direct »).
 
 ## Contexte
 
@@ -87,11 +87,24 @@ On n'a pas lu `GET /api/themes/:slug/stations` pour filtrer dans le navigateur :
 1. **Un thème choisi alors que le lieu choisi n'a aucune radio de ce thème** : quand la liste filtrée arrive, le lieu est remis à vide (« Choisir un lieu », menu « Radio » désactivé) et un message est annoncé (`role="status"`) : « Dakar n'a aucune radio du thème Jazz : choisissez un autre lieu. » La vérification est faite une fois par liste reçue, pendant l'affichage (le modèle React « ajuster l'état quand une donnée change »), et non dans un effet, qui montrerait d'abord un menu sans option pour ce lieu. Seule exception : un lieu tiré par « Surprends-moi » **absent de la liste chargée** (liste lue avant une importation), que la page ajoute elle-même au menu, n'est pas remis à vide. Un lieu tiré qui est dans la liste suit la règle comme les autres, même si sa radio joue encore : par exemple, « Surprends-moi » tombe sur Lagos sans thème, puis on choisit Fado ; Lagos n'a aucune radio Fado, il est remis à vide avec le message, et la radio continue de jouer dans le bandeau (le menu ne décrit que le choix en cours, pas la radio qui joue).
 2. **Un clic sur le point d'un lieu sans radio du thème** : le lieu est choisi et **le filtre revient à « Tous les thèmes »**, avec un message annoncé : « Dakar n'a aucune radio du thème Jazz : le filtre revient à « Tous les thèmes ». » On a cliqué sur ce lieu pour l'écouter : un menu « Radio » vide serait une impasse. Si la liste du thème n'est pas encore lue au moment du clic, la règle 1 s'applique à son arrivée.
 3. **Un thème qui n'a aucun lieu** : le menu « Lieu » n'a plus que « Choisir un lieu », et une note le dit.
-4. **Un moment gardé avec un thème choisi** reste un moment de lieu (`themeSlug` vide) : la liste d'entrée est celle du lieu. Enregistrer le thème du filtre dans le moment serait une fonction nouvelle (hors périmètre).
+4. **Un moment gardé avec un thème choisi** : d'abord laissé hors périmètre (moment de lieu, `themeSlug` vide), puis décidé par Gabriel le 29/11/2026 et codé par ELS-87 : le moment enregistre ce thème (section 5).
 
 ### 4. Boutons centrés
 
 « Écouter » et « Surprends-moi » sont seuls sur leur ligne, centrés dans la carte « Lieux en direct » (`justify-content: center`). Les trois menus tiennent sur une ligne (Thème plus court que Lieu et Radio). Mesuré en 1280 × 800 et en 1440 × 900 : la page ne défile pas, bandeau compris (`e2e/tests/ordinateur-tout-sur-lieux.test.js`, captures `docs/images/els-86-*.png`).
+
+### 5. Plus de page Thèmes sur ordinateur, et le thème du filtre gardé avec un moment (ELS-87)
+
+Complément demandé par Gabriel le 29 novembre 2026, dans la même exception au gel (PRD, écart n° 12). Ordinateur seulement : le téléphone garde son onglet Thèmes, ses pages et le test de bout en bout `entree-par-theme`.
+
+- **La page Thèmes rejoint les écrans remplacés.** Le filtre « Thème » de la page Lieux fait déjà ce qu'elle faisait (choisir un genre, puis une radio). Sur ordinateur :
+  - l'onglet « Thèmes » disparaît du menu de gauche (`TabBar` le retire quand `useDesktop` répond oui ; le menu garde Lieux, Passeport et Compte) ;
+  - `/themes` ramène à `/lieux` ; `/themes/:slug` ramène à `/lieux` avec ce thème choisi dans le filtre, par le même mécanisme que `/lieux/:id` (`ThemesRoute` et `ThemeRoute` dans `desktop-redirects.jsx`, le slug dans l'état de navigation `state.themeSlug`, seulement s'il a la forme d'un slug) ;
+  - la page Lieux n'applique ce thème qu'une fois la liste des thèmes lue, et seulement s'il y figure : un thème inconnu, ou une liste illisible, laisse « Tous les thèmes », sans page blanche ni requête `?theme=` vers un thème inconnu ;
+  - les renvois suivent la largeur : une fenêtre qui passe de téléphone à ordinateur sur `/themes/jazz` est renvoyée de même ;
+  - plus aucun lien vers `/themes` sur ordinateur : l'onglet était le seul (passeport, moments, écran d'entrée et bandeau n'en ont pas ; les liens des pages de thèmes n'existent que sur téléphone).
+- **Un moment gardé avec un thème choisi enregistre ce thème**, par le chemin qui existait déjà pour la page d'un thème : `POST /api/moments` reçoit `themeSlug`, l'API le vérifie dans la liste fermée et copie le thème dans le moment (`theme_id`, et `themeName` renvoyé par la lecture), et « Mes moments » affiche « Thème d'entrée : Jazz ». Pour cela, la liste d'entrée d'un lieu porte le thème du filtre (`placeEntry(place, stations, themeSlug)`, champ `themeSlug`), et `useKeepMoment` le prend quand la liste est celle d'un lieu. Sans thème choisi, rien ne change (`themeSlug` vide). **Aucune migration ni changement de l'API.**
+- **Cas limite tranché : le thème retenu est celui du lancement de la radio.** Le thème voyage avec la liste d'entrée, fixée au clic sur « Écouter » ou « Surprends-moi ». Si le filtre change ensuite (Jazz, puis Rock), la radio qui joue vient toujours de Jazz, et « Radio suivante » reste dans le lieu et dans Jazz : le moment garde donc Jazz. Retenir le filtre affiché au moment de garder ferait enregistrer un thème que la radio n'a peut-être pas (Rock pour une radio de jazz). Testé dans `web/src/pages/desktop-themes.test.jsx`.
 
 ## Options écartées
 
@@ -104,6 +117,9 @@ On n'a pas lu `GET /api/themes/:slug/stations` pour filtrer dans le navigateur :
 - **Une migration 005** : inutile, `station_themes` suffit.
 - **Cacher sur la carte les points des lieux sans radio du thème** : contraire au choix de Gabriel (la carte garde tous ses points).
 - **Laisser le thème et vider le menu « Radio » au clic sur un point sans radio du thème** : une impasse au clic, alors que le menu « Lieu », lui, ne propose déjà que des lieux du thème.
+
+- **Garder la page Thèmes sur ordinateur, sans onglet** (ELS-87) : une adresse sans chemin pour y aller, et deux façons de filtrer par thème.
+- **Retenir, pour un moment, le thème affiché au moment de garder** (ELS-87) : il peut ne pas correspondre à la radio qui joue (voir section 5).
 
 ## Conséquences
 
