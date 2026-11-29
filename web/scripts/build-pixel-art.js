@@ -5,8 +5,6 @@
 // - antenna.svg : la petite antenne et ses ondes, vignette neutre de la
 //   carte de la station (elle ne représente aucun lieu réel) ;
 // - wave-logo.svg : le logo en forme d'onde, à côté du nom Elsewhere ;
-// - map-antenna.svg : l'antenne d'un lieu posée sur la carte, sur
-//   ordinateur (ELS-80, ADR-0017) : le mât seul, ses ondes sont en CSS ;
 // - dice.svg : le dé du bouton « Surprends-moi » (ELS-80) ;
 // - flags/<code>.svg : les drapeaux des six pays des lieux de départ
 //   (api/src/config/starting-places.js), en pixels, nommés par leur code
@@ -80,27 +78,6 @@ const ANTENNA_LEFT_HALF = [
   '.ggggggggggg',
   '............',
   '..rrrrrrrrrr',
-]
-
-// L'antenne d'un lieu sur la carte (ELS-80), 10 × 14 pixels : la lumière
-// en haut, puis le mât en treillis. Seule la moitié gauche est dessinée,
-// comme pour la grande antenne. Les ondes ne sont pas dessinées ici : elles
-// s'animent en CSS autour de la lumière (index.css, .map-antenna).
-const MAP_ANTENNA_LEFT_HALF = [
-  '....L',
-  '...LC',
-  '....L',
-  '....D',
-  '....D',
-  '...DB',
-  '...D.',
-  '..DBD',
-  '..D..',
-  '.DBDB',
-  '.D...',
-  'DBDBD',
-  'D....',
-  'D....',
 ]
 
 // Le dé du bouton « Surprends-moi » (ELS-80), 12 × 12 pixels : contour et
@@ -337,9 +314,10 @@ function buildWaveLogo() {
   return toSvg(WAVE_BARS.length * 2 - 1, height, pixels)
 }
 
-// Point d'entrée : lit le GeoJSON donné en argument, écrit les onze SVG :
-// la carte du monde, l'antenne, le logo en onde, l'antenne de la carte, le
-// dé et les six drapeaux.
+// Point d'entrée : lit le GeoJSON donné en argument, écrit les dix SVG :
+// la carte du monde, l'antenne, le logo en onde, le dé et les six
+// drapeaux. (L'antenne de la carte, map-antenna.svg, a été retirée par
+// ELS-83 : la carte montre le point et ses ondes, en CSS.)
 async function main() {
   const geojsonPath = process.argv[2]
   if (!geojsonPath) {
@@ -351,7 +329,6 @@ async function main() {
   await writeFile(new URL('world-map.svg', OUTPUT_DIR), buildWorldMap(polygons))
   await writeFile(new URL('antenna.svg', OUTPUT_DIR), buildSprite(mirrorRows(ANTENNA_LEFT_HALF)))
   await writeFile(new URL('wave-logo.svg', OUTPUT_DIR), buildWaveLogo())
-  await writeFile(new URL('map-antenna.svg', OUTPUT_DIR), buildSprite(mirrorRows(MAP_ANTENNA_LEFT_HALF)))
   await writeFile(new URL('dice.svg', OUTPUT_DIR), buildSprite(DICE.rows, DICE.palette))
   const flagsDir = new URL('flags/', OUTPUT_DIR)
   await mkdir(flagsDir, { recursive: true })

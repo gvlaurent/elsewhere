@@ -1,10 +1,10 @@
 // Rôle : la carte du monde en pixels de la page des lieux, sur ordinateur
 // (ELS-80, ADR-0017), avec un petit point par case qui a des lieux
 // (map/map-markers.js, même grille que le dessin de la carte). Avec la
-// capitale de chaque pays, environ 200 lieux (ELS-70, ADR-0019) : des
-// antennes partout se chevaucheraient. L'antenne animée (mât, lumière qui
-// pulse, ondes) n'apparaît donc que sur le lieu choisi et sur le point
-// survolé.
+// capitale de chaque pays, environ 200 lieux (ELS-70, ADR-0019). Le point
+// du lieu choisi et celui du point survolé grandissent et émettent des
+// ondes ; sans mât d'antenne depuis ELS-83 (choix de Gabriel : « juste le
+// point et son animation »).
 //
 // Chaque point est un vrai bouton, nommé « Choisir Lagos, Nigeria » : le
 // toucher choisit ce lieu dans le menu « Lieu » de la page (PlacesDesktop).
@@ -24,7 +24,7 @@ import { memo, useEffect, useMemo, useState } from 'react'
 import { placeDots } from '../map/map-markers.js'
 import { placeSummary } from '../time/place-summary.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
-import { MapAntennaMast, WorldMap } from './PixelArt.jsx'
+import { WorldMap } from './PixelArt.jsx'
 
 // Reçoit :
 // - places : les lieux de GET /api/places (avec latitude et longitude, ou
@@ -70,7 +70,7 @@ function dotLabel(places) {
   return `${label} (et ${others.length} ${others.length === 1 ? 'autre lieu' : 'autres lieux'} ici)`
 }
 
-// Un point sur la carte, avec son antenne et sa bulle quand il le faut.
+// Un point sur la carte, avec ses ondes et sa bulle quand il le faut.
 // Reçoit le point ({ x, y, places }, voir map-markers.js), isSelected (il
 // contient le lieu choisi) et onChoose. Renvoie un élément de liste.
 // memo : survoler un point ne redessine que lui, pas les 200 autres.
@@ -99,8 +99,8 @@ const MapDot = memo(function MapDot({ dot, isSelected, onChoose }) {
   // mais React pose ces valeurs par le code (element.style), ce qu'elle
   // permet ; le test de bout en bout de la politique le vérifie.
   const position = { left: `${dot.x * 100}%`, top: `${dot.y * 100}%` }
-  const showAntenna = isSelected || isHovered
-  const classes = ['map-dot', isSelected && 'map-dot--selected', showAntenna && 'map-dot--raised']
+  const showSignal = isSelected || isHovered
+  const classes = ['map-dot', isSelected && 'map-dot--selected']
 
   return (
     // Le survol est suivi sur tout l'élément, bulle comprise : on peut
@@ -119,10 +119,9 @@ const MapDot = memo(function MapDot({ dot, isSelected, onChoose }) {
     >
       {/* tabIndex -1 : hors de l'ordre de tabulation (le menu « Lieu » est
           le chemin clavier). aria-pressed : le point du lieu choisi est
-          « enfoncé », ce qu'un lecteur d'écran annonce. L'antenne est dans
-          le bouton : au survol, la souris peut monter sur elle, puis sur
-          la bulle, sans quitter le point, et un clic sur elle choisit le
-          lieu. */}
+          « enfoncé », ce qu'un lecteur d'écran annonce. Les ondes sont
+          dans le bouton, mais laissent passer la souris (CSS) : elles ne
+          gênent pas le survol des points voisins. */}
       <button
         type="button"
         className="map-dot__button"
@@ -131,23 +130,22 @@ const MapDot = memo(function MapDot({ dot, isSelected, onChoose }) {
         aria-pressed={isSelected}
         onClick={() => onChoose(dot.places[0].id)}
       >
-        {showAntenna && <MapAntenna />}
+        {showSignal && <MapSignal />}
       </button>
       {isTipOpen && <DotTip places={dot.places} />}
     </li>
   )
 })
 
-// L'antenne animée posée sur un point : le mât en pixels, la lumière qui
-// pulse et deux anneaux d'ondes, en CSS (immobiles si l'on demande moins
-// d'animations). Décorative : le bouton du point porte le nom du lieu.
-function MapAntenna() {
+// L'animation d'un point choisi ou survolé : deux anneaux d'ondes, en CSS,
+// qui partent du centre du point l'un après l'autre (immobiles si l'on
+// demande moins d'animations). Pas de mât depuis ELS-83 : le point lui-même
+// est le signal. Décorative : le bouton du point porte le nom du lieu.
+function MapSignal() {
   return (
-    <span className="map-dot__antenna" aria-hidden="true">
+    <span className="map-dot__signal" aria-hidden="true">
       <span className="map-dot__wave" />
       <span className="map-dot__wave map-dot__wave--late" />
-      <MapAntennaMast />
-      <span className="map-dot__beacon" />
     </span>
   )
 }
