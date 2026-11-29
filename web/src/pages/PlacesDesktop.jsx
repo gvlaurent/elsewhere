@@ -298,7 +298,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
       {/* Le titre de la page, lu par les lecteurs d'écran mais pas dessiné :
           le menu latéral montre déjà le logo et « Elsewhere » (ADR-0016). */}
       <h1 className="visually-hidden">Elsewhere</h1>
-      <PlacesMap places={loadedPlaces} selectedId={placeId} onChoose={chooseFromMap} />
+      <PlacesMap places={loadedPlaces} selectedId={place?.id ?? null} onChoose={chooseFromMap} />
       <section className="place-picker" aria-labelledby="places-title">
         <h2 id="places-title">Lieux en direct</h2>
         {status === 'loading' && <p role="status">Chargement…</p>}
