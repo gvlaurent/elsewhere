@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -142,7 +142,7 @@ flowchart LR
 flowchart LR
     T1["Poste de dev : Ubuntu, Node 24,<br/>Cursor, Claude Code"]:::code
     T2["GitHub : main protégé,<br/>une PR par ticket"]:::code
-    T3["Intégration continue (GitHub Actions) :<br/>lint + tests à chaque push (ELS-14)"]:::code
+    T3["Intégration continue (GitHub Actions) :<br/>lint + tests à chaque push (ELS-14),<br/>bout en bout dans Chromium (ELS-28)"]:::code
     T4["Hébergement chez Render (ELS-15) :<br/>API + interface sur une seule adresse,<br/>déployées si la CI est verte"]:::code
     T5["Supabase : PostgreSQL seul,<br/>son API auto fermée par la RLS"]:::code
     T6["Secrets en variables d'environnement,<br/>jamais dans le dépôt"]:::code
@@ -160,9 +160,31 @@ flowchart LR
 
 Le détail des outils et de leurs versions est dans `docs/els-11-environnement.md`.
 
-**L'intégration continue** (`.github/workflows/ci.yml`) rejoue à chaque push, sur une machine neuve de GitHub Actions, ce qu'on lance en local : ESLint et les tests pour l'API, ESLint, les tests et la construction pour l'interface. Les tests de base visent Supabase dans un schéma jetable, avec l'adresse de la base rangée dans le secret GitHub `DATABASE_URL` ; sans ce secret, ils sont sautés. Une PR ne peut être fusionnée que si ces deux contrôles sont verts (règle de protection de `main`).
+**L'intégration continue** (`.github/workflows/ci.yml`) rejoue à chaque push, sur une machine neuve de GitHub Actions, ce qu'on lance en local, en trois travaux : ESLint et les tests pour l'API ; ESLint, les tests et la construction pour l'interface ; et, depuis ELS-28, les tests de bout en bout (« Bout en bout (Playwright) »), qui publient leur rapport HTML en artefact. Les tests de base visent Supabase dans un schéma jetable, avec l'adresse de la base rangée dans le secret GitHub `DATABASE_URL` ; sans ce secret, ils sont sautés. Une PR ne peut être fusionnée que si les contrôles exigés sont verts (règle de protection de `main` : le contrôle « Bout en bout » est à y ajouter). Les niveaux de tests et les tests de sécurité sont décrits dans [`docs/plan-de-tests.md`](plan-de-tests.md).
 
-**L'hébergement** est décrit dans `render.yaml` ([ADR-0003](adr/0003-hebergement-sur-render.md)) : l'API (`elsewhere-api`, Node 24, Francfort) et l'interface (`elsewhere-web`, site statique) sont chez Render. Le navigateur ne connaît qu'une adresse, celle de l'interface : Render y transmet `/api/*` à l'API, comme Vite le fait en développement. Les deux services ne se déploient qu'après une CI verte sur `main` ; l'API lance la migration de la base à son démarrage. Adresse de préproduction : <https://elsewhere-web-ifej.onrender.com>.
+**L'hébergement** est décrit dans `render.yaml` ([ADR-0003](adr/0003-hebergement-sur-render.md)) : l'API (`elsewhere-api`, Node 24, Francfort) et l'interface (`elsewhere-web`, site statique) sont chez Render. Le navigateur ne connaît qu'une adresse, celle de l'interface : Render y transmet `/api/*` à l'API, comme Vite le fait en développement. Les deux services ne se déploient qu'après une CI verte sur `main` ; l'API lance la migration de la base à son démarrage. Adresse de préproduction : <https://elsewhere-web-ifej.onrender.com>. Le site statique de l'interface reçoit de Render ses en-têtes de sécurité (`headers` dans `render.yaml`, ELS-28) : une politique de contenu (CSP) qui n'autorise que les scripts et les appels d'Elsewhere, et le son des radios en HTTPS, plus la protection contre l'affichage dans un cadre.
+
+**Les tests de bout en bout** (ELS-28, [ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md)) vivent dans leur propre dossier. Playwright y démarre la vraie API sur un schéma jetable, avec un jeu de données de test et un faux client ICY, puis l'interface construite, et pilote Chromium en écran de téléphone :
+
+```text
+e2e/
+├── package.json              Playwright, ESLint, yaml (lecture de render.yaml)
+├── playwright.config.js      Chromium en 390 px, deux serveurs (API 3100, interface 4173), rapport HTML
+├── servers/
+│   └── start-api.js          schéma jetable (outil d'ADR-0002) + jeu de données + faux client ICY ; efface le schéma à l'arrêt
+├── support/
+│   ├── environment.js        ports réservés (API 3100, interface 4173) et présence de la base, écrits une seule fois
+│   ├── test-data.js          lieux, stations, thèmes et titres de test, dont les textes piégés (XSS)
+│   └── fixtures.js           saut sans base, son simulé, membre et moment créés par l'API
+└── tests/
+    ├── parcours-principal.test.js   écouter, garder un moment sans compte, s'inscrire, passeport, supprimer, se déconnecter
+    ├── entree-par-theme.test.js     un thème, ses stations, la radio suivante reste dans le thème
+    ├── securite-xss.test.js         textes piégés affichés comme du texte, sur chaque écran
+    ├── securite-acces.test.js       sans compte : rien de privé ; un membre B face aux moments de A
+    ├── securite-session.test.js     cookie HttpOnly, SameSite=Lax, Secure ; inutilisable après déconnexion
+    ├── securite-entrees.test.js     400 propres, sans trace technique ; identifiant piégé refusé avant la base
+    └── securite-en-tetes.test.js    en-têtes de l'API ; CSP de render.yaml rejouée, son compris, et sur /api/docs/ (pire cas)
+```
 
 ## L'interface React
 
@@ -342,7 +364,7 @@ Deux contrôles d'accès se complètent, chacun dans une seule couche :
 ```text
 api/src/
 ├── server.js                 crée le pool de la base et démarre l'API sur un port
-├── app.js                    createApp({ db }) : crée l'application, range le pool, branche les routes sous /api
+├── app.js                    createApp({ db }) : crée l'application, range le pool, pose les en-têtes de sécurité (helmet, ELS-28), branche les routes sous /api
 ├── routes/
 │   ├── index.js              rassemble les routes de chaque ressource
 │   ├── health-routes.js
@@ -374,6 +396,7 @@ api/src/
 │   ├── user-agent.js         nom envoyé aux services extérieurs (Radio Browser, serveurs de flux)
 │   ├── session.js            durée de la session, nom et options du cookie
 │   ├── openapi-document.js   lit api/openapi.yaml, la documentation de l'API (ELS-29)
+│   ├── session.test.js       le cookie reste Secure, HttpOnly et SameSite=Lax quel que soit NODE_ENV (ELS-28)
 │   ├── starting-places.js    les 6 lieux de départ, leur fuseau et leurs alias (ELS-22)
 │   ├── starting-places.test.js
 │   ├── themes.js             les 11 thèmes : nom, étiquettes Radio Browser, voisin (ELS-24), figés en profondeur
@@ -451,7 +474,7 @@ api/src/
 │   ├── postgres-error-codes.js   noms des codes d'erreur de PostgreSQL (23505…)
 │   ├── schema.test.js        les 10 tables et les contraintes du modèle
 │   └── start-database-for-tests.js  schéma jetable pour chaque fichier de test
-├── app.test.js               l'application assemblée : santé, 404, 400, 413, 415
+├── app.test.js               l'application assemblée : santé, 404, 400, 413, 415, en-têtes de sécurité
 ├── openapi.test.js           la documentation face aux routes réelles, à requireAuth, au schéma OpenAPI et à Zod (ELS-29)
 └── start-app-for-tests.js    outils des tests (port libre, envoi de JSON et de cookies)
 ```
@@ -537,6 +560,10 @@ flowchart LR
 **Une erreur imprévue ne laisse rien fuiter.** Son détail (message technique, pile d'appels, adresse de la base) part seulement dans les journaux du serveur : le client ne reçoit que le message générique, qui ne donne aucune prise à un attaquant. Une `HttpError` 5xx lancée par un service est montrée telle quelle, mais aussi journalisée.
 
 **Limites connues.** Le compteur des échecs de connexion vit dans la mémoire du serveur : il repart à zéro au redémarrage. L'inscription n'est pas encore limitée en nombre (à revoir avec ELS-42). Hors de `/api`, Express répond encore avec sa page HTML par défaut : l'interface est servie à part, par le site statique de Render (ELS-15). Si une réponse a déjà commencé à partir quand une erreur survient, on ne peut plus la changer : Express coupe la connexion.
+
+### En-têtes de sécurité (ELS-28)
+
+`helmet` est branché en premier dans `app.js` : chaque réponse de l'API, erreurs comprises, porte `X-Content-Type-Options: nosniff` (le navigateur ne devine pas le type), `X-Frame-Options: DENY` (aucune réponse dans le cadre d'un autre site), `Referrer-Policy: strict-origin-when-cross-origin` (la même que les pages de l'interface dans `render.yaml` : une seule politique pour tout le site) et `Strict-Transport-Security`, et n'annonce plus `X-Powered-By: Express`. **Pas de politique de contenu (CSP) sur l'API** : elle renvoie du JSON, que le navigateur n'exécute pas ; et une CSP stricte rendrait illisible sa page de documentation `/api/docs/` (Swagger UI, ELS-29), qui écrit des styles dans la page. La CSP stricte est celle de l'interface, dans `render.yaml` ([ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md)).
 
 ### Authentification et sessions
 

@@ -761,3 +761,12 @@ h1[tabindex='-1']:focus {
   opacity: 0.7;
   cursor: wait;
 }
+
+/* ELS-28 : un mot plus large que l'écran (un nom de station ou de lieu
+   venu de l'annuaire, sans espace) passe à la ligne au lieu d'élargir la
+   page. Sans cette règle, sur un téléphone de 390 px, l'écran défilait de
+   côté et le mini-lecteur n'était plus touchable (trouvé par
+   e2e/tests/securite-xss.test.js). Hérité par tout le texte de la page. */
+body {
+  overflow-wrap: break-word;
+}

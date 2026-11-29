@@ -2,6 +2,8 @@
 # sur n'importe quelle branche, GitHub Actions vérifie le code sur une machine
 # neuve : ESLint et les tests pour l'API, ESLint, les tests et la construction pour
 # l'interface. Une croix rouge sur la PR veut dire « ne pas fusionner ».
+# Un troisième travail (ELS-28) rejoue le parcours principal et les tests de
+# sécurité dans un vrai navigateur, et publie le rapport de Playwright.
 #
 # Les tests qui touchent la base tournent dans un schéma jetable chez
 # Supabase (voir docs/adr/0002). L'adresse de la base, mot de passe compris,
@@ -67,3 +69,52 @@ jobs:
       - run: npm test
       # La construction échoue si un import est cassé.
       - run: npm run build
+
+  # Tests de bout en bout (ELS-28, ADR-0013) : Playwright démarre l'API sur
+  # un schéma jetable et l'interface construite, puis pilote Chromium en
+  # écran de téléphone : parcours principal, entrée par thème et tests de
+  # sécurité (XSS, accès, session, entrées, en-têtes). Plan : docs/plan-de-tests.md.
+  e2e:
+    name: Bout en bout (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            web/package-lock.json
+            e2e/package-lock.json
+      # Les trois dossiers servent : l'API et l'interface sont démarrées par
+      # les tests, et e2e/ contient Playwright.
+      - run: npm ci
+        working-directory: api
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: e2e
+      - run: npm run lint
+        working-directory: e2e
+      # Le navigateur Chromium et les bibliothèques système dont il a besoin.
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: npm test
+        working-directory: e2e
+        env:
+          # Sécurité : GitHub masque la valeur du secret dans les journaux.
+          # Sans ce secret, les tests sont sautés au lieu d'échouer.
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Lu depuis api/, où l'API de test démarre.
+          DATABASE_CA_CERT: certs/supabase-ca.crt
+      # La preuve du ticket : le rapport HTML de Playwright, publié même quand
+      # un test échoue (!cancelled), avec les captures et traces des échecs.
+      # À télécharger dans l'onglet « Summary » de l'exécution, puis ouvrir
+      # index.html. Il ne contient ni l'adresse de la base ni aucun secret.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: rapport-playwright
+          path: e2e/playwright-report/
+          retention-days: 30

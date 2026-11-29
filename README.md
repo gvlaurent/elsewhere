@@ -59,6 +59,8 @@ flowchart LR
     W --- L25a["Player (ELS-25): one audio element,<br/>stream read directly, next station<br/>from the entry list, outage detection,<br/>lock-screen controls, keep a moment<br/>even without an account"]:::code
     T71b -- "reads now-playing titles" --> RS
     RC -- "copies stations<br/>(nightly sync later)" --> RB
+    E28a["End-to-end tests (ELS-28): Playwright<br/>drives Chromium on a phone screen,<br/>API on a throwaway schema, security<br/>tests, HTML report published by CI"]:::code
+    E28a -. "drives, like a listener" .-> W
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
     classDef decide fill:#d0ebff,stroke:#1c7ed6,color:#000
@@ -84,6 +86,7 @@ The now-playing title is built in the API (ELS-71): while someone listens to a s
 | --- | --- |
 | `api/` | Express API, with its tests and linter |
 | `web/` | React interface, built with Vite |
+| `e2e/` | End-to-end and security tests: Playwright drives a real browser through the interface, the API and a throwaway database schema |
 | `prototype/` | Static graphic prototype (HTML, CSS, JavaScript) |
 | `docs/` | Tests, decisions, mockups and the [work environment](docs/els-11-environnement.md) |
 | `scripts/` | Rerunnable test scripts |
@@ -114,6 +117,16 @@ cd web && npm install && npm run dev
 ```
 
 API documentation: <http://localhost:5173/api/docs/> (or <http://localhost:3000/api/docs/> straight from the API).
+
+Run the end-to-end tests (they need `api/.env` with `DATABASE_URL`; without it they are skipped). Playwright starts the API on a throwaway database schema and the built interface by itself, on ports 3100 and 4173:
+
+```bash
+cd api && npm install && cd ../web && npm install && cd ../e2e && npm install
+npx playwright install chromium   # once: the test browser
+npm test                          # then npm run report to open the HTML report
+```
+
+The test plan, in French, is in [`docs/plan-de-tests.md`](docs/plan-de-tests.md).
 
 ## Author
 

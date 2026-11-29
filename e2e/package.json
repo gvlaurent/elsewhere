@@ -1,0 +1,23 @@
+{
+  "name": "elsewhere-e2e",
+  "description": "Tests de bout en bout d'Elsewhere : Playwright pilote Chromium sur l'interface et l'API réelles",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "lint": "eslint ."
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "yaml": "^2.9.1"
+  }
+}
