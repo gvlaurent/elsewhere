@@ -1,3 +1,4 @@
+// Sonde d'enquête d'ELS-5, pas le code de l'application : la version de l'application est api/src/clients/icy-client.js (lecture ICY) et api/src/services/title-classifier.js (classification).
 // Script d'enquête ponctuelle (ELS-5), hors de l'application : vérifie si des radios
 // musicales envoient l'artiste et le titre en cours dans leur flux (métadonnées ICY).
 // Il tire au hasard une radio musicale par pays sur radio-browser.info, écoute chaque flux

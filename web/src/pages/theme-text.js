@@ -24,7 +24,8 @@ export function ofTheme(name) {
   // normalize('NFD') sépare la lettre de son accent : « é » devient « e » +
   // accent, et la première lettre se compare alors sans accent.
   const first = word.normalize('NFD')[0]
-  const isVowel = 'aeiouy'.includes(first)
+  // Pas de « y » : devant lui, on n'élide presque jamais (« de yoga »).
+  const isVowel = 'aeiou'.includes(first)
   const isMuteH = first === 'h' && !H_ASPIRE.some((aspirated) => word.startsWith(aspirated))
   // « ’ » : l'apostrophe typographique, comme dans le reste de l'interface.
   return isVowel || isMuteH ? `d’${word}` : `de ${word}`

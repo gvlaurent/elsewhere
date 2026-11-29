@@ -2,6 +2,7 @@
 // (buildSslConfig dans pool.js), sans se connecter à aucune base.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { buildSslConfig } from './pool.js';
 
 test('une base locale se connecte sans chiffrement', () => {
@@ -21,7 +22,10 @@ test('une base distante est vérifiée avec le certificat fourni', () => {
   // que son contenu est bien transmis à pg.
   const ssl = buildSslConfig(
     'postgres://u@aws-0-eu-west-3.pooler.supabase.com:5432/postgres',
-    new URL(import.meta.url).pathname,
+    // fileURLToPath, et non new URL(…).pathname : pathname garde les
+    // caractères encodés (« é » devient « %C3%A9 ») et le fichier serait
+    // introuvable dans un dossier au nom accentué (ELS-72).
+    fileURLToPath(import.meta.url),
   );
 
   assert.match(ssl.ca, /buildSslConfig/);

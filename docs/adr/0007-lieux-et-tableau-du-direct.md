@@ -32,6 +32,7 @@ L'écran des lieux montre chaque lieu avec son heure locale et son nombre de rad
 ## Conséquences
 
 - Tant qu'aucun ticket ne relève le titre des flux, `last_title` reste vide : le tableau affiche « Titre indisponible » partout. C'est voulu, et un test prouve qu'un titre récent serait bien affiché.
+  > **Note du 29 novembre 2026 :** caduc. Le titre est relevé pendant l'écoute depuis ELS-71 ([ADR-0010](0010-titre-releve-pendant-l-ecoute.md)) : le tableau montre le titre d'une station écoutée dans les 5 dernières minutes.
 - L'heure affichée dépend de l'horloge du téléphone ou de l'ordinateur de l'auditeur : une horloge fausse donne une heure locale fausse.
 - Un fuseau inconnu du navigateur n'empêche pas l'écran de s'afficher : l'heure est simplement omise.
 - Un lieu dont toutes les stations sont masquées disparaît de la liste, mais son tableau reste joignable par son adresse et dit qu'aucune radio n'y est en direct.

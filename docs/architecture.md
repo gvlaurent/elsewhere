@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 28 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19 et ELS-24). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -53,7 +53,7 @@ Les fonctions de l'application, regroupées par grand domaine (les « quartiers 
 | Thèmes (F2, ELS-24) | Titre en cours : jamais de faux titre | Listes personnalisées (F8) | Consentement à l'inscription (C2) | Masquer / réactiver (F10) |
 | | Signaler une station en panne (C8) | Raccourcis (F11) | Export et suppression (F7) | Rôles vérifiés par l'API |
 
-Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les lieux avec leur heure locale et le tableau du direct (F1) sont codés (ELS-23) ; le tableau montre « titre indisponible » tant que le relevé du titre (bloc A6) n'est pas codé. L'API des moments horodatés (F5) est codée (ELS-19) : garder, lister du plus récent au plus ancien, supprimer, chacun réservé à son propriétaire ; leurs écrans et le passeport (F6) viendront avec ELS-26, ELS-21 et ELS-20. L'entrée par thème (F2) est codée (ELS-24) : la liste fermée de 11 thèmes avec leur nombre de stations actives, la page des stations d'un thème, et un thème voisin proposé quand un thème est vide ; l'importation rattache les stations aux thèmes d'après leurs étiquettes Radio Browser. Les autres fonctions sont décidées, pas encore codées.
+Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les lieux avec leur heure locale et le tableau du direct (F1) sont codés (ELS-23) ; le tableau montre le titre d'une station seulement s'il a été relevé il y a moins de 5 minutes, sinon « titre indisponible ». L'API des moments horodatés (F5) est codée (ELS-19) : garder, lister du plus récent au plus ancien, supprimer, chacun réservé à son propriétaire ; leurs écrans et le passeport (F6) viendront avec ELS-26, ELS-21 et ELS-20. L'entrée par thème (F2) est codée (ELS-24) : la liste fermée de 11 thèmes avec leur nombre de stations actives, la page des stations d'un thème, et un thème voisin proposé quand un thème est vide ; l'importation rattache les stations aux thèmes d'après leurs étiquettes Radio Browser. Le relevé du titre en cours (« jamais de faux titre ») est codé côté API (ELS-71) : pendant l'écoute, le lecteur demande le titre toutes les 30 secondes et l'API relit le flux de la station au plus une fois toutes les 25 secondes, avec une classification stricte ; le lecteur qui l'appelle vient avec ELS-25. Les autres fonctions sont décidées, pas encore codées.
 
 ## 3. Vue applicative : composants et flux
 
@@ -81,7 +81,7 @@ flowchart LR
         A3e["Service des moments : garder, lister,<br/>supprimer ; accès propriétaire (404) ;<br/>titre de moins de 5 min (ELS-19)"]:::code
         A3c["Service d'importation des stations :<br/>HTTPS seulement, hors ligne et doublons<br/>écartés, lieu et thèmes depuis les<br/>étiquettes (ELS-22, ELS-24)"]:::code
         A3f["Service des thèmes : liste, stations,<br/>voisin si thème vide (ELS-24)"]:::code
-        A4["Accès aux données : SQL paramétré<br/>(comptes, sessions, lieux, stations,<br/>thèmes, moments)"]:::code
+        A4["Accès aux données : SQL paramétré<br/>(comptes, sessions, lieux, stations,<br/>thèmes, moments, titre en cours)"]:::code
         A4b["Client Radio Browser : serveurs par DNS,<br/>délai maximal (ELS-22)"]:::code
         A10["Commande npm run stations:import<br/>(ELS-22)"]:::code
         A1 --> A2 --> A3 --> A4
@@ -93,7 +93,10 @@ flowchart LR
         A3c --> A4b
         A5["Middleware de session requireAuth :<br/>qui es-tu ? (401) ; essais limités (429)"]:::code
         A9["Erreurs centrales : 400, 404, 500"]:::code
-        A6["Relevé du titre (ICY) + classification"]:::decide
+        A6["Relevé du titre (ICY) + classification<br/>stricte, pendant l'écoute (ELS-71)"]:::code
+        T71a["Service du titre en cours : relu au plus<br/>toutes les 25 s, 10 lectures à la fois au plus,<br/>freshTitle (ELS-71)"]:::code
+        A2 --> T71a --> A4
+        T71a --> A6
         A7["Tâche nocturne de synchro<br/>(ELS-37, réutilise l'importation)"]:::decide
         A8["GET /api/health<br/>codée en couches (ELS-12)"]:::code
     end
@@ -269,7 +272,7 @@ Deux contrôles d'accès se complètent, chacun dans une seule couche :
 
 **Pourquoi ce découpage.** Une règle métier qui change ne touche que le service. Un changement de base ne touche que l'accès aux données. Un service, qui ne connaît pas HTTP, peut se tester sans lancer de serveur.
 
-**Style des nouveaux services** (depuis ELS-19, `moments-service.js`) : chaque fonction reçoit en dernier argument un objet facultatif `{ repositories, now }`, que l'application n'envoie jamais (elle utilise alors les vrais repositories et l'heure réelle) et qu'un test remplit avec des repositories simulés et une heure fixe, pour vérifier les règles métier sans base ; `auth-service.js`, plus ancien, ne suit pas encore ce style.
+**Style des nouveaux services** (depuis ELS-19, `moments-service.js`) : chaque fonction reçoit en dernier argument un objet facultatif `{ repositories, now }`, que l'application n'envoie jamais (elle utilise alors les vrais repositories et l'heure réelle) et qu'un test remplit avec des repositories simulés et une heure fixe, pour vérifier les règles métier sans base ; `auth-service.js`, plus ancien, ne suit pas encore ce style. **Exception : `now-playing-service.js`** (ELS-71) est une fabrique, `createNowPlayingService({ readStreamTitle, repositories, clock })`, parce que le service garde un état en mémoire (dernier relevé de chaque station, lectures en cours, places de lecture) ; `createApp` le fabrique une fois et lui fournit le client ICY. Il reçoit `clock`, une fonction qui donne l'heure, à la place de `now` : une lecture dure jusqu'à 5 secondes, l'heure doit être reprise après.
 
 ### Arborescence
 
@@ -287,7 +290,9 @@ api/src/
 │   ├── moments-routes.js     /api/moments : garder, lister, supprimer (session exigée)
 │   ├── moments-routes.test.js   les moments de bout en bout : 401, 400, 404, un membre B face aux moments de A
 │   ├── themes-routes.js      /api/themes : liste et stations d'un thème, publiques (ELS-24)
-│   └── themes-routes.test.js thème vide et voisin, chaîne de voisins, 404, 400
+│   ├── themes-routes.test.js thème vide et voisin, chaîne de voisins, 404, 400
+│   ├── stations-routes.js    /api/stations/:id/now-playing : titre en cours, publique (ELS-71)
+│   └── stations-routes.test.js  flux simulé : titre écrit, cache de 25 s, faux titre effacé, 404, 400
 ├── middlewares/
 │   ├── validate.js           vérifie params, query et body avec un schéma Zod (400)
 │   ├── validate.test.js
@@ -299,24 +304,27 @@ api/src/
 ├── errors/
 │   └── http-error.js         erreur prévue, qui porte son code HTTP
 ├── config/
-│   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici
+│   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici ; pathId, l'identifiant d'une adresse (lieux, stations)
+│   ├── user-agent.js         nom envoyé aux services extérieurs (Radio Browser, serveurs de flux)
 │   ├── session.js            durée de la session, nom et options du cookie
 │   ├── starting-places.js    les 6 lieux de départ, leur fuseau et leurs alias (ELS-22)
 │   ├── starting-places.test.js
-│   └── themes.js             les 11 thèmes : nom, étiquettes Radio Browser, voisin (ELS-24)
+│   ├── themes.js             les 11 thèmes : nom, étiquettes Radio Browser, voisin (ELS-24), figés en profondeur
+│   └── themes.test.js        la liste, chaque thème et ses étiquettes ne peuvent pas être modifiés (ELS-72)
 ├── controllers/
 │   ├── health-controller.js
 │   ├── auth-controller.js    pose et efface le cookie de session
 │   ├── places-controller.js  lieux et tableau du direct
 │   ├── moments-controller.js lit req.user, répond 201, 200 ou 204
-│   └── themes-controller.js  liste des thèmes et stations d'un thème (ELS-24)
+│   ├── themes-controller.js  liste des thèmes et stations d'un thème (ELS-24)
+│   └── stations-controller.js   titre en cours d'une station (ELS-71)
 ├── services/
 │   ├── health-service.js
 │   ├── health-service.test.js   test du service seul, sans serveur
 │   ├── auth-service.js       règles des comptes, jeton de session et son empreinte
 │   ├── password-hashing.js   hachage Argon2id des mots de passe, 4 calculs à la fois au plus
 │   ├── password-hashing.test.js
-│   ├── limit-concurrency.js  file d'attente : au plus N tâches asynchrones en même temps
+│   ├── limit-concurrency.js  au plus N tâches asynchrones en même temps : file d'attente, ou refus immédiat (ELS-71)
 │   ├── limit-concurrency.test.js
 │   ├── station-selection.js  règles du tri des stations : lieu, hors ligne, HTTPS, doublons
 │   ├── station-selection.test.js   sur des stations simulées, sans base ni réseau
@@ -331,10 +339,16 @@ api/src/
 │   ├── theme-rules.js        étiquettes → thèmes, voisin d'un thème vide (module pur)
 │   ├── theme-rules.test.js
 │   ├── themes-service.js     liste, stations actives, titres frais, voisin (ELS-24)
-│   └── themes-service.test.js   base simulée : le compte par thème n'est lu que pour un thème vide
+│   ├── themes-service.test.js   base simulée : le compte par thème n'est lu que pour un thème vide
+│   ├── title-classifier.js   « jamais de faux titre » à l'écriture : texte ICY → « Artiste – Titre » ou null (module pur, ELS-71)
+│   ├── title-classifier.test.js   chaque texte réel relevé par ELS-5
+│   ├── now-playing-service.js   titre en cours : cache de 25 s, lecture partagée, 10 lectures au plus, écriture (ELS-71)
+│   └── now-playing-service.test.js   base, flux et horloge simulés
 ├── clients/
 │   ├── radio-browser-client.js   l'annuaire Radio Browser : serveurs par DNS, délai, User-Agent
-│   └── radio-browser-client.test.js   faux fetch et faux DNS : aucun appel réseau
+│   ├── radio-browser-client.test.js   faux fetch et faux DNS : aucun appel réseau
+│   ├── icy-client.js         StreamTitle du premier bloc ICY d'un flux : HTTPS, 5 s, 64 Ko au plus, jamais d'erreur (ELS-71)
+│   └── icy-client.test.js    faux https.get : redirections, HLS, OGG, flux muet ou coupé, encodages
 ├── commands/
 │   ├── import-stations.js    npm run stations:import : lance l'importation, affiche le rapport
 │   └── import-stations.test.js
@@ -345,7 +359,7 @@ api/src/
 │   ├── sessions-repository.test.js
 │   ├── places-repository.js  lieux : créer ou mettre à jour (ON CONFLICT), lister ceux qui ont des stations actives, lire un lieu
 │   ├── places-repository.test.js
-│   ├── stations-repository.js   stations : insérer ou mettre à jour sans doublon (ON CONFLICT), lire les actives d'un lieu, lire une station et son lieu
+│   ├── stations-repository.js   stations : insérer ou mettre à jour sans doublon (ON CONFLICT), lire les actives d'un lieu, lire une station et son lieu, lire et écrire le titre en cours (ELS-71)
 │   ├── stations-repository.test.js
 │   ├── themes-repository.js     thèmes : compte et stations actives, liens station ↔ thème (ELS-24), lire un thème par son identifiant (ELS-19)
 │   ├── themes-repository.test.js
@@ -372,7 +386,7 @@ Chaque ressource (santé, stations, moments…) a un fichier dans chaque couche,
 
 Deux dossiers ne sont pas des couches de requête HTTP :
 
-- `clients/` appartient à la couche d'accès aux données, mais pour une source extérieure : un client sait parler à un service du dehors (ici Radio Browser) et ne décide d'aucune règle métier ;
+- `clients/` appartient à la couche d'accès aux données, mais pour une source extérieure : un client sait parler à un service du dehors (Radio Browser, les serveurs de flux pour le titre ICY) et ne décide d'aucune règle métier ;
 - `commands/` contient les commandes lancées à la main avec `npm run`. Comme un contrôleur, une commande ne fait que brancher les vraies dépendances (pool, client) sur un service et mettre son résultat en forme.
 
 ### Accès aux données et base
@@ -588,7 +602,49 @@ sequenceDiagram
 
 - **Une station masquée n'est jamais renvoyée**, et elle ne compte pas dans `stationCount`. Un lieu sans station active n'apparaît pas dans la liste.
 - **La règle des 5 minutes n'existe qu'une fois**, dans `services/fresh-title.js`, partagée avec les moments (ELS-19). Le titre brut et son heure de lecture ne quittent jamais l'API : seul `title` part au client.
-- **Personne n'écrit encore `last_title`** : le relevé du titre (bloc A6) n'a pas de ticket. Le tableau montre donc « titre indisponible » partout, et les tests prouvent qu'un titre récent serait affiché.
+- **`last_title` est écrit par le relevé du titre pendant l'écoute** (ELS-71, section suivante) : une station n'a donc un titre au tableau que si quelqu'un l'a écoutée dans les 5 dernières minutes, et si son flux donne un vrai titre.
+
+### Titre en cours, relevé pendant l'écoute (ELS-71)
+
+Le bloc A6 est codé : pendant l'écoute, le lecteur (ELS-25) appelle toutes les 30 secondes une route **publique** qui donne le titre en cours de la station. Les choix sont expliqués dans l'[ADR-0010](adr/0010-titre-releve-pendant-l-ecoute.md).
+
+| Route | Middlewares | Réponse |
+| --- | --- | --- |
+| `GET /api/stations/:id/now-playing` | `validate` (id : chiffres seulement, entier positif) | 200 `{ stationId, title, readAt }` : `title` « Artiste – Titre » ou `null`, `readAt` heure ISO de la lecture qui a donné ce titre, ou `null` ; 404 station inconnue ou masquée ; 400 identifiant invalide |
+
+```mermaid
+sequenceDiagram
+    participant N as Lecteur (navigateur)
+    participant C as Contrôleur stations
+    participant S as Service du titre en cours
+    participant D as Repository stations
+    participant I as Client ICY
+    participant F as Serveur de flux
+    N->>C: GET /api/stations/7/now-playing (toutes les 30 s)
+    C->>S: getNowPlaying(db, 7)
+    S->>D: findStationForNowPlaying(7)
+    D-->>S: statut, adresse du flux, dernier titre et son heure
+    alt station inconnue ou masquée
+        S-->>N: 404 Station introuvable
+    else relue il y a moins de 25 s, ou 10 lectures déjà en cours
+        S-->>N: 200 valeur en base, passée par freshTitle
+    else à relire
+        S->>I: readStreamTitle(adresse de la base)
+        I->>F: GET (Icy-MetaData: 1), HTTPS, 5 s et 64 Ko au plus
+        F-->>I: son… puis StreamTitle='…'
+        I-->>S: texte brut, ou null (HLS, OGG, sans ICY, muet, lent, erreur)
+        S->>S: classifyTitle : « Artiste – Titre » ou null
+        S->>D: saveStationTitle : titre et instant, ou les deux effacés
+        S-->>N: 200 { stationId, title, readAt }, passé par freshTitle
+    end
+```
+
+- **Deux barrières contre le faux titre** : la classification stricte avant l'écriture (`title-classifier.js`, testée sur chaque texte réel d'ELS-5 ; dans le doute, refusé), puis la règle des 5 minutes à la lecture (`fresh-title.js`, inchangée).
+- **Une lecture au plus toutes les 25 secondes par station**, que le relevé ait donné un titre ou non, et une seule à la fois : plusieurs auditeurs d'une radio partagent la même lecture. Cette mémoire vit dans le service, fabriqué une fois par `createApp`.
+- **Au plus 10 lectures de flux simultanées** sur tout le serveur (`limitConcurrencyOrSkip`) : au-delà, la valeur en base est renvoyée tout de suite, sans erreur ni attente. La route étant publique, elle ne peut pas servir à épuiser le serveur.
+- **Le serveur ne lit que l'adresse enregistrée en base**, en HTTPS, redirections comprises ; le navigateur n'envoie que l'identifiant.
+- **Un texte refusé ou absent efface l'ancien titre** : il ne survit pas à un relevé qui n'en trouve plus.
+- **Limites connues** : les flux HLS et OGG n'ont jamais de titre ; un faux titre de forme parfaite (épisode de feuilleton) peut passer ; des vrais titres sont refusés exprès (mot d'antenne, tiret collé, « Titre / Artiste »).
 
 ### Exemple réel : la route de santé
 

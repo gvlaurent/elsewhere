@@ -27,6 +27,11 @@ describe('ofTheme', () => {
     expect(ofTheme('Türkü')).toBe('de türkü')
     expect(ofTheme('Highlife')).toBe('de highlife')
   })
+
+  it('écrit « de » devant un y, qui n’est pas traité comme une voyelle', () => {
+    expect(ofTheme('Yoga')).toBe('de yoga')
+    expect(ofTheme('Afrobeats')).toBe('d’afrobeats')
+  })
 })
 
 describe('describePlaces', () => {
