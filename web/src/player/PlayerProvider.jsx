@@ -6,6 +6,14 @@
 // Le son ne passe jamais par l'API : l'élément <audio> lit directement le
 // flux HTTPS de la station. L'API ne sert qu'au titre en cours.
 //
+// La pause garde la source (ELS-76) : sans source, Chrome sur Android
+// considère qu'il n'y a plus de média et retire les commandes de l'écran
+// verrouillé. La reprise recharge la source, pour entendre le direct.
+// Seuls la panne, le changement de radio et l'arrêt complet la retirent ou
+// la remplacent.
+//
+// Données mobiles pendant une pause : voir pauseStream() plus bas.
+//
 // Détection de panne : une erreur de l'élément <audio>, ou aucun son au
 // bout de STALL_TIMEOUT_MS. Le son bloqué par le navigateur (règle des
 // navigateurs mobiles contre la lecture automatique) est un état à part :
@@ -30,10 +38,12 @@ export function PlayerProvider({ children }) {
   const [entry, setEntry] = useState(null)
   const [status, setStatus] = useState('idle')
   const [failure, setFailure] = useState(null)
-  // Vrai tant qu'un flux est branché sur l'élément audio. Les événements de
-  // l'élément qui arrivent après un arrêt (il en reste parfois dans la file
-  // du navigateur) sont ignorés.
-  const streamActiveRef = useRef(false)
+  // L'état du flux sur l'élément audio : 'off' (débranché), 'active'
+  // (branché, on attend ou on entend le son) ou 'paused' (branché, en
+  // pause). Les événements de l'élément ne comptent qu'en 'active' : ceux
+  // qui arrivent après un arrêt (il en reste parfois dans la file du
+  // navigateur) ou pendant une pause ne déclarent jamais de panne.
+  const streamRef = useRef('off')
   const stallTimerRef = useRef(null)
 
   const nowPlaying = useNowPlaying(station?.id ?? null, status === 'playing')
@@ -43,11 +53,12 @@ export function PlayerProvider({ children }) {
     stallTimerRef.current = null
   }, [])
 
-  // Débranche le flux : l'élément arrête de télécharger le son. Sans cela,
-  // une radio en pause continuerait de consommer les données du téléphone.
+  // Débranche le flux : l'élément arrête de télécharger le son. Sert à la
+  // panne, au son bloqué et à l'arrêt complet, jamais à la pause (ELS-76).
+  // Ne reçoit rien, ne renvoie rien.
   const detachStream = useCallback(() => {
     const audio = audioRef.current
-    streamActiveRef.current = false
+    streamRef.current = 'off'
     clearStallTimer()
     audio.pause()
     audio.removeAttribute('src')
@@ -79,17 +90,19 @@ export function PlayerProvider({ children }) {
       const audio = audioRef.current
       setFailure(null)
       setStatus('loading')
-      streamActiveRef.current = true
-      // Une radio en direct : on rebranche toujours le flux (même pour
-      // reprendre après une pause), pour entendre le direct et non un
-      // morceau resté en mémoire.
+      streamRef.current = 'active'
+      // Une radio en direct : on recharge toujours le flux (même pour
+      // reprendre après une pause, où la source est restée branchée), pour
+      // entendre le direct et non la suite gardée en mémoire. load() jette
+      // ce que l'élément avait reçu et rouvre la connexion au flux.
       audio.src = target.streamUrl
+      audio.load()
       armStallTimer()
       // Asynchrone : play() renvoie une promesse, rejetée si le navigateur
       // refuse de jouer. Elle est lancée ici, pendant le geste, sans await.
       Promise.resolve(audio.play()).catch((error) => {
         // Le flux a déjà été remplacé ou arrêté : ce refus ne compte plus.
-        if (!streamActiveRef.current || audio.getAttribute('src') !== target.streamUrl) return
+        if (streamRef.current !== 'active' || audio.getAttribute('src') !== target.streamUrl) return
         // AbortError : play() interrompu par un nouveau flux, rien à dire.
         if (error?.name === 'AbortError') return
         if (error?.name === 'NotAllowedError') {
@@ -115,14 +128,32 @@ export function PlayerProvider({ children }) {
     [startStream],
   )
 
-  // Met la radio en pause : bouton pause, mini-lecteur ou écran verrouillé.
-  // Ne reçoit rien, ne renvoie rien. Le flux est débranché, pas seulement
-  // arrêté : une radio en direct n'a pas de « suite » à garder, et le
-  // téléphone ne télécharge plus rien ; la reprise rebranche le direct.
-  const pause = useCallback(() => {
-    detachStream()
+  // Passe le flux en pause, sans retirer la source (ELS-76) : Chrome sur
+  // Android garde ainsi la radio et ses boutons sur l'écran verrouillé.
+  // Le délai de panne est annulé. Ne reçoit rien, ne renvoie rien.
+  //
+  // Données mobiles : la source restant branchée, le navigateur peut garder
+  // la connexion au flux ouverte un moment. Il arrête de lire le son, mais
+  // remplit encore sa mémoire tampon (quelques secondes à quelques minutes
+  // de son, selon le navigateur), puis le réseau ralentit l'envoi ; beaucoup
+  // de serveurs de radio (Icecast) coupent alors l'auditeur qui ne lit plus.
+  // Le coût attendu est donc borné : de l'ordre de quelques mégaoctets par
+  // pause (un flux à 128 kbit/s pèse environ 1 Mo par minute), à vérifier
+  // sur un vrai téléphone. La coupure côté serveur arrive en 'error' ou
+  // 'ended', ignorés pendant la pause ; la reprise rouvre la connexion.
+  const pauseStream = useCallback(() => {
+    streamRef.current = 'paused'
+    clearStallTimer()
+    audioRef.current.pause()
     setStatus('paused')
-  }, [detachStream])
+  }, [clearStallTimer])
+
+  // Met la radio en pause : bouton pause, mini-lecteur ou écran verrouillé
+  // (Media Session). Ne reçoit rien, ne renvoie rien. La reprise recharge
+  // le direct (voir startStream).
+  const pause = useCallback(() => {
+    if (streamRef.current === 'active') pauseStream()
+  }, [pauseStream])
 
   // Reprend la station en cours : après une pause, une panne (« Réessayer »)
   // ou un son bloqué (« Relancer le son »).
@@ -142,7 +173,7 @@ export function PlayerProvider({ children }) {
   // annuler le délai de panne. Ne reçoit rien d'utile (l'événement), ne
   // renvoie rien. Ignoré si le flux a été débranché entre-temps.
   function handlePlaying() {
-    if (!streamActiveRef.current) return
+    if (streamRef.current !== 'active') return
     clearStallTimer()
     setStatus('playing')
   }
@@ -152,37 +183,51 @@ export function PlayerProvider({ children }) {
   // On n'écoute pas « stalled » : sur un flux en direct, il arrive alors que
   // le son joue encore très bien, et ferait croire à une panne.
   function handleWaiting() {
-    if (streamActiveRef.current) armStallTimer()
+    if (streamRef.current === 'active') armStallTimer()
   }
 
   // Événement « error » de l'élément audio : le flux n'a pas pu être lu.
   // Existe pour déclarer la panne avec sa cause, tirée du code de l'erreur
   // (MediaError : 2 réseau, 3 son abîmé, 4 flux illisible ; sinon flux
   // illisible). Ne reçoit rien d'utile, ne renvoie rien. Ignoré si le flux
-  // a été débranché : retirer la source peut lever une erreur sans panne.
+  // a été débranché (retirer la source peut lever une erreur sans panne) ou
+  // mis en pause (le serveur de la radio peut couper un auditeur qui ne lit
+  // plus : la reprise rouvrira la connexion).
   function handleError() {
-    if (!streamActiveRef.current) return
+    if (streamRef.current !== 'active') return
     fail(MEDIA_ERROR_CAUSES[audioRef.current.error?.code] ?? 'unsupported')
   }
 
   // Un flux en direct ne finit jamais de lui-même : s'il s'arrête, c'est
-  // que le serveur de la radio a coupé la connexion.
+  // que le serveur de la radio a coupé la connexion. Ignoré en pause, pour
+  // la même raison que handleError.
   function handleEnded() {
-    if (streamActiveRef.current) fail('network')
+    if (streamRef.current === 'active') fail('network')
   }
 
   // Pause venue d'ailleurs que nos boutons : écran verrouillé, casque,
-  // appel entrant. On le reflète dans l'écran. La vérification de
-  // audio.paused écarte une pause passagère pendant un changement de flux.
+  // appel entrant. On le reflète dans l'écran, en gardant la source comme
+  // pour nos boutons (ELS-76). La vérification de audio.paused écarte une
+  // pause passagère pendant un changement de flux. Une pause déjà prise
+  // par nos boutons arrive ici en 'paused' : rien à refaire.
   function handlePause() {
-    if (streamActiveRef.current && audioRef.current.paused) {
-      detachStream()
-      setStatus('paused')
-    }
+    if (streamRef.current === 'active' && audioRef.current.paused) pauseStream()
   }
 
-  // Au démontage, aucun délai ne doit rester programmé.
-  useEffect(() => clearStallTimer, [clearStallTimer])
+  // Arrêt complet : le lecteur disparaît (démontage). Aucun délai ne doit
+  // rester programmé, et la source est retirée, pour qu'un élément sorti
+  // de la page ne garde pas la connexion au flux, même s'il était en pause.
+  useEffect(() => {
+    // L'élément est gardé ici : au démontage, audioRef.current vaut déjà null.
+    const audio = audioRef.current
+    return () => {
+      streamRef.current = 'off'
+      clearStallTimer()
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+  }, [clearStallTimer])
 
   // Media Session (ELS-65) : la radio sur l'écran verrouillé, et ses
   // boutons. Vérifie que le navigateur l'a avant de s'en servir.

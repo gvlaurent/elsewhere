@@ -64,16 +64,17 @@ export function renderApp(path = '/') {
 
 // Remplace la lecture du son (ELS-25) : jsdom ne sait pas jouer un flux.
 // Reçoit, en option, playError : l'erreur que play() doit renvoyer (son
-// bloqué par le navigateur, par exemple). Renvoie { play } : le faux
-// play(), pour vérifier quand le son a été lancé. Les faux sont retirés
-// après chaque test (test-setup.js).
+// bloqué par le navigateur, par exemple). Renvoie { play, pause, load } :
+// les faux play(), pause() et load(), pour vérifier quand le son a été
+// lancé, mis en pause ou rechargé. Les faux sont retirés après chaque test
+// (test-setup.js).
 export function stubAudio({ playError } = {}) {
   const play = vi
     .spyOn(HTMLMediaElement.prototype, 'play')
     .mockImplementation(() => (playError ? Promise.reject(playError) : Promise.resolve()))
-  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
-  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
-  return { play }
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+  const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
+  return { play, pause, load }
 }
 
 // Le seul élément audio de l'application (PlayerProvider).

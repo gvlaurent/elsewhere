@@ -68,8 +68,8 @@ describe('StationRow', () => {
     expect(screen.getByRole('button', { name: 'Mettre en pause Radio Teranga' })).toBeInTheDocument()
   })
 
-  it('remet la station en pause au second toucher, et débranche le flux', async () => {
-    stubAudio()
+  it('remet la station en pause au second toucher, en gardant la source (ELS-76)', async () => {
+    const { pause } = stubAudio()
     const user = userEvent.setup()
     renderRow(TERANGA, placeEntry(DAKAR, [TERANGA]))
 
@@ -77,6 +77,8 @@ describe('StationRow', () => {
     await user.click(screen.getByRole('button', { name: 'Mettre en pause Radio Teranga' }))
 
     expect(screen.getByRole('button', { name: 'Écouter Radio Teranga' })).toBeInTheDocument()
-    expect(theAudio()).not.toHaveAttribute('src')
+    expect(pause).toHaveBeenCalled()
+    // Sans source, Chrome sur Android retirerait les commandes de l'écran verrouillé.
+    expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
   })
 })
