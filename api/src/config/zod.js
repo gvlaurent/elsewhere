@@ -13,10 +13,11 @@ export { z };
 const PG_INTEGER_MAX = 2_147_483_647;
 
 // Schéma d'un identifiant reçu dans l'adresse (/api/places/:id/…,
-// /api/stations/:id/…), partagé par les routes. Il arrive en texte : on
-// exige d'abord des chiffres seulement (une simple conversion en nombre
-// accepterait aussi « 1e3 », « 0x10 » ou « 1 » précédé d'une espace), puis
-// on le convertit et on exige un entier positif qui tient dans un integer.
+// /api/stations/:id/…, /api/moments/:id), partagé par les routes. Il
+// arrive en texte : on exige d'abord des chiffres seulement (une simple
+// conversion en nombre accepterait aussi « 1e3 », « 0x10 » ou « 1 » précédé
+// d'une espace), puis on le convertit et on exige un entier positif qui
+// tient dans un integer.
 // « abc », « 0 » ou « 1.5 » repartent en 400 avant d'atteindre la base.
 export const pathId = z
   .string()
