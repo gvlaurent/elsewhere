@@ -17,8 +17,9 @@ import { readPendingMoment } from '../player/pending-moment.js'
 
 const FIELDS = ['email', 'password']
 
-// Ne reçoit rien. Renvoie l'écran de connexion, ou mène au compte si le
-// membre est déjà connecté (y compris juste après sa connexion).
+// Ne reçoit rien. Renvoie l'écran de connexion. Si le membre est déjà
+// connecté (y compris juste après sa connexion), mène au lecteur quand un
+// moment attend d'être gardé (ELS-26), sinon au compte.
 export function LoginPage() {
   const { user, isLoading, logIn } = useAuth()
   const [email, setEmail] = useState('')

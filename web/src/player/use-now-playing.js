@@ -17,8 +17,9 @@ const CALL_FAILED = { title: null, readAt: null, failed: true }
 
 // Reçoit l'identifiant de la station en cours (ou null) et active : true
 // pendant la lecture. Renvoie { title, readAt } (title null = « titre
-// indisponible » ; failed: true en plus si l'appel a échoué), ou null tant qu'aucune réponse n'est arrivée pour cette
-// station, ou quand la radio ne joue pas.
+// indisponible » ; failed: true en plus si l'appel a échoué), ou null
+// tant qu'aucune réponse n'est arrivée pour cette station, ou quand la
+// radio ne joue pas.
 export function useNowPlaying(stationId, active) {
   // La réponse est rangée avec la station qu'elle concerne : on ne la
   // montre que pour cette station-là.

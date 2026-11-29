@@ -45,8 +45,9 @@ function CountryContent() {
     headingRef.current?.focus()
   }, [countryCode])
 
-  // 404 : aucun moment du membre dans ce pays ; 400 ou adresse mal formée
-  // (refusée sans requête par passport-api.js) : pareil pour la personne.
+  // 404 : aucun moment du membre dans ce pays, ou adresse mal formée (pas
+  // deux lettres), que passport-api.js refuse en 404 sans requête. Le 400
+  // de l'API ne devrait donc jamais arriver ; s'il arrive, même message.
   const isAbsent = status === 'error' && (error.status === 404 || error.status === 400)
   let heading = TITLE
   if (isAbsent) heading = NOT_IN_PASSPORT
