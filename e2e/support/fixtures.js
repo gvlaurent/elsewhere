@@ -1,0 +1,105 @@
+// Rôle : les outils communs des tests de bout en bout (ELS-28). Chaque
+// fichier de test importe test et expect d'ici, et non de @playwright/test,
+// pour recevoir sans rien écrire :
+// - le saut des tests quand la base manque (DATABASE_URL absente) ;
+// - le son simulé (voir simulateAudio) ;
+// - des raccourcis pour créer un membre ou garder un moment par l'API.
+import { test as base, expect } from '@playwright/test';
+import { PLACES, TEST_PASSWORD, uniqueEmail } from './test-data.js';
+
+export { expect };
+
+const NO_DATABASE =
+  'DATABASE_URL absente : tests de bout en bout sautés (voir api/.env.example et docs/plan-de-tests.md)';
+
+// Les adresses des flux simulés (support/test-data.js) : domaine réservé
+// .invalid, qui n'existe nulle part.
+const SIMULATED_STREAMS = 'https://flux.e2e.invalid/**';
+
+// Simule la lecture du son, pour les tests qui n'ont pas besoin de
+// l'entendre. Reçoit la page ; ne renvoie rien.
+// Pourquoi : un test ne peut pas dépendre d'une vraie radio (hors ligne,
+// lente, autre morceau) et une machine de CI n'a pas de carte son. On
+// remplace donc la méthode play() de tous les éléments <audio> de la page :
+// elle note l'adresse du flux demandée (window.__e2eAudio.sources, que le
+// test peut vérifier), répond « lecture acceptée » et envoie l'événement
+// « playing », celui qu'envoie un vrai flux quand le son arrive. Tout le
+// reste du lecteur (états, boutons, titre en cours, radio suivante) tourne
+// sans changement. Le vrai élément audio, lui, est testé avec un vrai son
+// dans securite-en-tetes.test.js.
+async function simulateAudio(page) {
+  // Le script est injecté avant celui de l'application, à chaque
+  // chargement de page : React trouve un élément audio déjà « simulé ».
+  await page.addInitScript(() => {
+    window.__e2eAudio = { sources: [] };
+    HTMLMediaElement.prototype.play = function simulatedPlay() {
+      window.__e2eAudio.sources.push(this.src);
+      // Asynchrone, comme un vrai flux : le son arrive après l'appel.
+      setTimeout(() => this.dispatchEvent(new Event('playing')), 50);
+      return Promise.resolve();
+    };
+  });
+  // Sécurité : si le navigateur essayait quand même de télécharger un flux
+  // simulé, la requête serait coupée ici, sans jamais sortir de la machine.
+  await page.route(SIMULATED_STREAMS, (route) => route.abort());
+}
+
+export const test = base.extend({
+  // Option réglable par fichier : test.use({ simulatedAudio: false }) garde
+  // le vrai lecteur audio du navigateur.
+  simulatedAudio: [true, { option: true }],
+
+  // Fixture automatique : vérifiée avant chaque test, sans être demandée.
+  // Sans base, le test est marqué « sauté », avec la raison dans le rapport.
+  skipWithoutDatabase: [
+    // Contournement : Playwright exige que le premier paramètre d'une
+    // fixture soit écrit entre accolades, même vide ; ESLint s'en méfie.
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use, testInfo) => {
+      testInfo.skip(!process.env.DATABASE_URL, NO_DATABASE);
+      await use();
+    },
+    { auto: true },
+  ],
+
+  // La page de chaque test, son simulé compris si l'option le demande.
+  page: async ({ page, simulatedAudio }, use) => {
+    if (simulatedAudio) await simulateAudio(page);
+    await use(page);
+  },
+});
+
+// Crée un membre par l'API, avec le consentement, et le connecte dans le
+// navigateur de la page (page.request partage les cookies de la page).
+// Reçoit l'objet request d'une page et un préfixe d'e-mail ; renvoie
+// { email, user }.
+export async function registerMember(request, prefix) {
+  const email = uniqueEmail(prefix);
+  const response = await request.post('/api/auth/register', {
+    data: { email, password: TEST_PASSWORD, consent: true },
+  });
+  expect(response.status()).toBe(201);
+  const { user } = await response.json();
+  return { email, user };
+}
+
+// Retrouve l'identifiant d'une station du jeu de données par son nom, comme
+// l'interface : liste des lieux, puis tableau du direct du bon lieu.
+// Reçoit un objet request et le nom de la station ; renvoie son id.
+export async function findStationId(request, stationName) {
+  const place = PLACES.find((candidate) => candidate.stations.some((s) => s.name === stationName));
+  const { places } = await (await request.get('/api/places')).json();
+  const placeId = places.find((candidate) => candidate.name === place.name).id;
+  const board = await (await request.get(`/api/places/${placeId}/stations`)).json();
+  return board.stations.find((station) => station.name === stationName).id;
+}
+
+// Garde un moment par l'API pour le membre connecté sur cet objet request,
+// sans titre vu (le serveur gardera donc « titre indisponible »).
+// Reçoit un objet request et le nom de la station ; renvoie le moment créé.
+export async function keepMomentViaApi(request, stationName) {
+  const stationId = await findStationId(request, stationName);
+  const response = await request.post('/api/moments', { data: { stationId } });
+  expect(response.status()).toBe(201);
+  return (await response.json()).moment;
+}

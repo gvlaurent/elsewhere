@@ -12,3 +12,7 @@ build/
 .claude/settings.local.json
 .DS_Store
 *.log
+
+# Tests de bout en bout (ELS-28) : rapports et traces produits par Playwright
+e2e/playwright-report/
+e2e/test-results/

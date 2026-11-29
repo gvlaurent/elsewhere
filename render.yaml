@@ -43,6 +43,32 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24"
+    # En-têtes de sécurité des pages de l'interface (ELS-28, ADR-0013).
+    # Les tests de bout en bout (e2e/tests/securite-en-tetes.test.js) lisent
+    # ces lignes et rejouent l'application avec elles : une règle qui
+    # bloquerait l'écoute ferait échouer la CI avant la mise en ligne.
+    headers:
+      # Politique de contenu (CSP) : la liste de ce que la page a le droit de
+      # charger. Sécurité : un script injecté ne peut ni se charger d'un
+      # autre site, ni s'écrire dans la page (pas de 'unsafe-inline'), ni
+      # envoyer des données ailleurs qu'à notre API (connect-src 'self').
+      # media-src https: : le son vient directement de chaque radio (ADR-0005),
+      # de n'importe quelle adresse, mais seulement en HTTPS.
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      # Aucune page d'Elsewhere dans le cadre d'un autre site (clickjacking).
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      # Le navigateur ne devine pas le type d'un fichier.
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      # Les radios voient seulement « elsewhere », jamais l'adresse complète.
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
     routes:
       # L'interface appelle /api/… sur sa propre adresse ; Render transmet à
       # l'API. Le navigateur ne voit qu'un seul site : pas de CORS à ouvrir.
