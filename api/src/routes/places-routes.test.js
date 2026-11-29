@@ -138,3 +138,43 @@ test('GET /api/places/:id/stations refuse un identifiant qui n\'est pas un entie
     assert.equal(response.json.error.details[0].field, 'id');
   }
 });
+
+// --- « Surprends-moi » : GET /api/places/random (ELS-70) ---
+
+test('GET /api/places/random tire, sans compte, une radio active et renvoie le tableau du direct de son lieu', requiresDatabase, async (t) => {
+  const { url, dakar } = await startPlacesApi(t);
+
+  // Plusieurs tirages : Mexico (sans radio) et la station masquée ne
+  // sortent jamais.
+  for (let draw = 0; draw < 5; draw += 1) {
+    const response = await fetch(url('/api/places/random'));
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    // Un tirage n'est jamais gardé par le navigateur : chaque demande en
+    // refait un.
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(body.place.id, dakar.id);
+    assert.deepEqual(body.stations.map((station) => station.name), ['Radio Teranga', 'Sabar FM']);
+    assert.ok(body.stations.some((station) => station.id === body.stationId));
+  }
+});
+
+test('GET /api/places/random sans aucune radio en direct : 404', requiresDatabase, async (t) => {
+  const { db, url } = await startPlacesApi(t);
+  await db.query("UPDATE stations SET status = 'hidden'");
+
+  const response = await sendRequest(url('/api/places/random'));
+
+  assert.equal(response.status, 404);
+  assert.equal(response.json.error.message, 'Aucune radio en direct pour l’instant');
+});
+
+test('GET /api/places/random refuse un paramètre inattendu (400)', requiresDatabase, async (t) => {
+  const { url } = await startPlacesApi(t);
+
+  const response = await sendRequest(url('/api/places/random?place=1'));
+
+  assert.equal(response.status, 400);
+  assert.equal(response.json.error.details[0].location, 'query');
+});

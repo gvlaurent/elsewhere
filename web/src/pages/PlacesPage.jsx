@@ -3,13 +3,16 @@
 // et leur nombre de radios. Sans compte. Toucher un lieu ouvre son tableau
 // du direct (/lieux/:id).
 //
-// La recherche d'un lieu de la maquette n'est pas codée : avec six lieux
-// de départ, la liste se lit d'un coup d'œil.
+// Avec la capitale de chaque pays (ELS-70, ADR-0019), la liste compte
+// environ 200 lieux, triés par pays en français par l'API : on y cherche
+// d'abord son pays. La recherche d'un lieu de la maquette n'est pas codée
+// (hors périmètre jusqu'au 14 décembre). Rien n'est trié ni filtré ici :
+// la page affiche la liste telle quelle, sans calcul lourd.
 //
 // Sur ordinateur (64rem de large et plus, ELS-80, ADR-0017), la page prend
-// une autre forme, dans PlacesDesktop.jsx : la carte du monde avec une
-// antenne par lieu, et des menus « Lieu » et « Radio » à la place de la
-// liste. Sur téléphone, rien ne change.
+// une autre forme, dans PlacesDesktop.jsx : la carte du monde avec un point
+// par case qui a des lieux, et des menus « Lieu » et « Radio » à la place
+// de la liste. Sur téléphone, rien ne change.
 import { Link } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
 import { Icon } from '../components/Icon.jsx'

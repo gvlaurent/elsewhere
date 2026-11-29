@@ -15,15 +15,60 @@ import { findActiveStationsByPlace } from '../repositories/stations-repository.j
 
 const DEFAULT_REPOSITORIES = { findPlacesWithActiveStations, findPlaceById, findActiveStationsByPlace };
 
+// Compare deux textes comme un dictionnaire français : « Égypte » se range
+// à E, et non après Z comme dans un tri par codes de caractères (celui de
+// la base). Créé une seule fois : un Collator coûte cher à fabriquer.
+const FRENCH_ORDER = new Intl.Collator('fr');
+
 // Liste les lieux à montrer : ceux qui ont au moins une station active.
 // Reçoit db et, en option, { repositories }. Renvoie [{ id, name,
 // countryCode, countryName, timezone, latitude, longitude, stationCount }],
-// triés par nom ; la position vaut null pour un lieu sans position, qui n'a
-// pas d'antenne sur la carte (ELS-80).
+// triés par pays en français, puis par nom de lieu (ELS-70 : avec environ
+// 200 lieux, on cherche d'abord son pays) ; la position vaut null pour un
+// lieu sans position, qui n'a pas d'antenne sur la carte (ELS-80).
+// Le tri est fait ici, une fois pour tous les écrans, et non par
+// l'interface à chaque affichage.
 // L'heure locale n'est pas calculée ici : le navigateur la calcule avec le
 // fuseau, et la tient à jour chaque minute (ADR-0007).
 export async function listPlaces(db, { repositories = DEFAULT_REPOSITORIES } = {}) {
-  return repositories.findPlacesWithActiveStations(db);
+  const places = await repositories.findPlacesWithActiveStations(db);
+  // toSorted : une copie triée, la liste reçue reste telle quelle.
+  return places.toSorted(
+    (a, b) => FRENCH_ORDER.compare(a.countryName, b.countryName) || FRENCH_ORDER.compare(a.name, b.name),
+  );
+}
+
+// Tire un élément d'une liste. Reçoit la liste et random, une fonction qui
+// renvoie un nombre de 0 (compris) à 1 (exclu), comme Math.random. Renvoie
+// l'élément tiré, ou undefined si la liste est vide.
+function pickAtRandom(items, random) {
+  // Math.min : une fonction simulée qui renverrait 1 donnerait un indice
+  // hors de la liste ; on reste sur le dernier élément.
+  return items[Math.min(Math.floor(random() * items.length), items.length - 1)];
+}
+
+// « Surprends-moi » (ELS-70, ADR-0019) : tire au hasard un lieu qui a des
+// radios en direct, puis une de ses radios. Un lieu d'abord, puis une
+// radio : chaque lieu a la même chance, qu'il ait 3 radios ou 300.
+// Reçoit db et, en option, { repositories, random, now } : random est la
+// fonction de hasard (Math.random par défaut, simulée dans les tests).
+// Renvoie { place, stations, stationId } : le tableau du direct du lieu
+// tiré (même forme et même règle du titre que getPlaceBoard, pour que
+// « Radio suivante » reste dans ce lieu) et l'identifiant de la radio tirée.
+// Lève une HttpError 404 si aucune radio n'est en direct.
+export async function drawRandomStation(
+  db,
+  { repositories = DEFAULT_REPOSITORIES, random = Math.random, now = new Date() } = {},
+) {
+  const places = await repositories.findPlacesWithActiveStations(db);
+  const noStation = new HttpError(404, 'Aucune radio en direct pour l’instant');
+  if (places.length === 0) throw noStation;
+
+  const place = pickAtRandom(places, random);
+  const board = await getPlaceBoard(db, place.id, { repositories, now });
+  // Entre les deux lectures, la dernière radio du lieu a pu être masquée.
+  if (board.stations.length === 0) throw noStation;
+  return { ...board, stationId: pickAtRandom(board.stations, random).id };
 }
 
 // Prépare le tableau du direct d'un lieu. Reçoit db, l'identifiant du lieu

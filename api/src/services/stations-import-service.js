@@ -19,6 +19,31 @@ import { replaceStationThemes } from '../repositories/themes-repository.js';
 import { withTransaction } from '../db/transaction.js';
 import { themeSlugsForTags } from './theme-rules.js';
 import { THEMES } from '../config/themes.js';
+import { limitConcurrency } from './limit-concurrency.js';
+
+// Nombre de pays demandés en même temps à Radio Browser (ELS-70). Avec
+// environ 200 pays, un pays après l'autre prendrait de longues minutes ;
+// trois à la fois restent légers pour l'annuaire, un service communautaire.
+const DIRECTORY_CONCURRENCY = 3;
+
+// Lit les stations brutes de chaque pays des lieux, avant toute écriture.
+// Un pays n'est demandé qu'une fois, même s'il a plusieurs lieux (Lagos et
+// Abuja). Reçoit le client Radio Browser et les lieux ({ countryCode, … }).
+// Renvoie (promesse) { NG: [stations brutes], GH: [...] }, les pays dans
+// l'ordre de leur premier lieu. Rejette dès qu'un pays échoue : l'importation
+// entière s'arrête alors, sans rien écrire.
+export async function fetchStationsByCountry(client, places) {
+  // Set : chaque code pays une seule fois, dans l'ordre de première apparition.
+  const countryCodes = [...new Set(places.map((place) => place.countryCode))];
+  const run = limitConcurrency(DIRECTORY_CONCURRENCY);
+  // Asynchrone : toutes les demandes sont mises en file d'un coup, et le
+  // limiteur n'en laisse partir que trois à la fois. Promise.all garde
+  // l'ordre des pays, quel que soit l'ordre des réponses.
+  const results = await Promise.all(
+    countryCodes.map((countryCode) => run(() => client.searchStationsByCountry(countryCode))),
+  );
+  return Object.fromEntries(countryCodes.map((countryCode, index) => [countryCode, results[index]]));
+}
 
 // Importe les stations des lieux donnés.
 // Reçoit db, qui doit être le pool et non un client de transaction : le
@@ -37,16 +62,9 @@ import { THEMES } from '../config/themes.js';
 // Lève RadioBrowserUnavailableError si l'annuaire ne répond pas : dans ce
 // cas rien n'est écrit, et le cache garde ses stations d'avant.
 export async function importStations(db, { client, places }) {
-  // Étape 1 : tout lire avant d'écrire quoi que ce soit. Un pays n'est
-  // demandé qu'une fois, même s'il a plusieurs lieux. Asynchrone et dans
-  // l'ordre (un pays après l'autre) : on reste léger pour l'annuaire, qui
-  // est un service communautaire.
-  const stationsByCountry = {};
-  for (const place of places) {
-    if (!(place.countryCode in stationsByCountry)) {
-      stationsByCountry[place.countryCode] = await client.searchStationsByCountry(place.countryCode);
-    }
-  }
+  // Étape 1 : tout lire avant d'écrire quoi que ce soit (trois pays à la
+  // fois au plus, voir fetchStationsByCountry).
+  const stationsByCountry = await fetchStationsByCountry(client, places);
 
   // Étape 2 : les règles métier, sans réseau ni base.
   const selection = selectStations(stationsByCountry, places);

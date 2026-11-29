@@ -1446,8 +1446,9 @@ html:has(.entry--leaving) {
    Ces éléments n'existent que dans la version ordinateur (PlacesDesktop.jsx,
    affichée par useDesktop au-delà de 64rem, la même largeur que le bloc
    ci-dessus) : le téléphone ne les reçoit jamais. La carte du monde prend
-   le plus de place possible, avec une antenne par lieu ; sous elle, la
-   barre « Lieux en direct ».
+   le plus de place possible, avec un point par case qui a des lieux et
+   l'antenne du lieu choisi (ELS-70) ; sous elle, la barre « Lieux en
+   direct ».
    ========================================================================== */
 
 .places-desktop {
@@ -1468,8 +1469,8 @@ html:has(.entry--leaving) {
    laisse voir, sans défiler, la barre de choix et la barre de lecture.
    --reserve-carte : marges de l'écran (32 + 48 px), espace (20 px) et
    barre de choix (240 px environ).
-   container-type : les antennes mesurent la largeur de la carte (unité
-   cqw) pour s'écarter juste assez quand deux lieux sont proches. */
+   container-type : les points mesurent la largeur de la carte (unité
+   cqw) pour faire exactement la taille d'une case (ELS-70). */
 .places-map {
   --reserve-carte: 340px;
 
@@ -1483,7 +1484,7 @@ html:has(.entry--leaving) {
   --reserve-carte: calc(340px + var(--hauteur-barre, 0px));
 }
 
-.places-map__antennas {
+.places-map__dots {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -1491,59 +1492,87 @@ html:has(.entry--leaving) {
   list-style: none;
 }
 
-/* Une antenne : un point sans taille posé à la place du lieu (left et top
-   en %, donnés par PlacesMap.jsx), d'où part le bouton, vers le haut. */
-.map-antenna {
+/* Un point (ELS-70, ADR-0019) : posé sans taille au centre de sa case de
+   la grille (left et top en %, donnés par PlacesMap.jsx). Le bouton fait
+   exactement une case (1/120 de la largeur de la carte, 100cqw) : deux
+   points voisins ne se chevauchent jamais. */
+.map-dot {
   position: absolute;
   width: 0;
   height: 0;
 }
 
-/* La bulle d'une antenne passe au-dessus des autres. */
-.map-antenna:hover,
-.map-antenna:focus-within {
+/* L'antenne et la bulle du lieu choisi passent au-dessus des autres points,
+   celles du point survolé au-dessus de tout. */
+.map-dot--selected {
+  z-index: 1;
+}
+
+.map-dot:hover {
   z-index: 2;
 }
 
-/* Le bouton : 26 × 34 px, au-delà des 24 × 24 px demandés (WCAG 2.5.8),
-   le pied du mât sur le lieu. Deux lieux proches (--cote -1 ou 1,
-   --ecart : leur écart en cases de la carte, map-markers.js) s'écartent
-   chacun d'une moitié de ce qui manque pour que leurs boutons ne se
-   chevauchent pas : 26 px moins leur écart affiché (une case = 1/120 de la
-   largeur de la carte, 100cqw). Sur une carte assez large, max() ramène
-   le décalage à zéro. */
-.map-antenna__button {
+.map-dot__button {
   position: absolute;
-  bottom: 0;
+  top: 0;
   left: 0;
-  display: grid;
-  place-items: end center;
-  width: 26px;
-  height: 34px;
+  width: calc(100cqw / 120);
+  height: calc(100cqw / 120);
   padding: 0;
-  transform: translateX(
-    calc(-50% + var(--cote, 0) * max(0px, (26px - var(--ecart, 0) * 100cqw / 120) / 2))
-  );
-  transform-origin: bottom center;
+  transform: translate(-50%, -50%);
   border: 0;
-  border-radius: 6px;
   background: none;
   cursor: pointer;
 }
 
-.map-antenna__button:focus-visible {
-  outline-offset: 2px;
+/* Le point visible : un carré en pixels, plus petit que sa case, bleu
+   foncé cerné de blanc pour se détacher des bleus clairs de la carte. Il
+   remplit sa case au survol et pour le lieu choisi. */
+.map-dot__button::before {
+  position: absolute;
+  inset: 18%;
+  background: var(--primaire);
+  box-shadow: 0 0 0 1px var(--surface);
+  content: '';
 }
 
-/* Le mât, en pixels nets, posé en bas du bouton. */
+.map-dot:hover .map-dot__button::before,
+.map-dot--selected .map-dot__button::before {
+  inset: 0;
+  background: var(--texte);
+}
+
+/* L'antenne animée du lieu choisi ou survolé : le mât en pixels, son pied
+   au centre du point, la lumière et les ondes autour du haut du mât. Elle
+   est dans le bouton : au survol, la souris passe du point à l'antenne,
+   puis à la bulle, sans quitter le point. Pour le lieu choisi seul (sans
+   survol), elle laisse passer la souris vers les points qu'elle couvre. */
+.map-dot__antenna {
+  position: absolute;
+  bottom: 50%;
+  left: 50%;
+  display: grid;
+  place-items: end center;
+  width: 26px;
+  height: 34px;
+  transform: translateX(-50%);
+  transform-origin: bottom center;
+  pointer-events: none;
+}
+
+.map-dot:hover .map-dot__antenna {
+  pointer-events: auto;
+}
+
+/* Le mât, en pixels nets, posé en bas de l'antenne. */
 .map-antenna__mast {
   display: block;
   image-rendering: pixelated;
 }
 
-/* La lumière en haut du mât (7 px sous le haut du bouton), qui pulse comme
-   celle de l'écran d'entrée. */
-.map-antenna__beacon {
+/* La lumière en haut du mât (7 px sous le haut de l'antenne), qui pulse
+   comme celle de l'écran d'entrée. */
+.map-dot__beacon {
   position: absolute;
   top: 7px;
   left: 50%;
@@ -1558,7 +1587,7 @@ html:has(.entry--leaving) {
 }
 
 /* Deux anneaux d'ondes qui partent de la lumière, l'un après l'autre. */
-.map-antenna__wave {
+.map-dot__wave {
   position: absolute;
   top: 10px;
   left: 50%;
@@ -1572,7 +1601,7 @@ html:has(.entry--leaving) {
   animation: antenna-wave 2.4s ease-out infinite;
 }
 
-.map-antenna__wave--late {
+.map-dot__wave--late {
   animation-delay: 1.2s;
 }
 
@@ -1590,27 +1619,27 @@ html:has(.entry--leaving) {
 
 /* Le lieu choisi : l'antenne grandit et ses ondes, plus larges, passent au
    bleu foncé ; aria-pressed le dit aussi au lecteur d'écran. */
-.map-antenna--selected .map-antenna__button {
+.map-dot--selected .map-dot__antenna {
   scale: 1.3;
 }
 
-.map-antenna--selected .map-antenna__wave {
+.map-dot--selected .map-dot__wave {
   width: 40px;
   height: 40px;
   margin: -20px 0 0 -20px;
   border-color: var(--primaire);
 }
 
-/* La bulle : le nom du lieu et son heure locale, au-dessus de l'antenne.
-   Elle touche le haut du bouton : la souris passe de l'un à l'autre sans
-   la fermer. */
-.map-antenna__tip {
+/* La bulle : le nom de chaque lieu du point, son heure locale et son
+   nombre de radios, au-dessus de l'antenne qu'elle touche : la souris
+   passe de l'une à l'autre sans la fermer. */
+.map-dot__tip {
   position: absolute;
   bottom: 34px;
   left: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
   padding: 8px 12px;
   transform: translateX(-50%);
   border: 1px solid var(--bordure-douce);
@@ -1622,12 +1651,13 @@ html:has(.entry--leaving) {
   box-shadow: var(--ombre-flottante);
 }
 
-/* display: flex ci-dessus l'emporterait sur l'attribut hidden. */
-.map-antenna__tip[hidden] {
-  display: none;
+.map-dot__tip-place {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.map-antenna__tip-name {
+.map-dot__tip-name {
   color: var(--texte);
   font-weight: 700;
 }
@@ -1723,17 +1753,17 @@ html:has(.entry--leaving) {
 /* Moins d'animations (RGAA 13.8) : la lumière ne pulse plus, et les deux
    anneaux restent immobiles, l'un dans l'autre. */
 @media (prefers-reduced-motion: reduce) {
-  .map-antenna__beacon,
-  .map-antenna__wave {
+  .map-dot__beacon,
+  .map-dot__wave {
     animation: none;
   }
 
-  .map-antenna__wave {
+  .map-dot__wave {
     transform: scale(0.6);
     opacity: 0.6;
   }
 
-  .map-antenna__wave--late {
+  .map-dot__wave--late {
     transform: scale(1);
     opacity: 0.35;
   }

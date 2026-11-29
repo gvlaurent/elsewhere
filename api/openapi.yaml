@@ -302,7 +302,10 @@ paths:
       operationId: listPlaces
       summary: Lister les lieux
       description: >-
-        Les lieux qui ont au moins une station active, triés par nom, avec leur
+        Les lieux qui ont au moins une station active (environ 200 lieux
+        importés : la capitale de chaque pays et six lieux choisis, ELS-70 ;
+        un lieu sans station n'est pas renvoyé), triés par nom de pays en
+        français puis par nom de lieu, avec leur
         position (latitude, longitude du centre-ville), ou null pour un lieu
         sans position : sur ordinateur, elle place l'antenne du lieu sur la
         carte du monde (ELS-80, ADR-0017).
@@ -329,6 +332,72 @@ paths:
                     latitude: 14.69
                     longitude: -17.44
                     stationCount: 2
+
+  /api/places/random:
+    get:
+      tags: [Lieux]
+      operationId: drawRandomStation
+      summary: Tirer une radio au hasard (« Surprends-moi »)
+      description: |
+        Tire au hasard un lieu qui a au moins une station active, puis une de
+        ses stations (ELS-70, ADR-0019). Renvoie le tableau du direct de ce
+        lieu, sous la même forme que `GET /api/places/{id}/stations` (même
+        règle du titre : `null` s'il a plus de 5 minutes), et l'identifiant de
+        la station tirée dans `stationId`. L'interface lit un tirage d'avance
+        et le renouvelle après chaque clic : le son part pendant le clic.
+        Aucun paramètre : tout paramètre de requête est refusé (400). Réponse
+        marquée `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: Le lieu tiré, ses stations et la station tirée.
+          headers:
+            Cache-Control:
+              description: Toujours `no-store` (chaque demande refait un tirage).
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [place, stations, stationId]
+                properties:
+                  place:
+                    $ref: '#/components/schemas/Place'
+                  stations:
+                    type: array
+                    minItems: 1
+                    items:
+                      $ref: '#/components/schemas/BoardStation'
+                  stationId:
+                    type: integer
+                    description: Identifiant de la station tirée, parmi `stations`.
+              example:
+                place:
+                  id: 1
+                  name: Dakar
+                  countryCode: SN
+                  countryName: Sénégal
+                  timezone: Africa/Dakar
+                stations:
+                  - id: 7
+                    name: Radio Teranga
+                    streamUrl: https://stream.example/1
+                    homepageUrl: null
+                    title: null
+                stationId: 7
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Aucune radio n'est en direct.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Aucune radio en direct pour l’instant
+                  details: []
 
   /api/places/{id}/stations:
     get:

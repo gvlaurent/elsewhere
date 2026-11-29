@@ -4,7 +4,7 @@
 // lieu inconnu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getPlaceBoard, listPlaces } from './places-service.js';
+import { drawRandomStation, getPlaceBoard, listPlaces } from './places-service.js';
 import { HttpError } from '../errors/http-error.js';
 
 const NOW = new Date('2026-11-28T21:58:00Z');
@@ -49,6 +49,24 @@ test('listPlaces renvoie les lieux tels que le repository les donne', async () =
 
   assert.deepEqual(await listPlaces('pool', { repositories }), places);
   assert.deepEqual(repositories.calls, [['places', 'pool']]);
+});
+
+test('listPlaces trie les lieux par pays en français (accents compris), puis par nom (ELS-70)', async () => {
+  const place = (id, name, countryName) => ({ id, name, countryName });
+  const repositories = fakeRepositories({
+    places: [
+      place(1, 'Madrid', 'Espagne'),
+      place(2, 'Lagos', 'Nigeria'),
+      place(3, 'Le Caire', 'Égypte'),
+      place(4, 'Abuja', 'Nigeria'),
+      place(5, 'Copenhague', 'Danemark'),
+    ],
+  });
+
+  const names = (await listPlaces('pool', { repositories })).map((found) => found.name);
+
+  // « Égypte » se range à E, entre Danemark et Espagne, et non après Z.
+  assert.deepEqual(names, ['Copenhague', 'Le Caire', 'Madrid', 'Abuja', 'Lagos']);
 });
 
 test('le tableau du direct montre le titre lu il y a moins de 5 minutes', async () => {
@@ -102,4 +120,42 @@ test('un lieu sans station active a un tableau vide', async () => {
   const board = await getPlaceBoard('pool', 1, { repositories: fakeRepositories(), now: NOW });
 
   assert.deepEqual(board, { place: DAKAR, stations: [] });
+});
+
+// --- « Surprends-moi » : une radio tirée au hasard (ELS-70) ---
+
+test('drawRandomStation tire un lieu qui a des radios, puis une de ses radios, avec son tableau du direct', async () => {
+  const lagos = { id: 2, name: 'Lagos', countryCode: 'NG', countryName: 'Nigeria', timezone: 'Africa/Lagos' };
+  const repositories = fakeRepositories({
+    places: [{ ...DAKAR, stationCount: 1 }, { ...lagos, stationCount: 2 }],
+    place: lagos,
+    stations: [stationRow(20, 'Cool FM', 'Fela Kuti - Zombie', 1), stationRow(21, 'Wazobia FM', null, null)],
+  });
+  // 0,7 : le 2e des 2 lieux (Lagos), puis la 2e de ses 2 radios.
+  const result = await drawRandomStation('pool', { repositories, random: () => 0.7, now: NOW });
+
+  assert.deepEqual(repositories.calls, [['places', 'pool'], ['place', 2], ['stations', 2]]);
+  assert.equal(result.place, lagos);
+  assert.equal(result.stationId, 21);
+  // Le tableau du direct complet : « Radio suivante » reste dans le lieu.
+  // Le titre suit la même règle que le tableau du direct (moins de 5 min).
+  assert.deepEqual(result.stations.map((station) => [station.id, station.title]), [[20, 'Fela Kuti - Zombie'], [21, null]]);
+});
+
+test('drawRandomStation sans aucune radio en direct : HttpError 404', async () => {
+  const repositories = fakeRepositories({ places: [] });
+
+  await assert.rejects(
+    drawRandomStation('pool', { repositories, random: () => 0 }),
+    (error) => error instanceof HttpError && error.status === 404,
+  );
+});
+
+test('drawRandomStation : un lieu dont la dernière radio vient d\'être masquée donne aussi un 404', async () => {
+  const repositories = fakeRepositories({ places: [{ ...DAKAR, stationCount: 1 }], stations: [] });
+
+  await assert.rejects(
+    drawRandomStation('pool', { repositories, random: () => 0 }),
+    (error) => error instanceof HttpError && error.status === 404,
+  );
 });

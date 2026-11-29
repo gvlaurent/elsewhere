@@ -159,3 +159,68 @@ test('repli en panne lui aussi : RadioBrowserUnavailableError', async () => {
 
   await assert.rejects(client.searchStationsByCountry('NG'), RadioBrowserUnavailableError);
 });
+
+// --- Pause demandée par l'annuaire (ELS-70) ---
+
+// Fausse réponse « trop de demandes » (429) avec l'en-tête Retry-After.
+function tooManyRequests(retryAfter) {
+  return new Response('', { status: 429, headers: { 'Retry-After': retryAfter } });
+}
+
+test('l\'annuaire demande une pause (429 + Retry-After) : le client attend, puis redemande au même serveur', async () => {
+  let answered = 0;
+  const { fetchImpl, calls } = fakeFetch(() => (answered++ === 0 ? tooManyRequests('2') : jsonResponse([lagosStation])));
+  const pauses = [];
+  const client = createRadioBrowserClient({
+    fetchImpl,
+    resolveServers: oneServer,
+    sleep: async (ms) => pauses.push(ms),
+  });
+
+  const stations = await client.searchStationsByCountry('NG');
+
+  assert.deepEqual(pauses, [2000]);
+  assert.deepEqual(calls.map((call) => new URL(call.url).host), ['de1.api.radio-browser.info', 'de1.api.radio-browser.info']);
+  assert.equal(stations.length, 1);
+});
+
+test('une pause demandée trop longue est plafonnée à 60 secondes', async () => {
+  let answered = 0;
+  const { fetchImpl } = fakeFetch(() => (answered++ === 0 ? tooManyRequests('3600') : jsonResponse([])));
+  const pauses = [];
+  const client = createRadioBrowserClient({ fetchImpl, resolveServers: oneServer, sleep: async (ms) => pauses.push(ms) });
+
+  await client.searchStationsByCountry('NG');
+
+  assert.deepEqual(pauses, [60_000]);
+});
+
+test('une seule pause par serveur : s\'il refuse encore, le client passe au suivant', async () => {
+  const { fetchImpl, calls } = fakeFetch((url) => (url.includes('de1.') ? tooManyRequests('1') : jsonResponse([lagosStation])));
+  const pauses = [];
+  const client = createRadioBrowserClient({
+    fetchImpl,
+    resolveServers: async () => ['de1.api.radio-browser.info', 'fi1.api.radio-browser.info'],
+    shuffle: (servers) => servers,
+    sleep: async (ms) => pauses.push(ms),
+  });
+
+  const stations = await client.searchStationsByCountry('NG');
+
+  assert.deepEqual(pauses, [1000]);
+  assert.deepEqual(calls.map((call) => new URL(call.url).host), [
+    'de1.api.radio-browser.info', 'de1.api.radio-browser.info', 'fi1.api.radio-browser.info',
+  ]);
+  assert.equal(stations.length, 1);
+});
+
+test('demande toutes les stations du pays : sans limite écrite, Radio Browser s\'arrête à 1 000 (ELS-70)', async () => {
+  const { fetchImpl, calls } = fakeFetch(() => jsonResponse([]));
+  const client = createRadioBrowserClient({ fetchImpl, resolveServers: oneServer });
+
+  await client.searchStationsByCountry('FR');
+
+  // Mesuré le 29/11/2026 : 1 000 stations françaises sans « limit »,
+  // 2 837 avec.
+  assert.equal(new URL(calls[0].url).searchParams.get('limit'), '100000');
+});

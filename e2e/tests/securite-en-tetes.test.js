@@ -126,7 +126,7 @@ const SCREENS = [
 
 // Ouvre le tableau du direct de Lagos depuis la page des lieux. Reçoit la
 // page et desktop : sur téléphone, par la liste des lieux ; sur ordinateur
-// (ELS-80), par l'antenne de la carte, dont la place est posée par le code
+// (ELS-80), par le point de la carte, dont la place est posée par le code
 // (element.style), puis le lien « Voir tout le direct ». Ne renvoie rien.
 async function openLagosBoard(page, desktop) {
   if (desktop) {
@@ -191,8 +191,11 @@ for (const screen of SCREENS) {
       await expect.poll(() => antenna.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
       await passEntryScreen(page);
       // Sur ordinateur, l'antenne de la carte et le dé de « Surprends-moi »
-      // sont bien chargés eux aussi (ELS-80).
+      // sont bien chargés eux aussi (ELS-80). L'antenne n'apparaît qu'au
+      // survol d'un point ou pour le lieu choisi (ELS-70) : on survole Lagos.
       if (screen.desktop) {
+        await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).hover();
+        await expect(page.locator('img.map-antenna__mast')).toHaveCount(1);
         for (const image of await page.locator('img.map-antenna__mast, img.pixel-dice').all()) {
           await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
         }

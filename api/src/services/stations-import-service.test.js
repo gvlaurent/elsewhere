@@ -4,7 +4,7 @@
 // seconde importation, et un annuaire en erreur ou trop lent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { importStations } from './stations-import-service.js';
+import { fetchStationsByCountry, importStations } from './stations-import-service.js';
 import {
   createRadioBrowserClient,
   RadioBrowserUnavailableError,
@@ -240,4 +240,45 @@ test('écrit la position de chaque lieu donnée par la liste des lieux de dépar
     { name: 'Accra', latitude: null, longitude: null },
     { name: 'Lagos', latitude: 6.45, longitude: 3.39 },
   ]);
+});
+
+// --- Environ 200 pays (ELS-70) ---
+
+test('fetchStationsByCountry : un appel par pays, jamais plus de 3 à la fois, résultat dans l\'ordre des pays', async () => {
+  let running = 0;
+  let maxRunning = 0;
+  const calls = [];
+  const client = {
+    searchStationsByCountry: async (countryCode) => {
+      calls.push(countryCode);
+      running += 1;
+      maxRunning = Math.max(maxRunning, running);
+      // Asynchrone : une courte attente, pour que les appels se chevauchent.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running -= 1;
+      return [{ countrycode: countryCode }];
+    },
+  };
+  const places = ['NG', 'GH', 'NG', 'SN', 'CO', 'PT', 'TR', 'FR'].map((countryCode) => ({ countryCode }));
+
+  const result = await fetchStationsByCountry(client, places);
+
+  assert.equal(maxRunning, 3);
+  assert.deepEqual(calls.toSorted(), ['CO', 'FR', 'GH', 'NG', 'PT', 'SN', 'TR']);
+  assert.deepEqual(Object.keys(result), ['NG', 'GH', 'SN', 'CO', 'PT', 'TR', 'FR']);
+  assert.deepEqual(result.SN, [{ countrycode: 'SN' }]);
+});
+
+test('fetchStationsByCountry : un pays en erreur fait échouer la lecture entière', async () => {
+  const client = {
+    searchStationsByCountry: async (countryCode) => {
+      if (countryCode === 'GH') throw new RadioBrowserUnavailableError('panne');
+      return [];
+    },
+  };
+
+  await assert.rejects(
+    fetchStationsByCountry(client, [{ countryCode: 'NG' }, { countryCode: 'GH' }]),
+    RadioBrowserUnavailableError,
+  );
 });

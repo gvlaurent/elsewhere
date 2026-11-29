@@ -3,13 +3,56 @@
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STARTING_PLACES } from './starting-places.js';
+import { CURATED_PLACES, STARTING_PLACES, mergePlaces } from './starting-places.js';
+import { CAPITALS } from './capitals.js';
 
 test('les 6 lieux de départ validés le 28/11/2026', () => {
   assert.deepEqual(
-    STARTING_PLACES.map((place) => place.name),
+    CURATED_PLACES.map((place) => place.name),
     ['Dakar', 'Lagos', 'Accra', 'Bogotá', 'Istanbul', 'Lisbonne'],
   );
+});
+
+test('les lieux de départ : les 6 lieux choisis, puis la capitale de chaque pays, sans doublon (ELS-70)', () => {
+  // Les 6 lieux d'abord, tels quels (« Lisbonne », « Bogotá »).
+  assert.deepEqual(STARTING_PLACES.slice(0, 6), [...CURATED_PLACES]);
+  const names = STARTING_PLACES.map((place) => `${place.countryCode}/${place.name}`);
+  // Dakar, Accra, Bogotá et Lisbonne sont aussi des capitales : une seule
+  // entrée, celle des 6 lieux.
+  for (const kept of ['SN/Dakar', 'GH/Accra', 'CO/Bogotá', 'PT/Lisbonne']) {
+    assert.equal(names.filter((name) => name === kept).length, 1, kept);
+  }
+  assert.ok(!names.includes('CO/Bogota') && !names.includes('PT/Lisbon'));
+  // Lagos et Istanbul ne sont pas des capitales : Abuja et Ankara s'ajoutent.
+  assert.ok(names.includes('NG/Abuja') && names.includes('NG/Lagos'));
+  assert.ok(names.includes('TR/Ankara') && names.includes('TR/Istanbul'));
+  assert.equal(STARTING_PLACES.length, CURATED_PLACES.length + CAPITALS.length - 4);
+});
+
+test('une seule capitale par pays, et plus de 190 pays couverts', () => {
+  const countries = CAPITALS.map((capital) => capital.countryCode);
+  assert.equal(new Set(countries).size, countries.length);
+  assert.ok(countries.length > 190, `${countries.length} pays`);
+});
+
+test('mergePlaces : une capitale est un doublon d\'un lieu choisi du même pays qui partage un alias', () => {
+  const curated = [{ name: 'Lisbonne', countryCode: 'PT', stateAliases: ['Lisboa', 'Lisbon'] }];
+  const capitals = [
+    { name: 'Lisbon', countryCode: 'PT', stateAliases: ['Lisbon', 'Lisboa'] },
+    { name: 'Madrid', countryCode: 'ES', stateAliases: ['Madrid'] },
+    // Même alias, autre pays : pas un doublon.
+    { name: 'Lisboa', countryCode: 'BR', stateAliases: ['LISBOA'] },
+  ];
+  assert.deepEqual(mergePlaces(curated, capitals).map((place) => place.name), ['Lisbonne', 'Madrid', 'Lisboa']);
+});
+
+test('chaque alias des capitales a au moins 4 lettres', () => {
+  for (const capital of CAPITALS) {
+    assert.ok(capital.stateAliases.length > 0, capital.name);
+    for (const alias of capital.stateAliases) {
+      assert.ok(alias.replace(/[^\p{L}]/gu, '').length >= 4, `${capital.name} : ${alias}`);
+    }
+  }
 });
 
 test('chaque lieu a un code pays ISO, un nom de pays, des alias et un fuseau IANA valide', () => {
@@ -50,6 +93,6 @@ test('les positions sont les mêmes que celles écrites par la migration 004', a
 
   assert.deepEqual(
     fromMigration,
-    STARTING_PLACES.map(({ name, countryCode, latitude, longitude }) => ({ name, countryCode, latitude, longitude })),
+    CURATED_PLACES.map(({ name, countryCode, latitude, longitude }) => ({ name, countryCode, latitude, longitude })),
   );
 });

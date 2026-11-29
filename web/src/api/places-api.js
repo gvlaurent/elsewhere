@@ -3,8 +3,10 @@
 // demandé. Chaque fonction passe par apiRequest() (ADR-0006).
 import { ApiError, apiRequest } from './api-client.js'
 
-// Les lieux qui ont au moins une radio en direct. Ne reçoit rien ; renvoie
-// [{ id, name, countryCode, countryName, timezone, stationCount }].
+// Les lieux qui ont au moins une radio en direct, triés par pays en
+// français puis par nom (l'API trie, ELS-70). Ne reçoit rien ; renvoie
+// [{ id, name, countryCode, countryName, timezone, latitude, longitude,
+// stationCount }].
 export async function getPlaces() {
   const { places } = await apiRequest('/places')
   return places
@@ -22,4 +24,17 @@ export async function getPlaceBoard(placeId) {
   // que l'API ; sinon le lieu est introuvable, sans aucune requête.
   if (!/^\d+$/.test(placeId)) throw new ApiError(404, 'Lieu introuvable')
   return apiRequest(`/places/${placeId}/stations`)
+}
+
+// « Surprends-moi » (ELS-70, ADR-0019) : une radio tirée au hasard par
+// l'API. Ne reçoit rien ; renvoie { place, stations, stationId } (le
+// tableau du direct du lieu tiré et la radio tirée), ou null si aucune
+// radio n'est en direct (404). Lève une ApiError pour toute autre erreur.
+export async function getRandomStation() {
+  try {
+    return await apiRequest('/places/random')
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  }
 }

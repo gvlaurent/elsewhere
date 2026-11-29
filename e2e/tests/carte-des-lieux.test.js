@@ -4,8 +4,9 @@
 // - l'écran d'entrée s'affiche à chaque ouverture par « / » (et non plus
 //   une fois par séance, comme sur téléphone) ;
 // - la carte du monde prend toute la largeur, sans faire défiler la page,
-//   avec une antenne-bouton par lieu qui a une position ;
-// - un clic sur l'antenne de Lagos choisit Lagos dans le menu « Lieu » ;
+//   avec un point-bouton par lieu qui a une position, et l'antenne animée
+//   au survol et sur le lieu choisi (ELS-70, ADR-0019) ;
+// - un clic sur le point de Lagos choisit Lagos dans le menu « Lieu » ;
 // - choisir une radio ne lance aucun son, « Écouter » la lance et fait
 //   apparaître la barre de lecture ;
 // - « Surprends-moi » lance une radio.
@@ -30,7 +31,7 @@ function playedSources(page) {
   return page.evaluate(() => window.__e2eAudio.sources);
 }
 
-test('sur ordinateur : l’entrée à chaque visite, la carte et ses antennes, les menus, « Écouter » et « Surprends-moi »', async ({ page }) => {
+test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les menus, « Écouter » et « Surprends-moi »', async ({ page }) => {
   const placeMenu = page.getByRole('combobox', { name: 'Lieu' });
   const radioMenu = page.getByRole('combobox', { name: 'Radio' });
   const bar = page.getByRole('region', { name: 'Mini-lecteur' });
@@ -62,26 +63,34 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses antennes, l
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  await test.step('une antenne par lieu qui a une position, d’ouest en est ; la bulle au survol', async () => {
-    const antennas = page.getByRole('list', { name: 'Lieux sur la carte' }).getByRole('button');
-    // Le lieu piégé des tests de sécurité n'a pas de position : pas d'antenne.
-    await expect(antennas).toHaveCount(2);
-    await expect(antennas.nth(0)).toHaveAccessibleName('Choisir Lisbonne, Portugal');
-    await expect(antennas.nth(1)).toHaveAccessibleName('Choisir Lagos, Nigeria');
-    // La zone cliquable fait au moins 24 × 24 px.
-    const lagosBox = await boxOf(antennas.nth(1));
-    expect(lagosBox.width).toBeGreaterThanOrEqual(24);
-    expect(lagosBox.height).toBeGreaterThanOrEqual(24);
+  await test.step('un point par lieu qui a une position, d’ouest en est, hors de l’ordre de tabulation ; l’antenne et la bulle au survol', async () => {
+    const dots = page.getByRole('list', { name: 'Lieux sur la carte' }).getByRole('button');
+    // Le lieu piégé des tests de sécurité n'a pas de position : pas de point.
+    await expect(dots).toHaveCount(2);
+    await expect(dots.nth(0)).toHaveAccessibleName('Choisir Lisbonne, Portugal');
+    await expect(dots.nth(1)).toHaveAccessibleName('Choisir Lagos, Nigeria');
+    // Le menu « Lieu » est le chemin clavier (ADR-0019).
+    await expect(dots.nth(1)).toHaveAttribute('tabindex', '-1');
+    // Le point fait une case de la carte (1/120 de sa largeur).
+    const map = await boxOf(page.locator('.places-map'));
+    const lagosBox = await boxOf(dots.nth(1));
+    expect(Math.abs(lagosBox.width - map.width / 120)).toBeLessThanOrEqual(1);
+    // Aucune antenne animée tant que rien n'est choisi ni survolé.
+    await expect(page.locator('.map-dot__antenna')).toHaveCount(0);
 
-    await antennas.nth(1).hover();
+    await dots.nth(1).hover();
     await expect(page.getByRole('tooltip')).toContainText('Lagos, Nigeria');
+    await expect(page.locator('.map-dot__antenna')).toHaveCount(1);
   });
 
-  await test.step('un clic sur l’antenne de Lagos choisit Lagos ; le focus passe au menu « Radio »', async () => {
+  await test.step('un clic sur le point de Lagos choisit Lagos ; le focus passe au menu « Radio »', async () => {
     await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
-    await expect(placeMenu.locator('option:checked')).toHaveText('Lagos, Nigeria');
+    await expect(placeMenu.locator('option:checked')).toHaveText('Nigeria — Lagos');
     await expect(radioMenu).toBeFocused();
     await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toHaveAttribute('aria-pressed', 'true');
+    // L'antenne reste sur le lieu choisi quand la souris s'en va.
+    await page.mouse.move(5, 5);
+    await expect(page.locator('.map-dot--selected .map-dot__antenna')).toBeVisible();
     // La page n'a pas changé d'adresse.
     await expect(page).toHaveURL(/\/lieux$/);
     await expect(page.getByRole('link', { name: 'Voir tout le direct de Lagos' })).toHaveAttribute('href', /^\/lieux\/\d+$/);
@@ -110,7 +119,7 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses antennes, l
 
   await test.step('« Surprends-moi » choisit un lieu et une radio, et lance l’écoute', async () => {
     const before = (await playedSources(page)).length;
-    // Le bouton attend la lecture d'avance des radios des lieux.
+    // Le bouton attend la lecture d'avance d'un tirage de l'API (ELS-70).
     const surprise = page.getByRole('button', { name: 'Surprends-moi' });
     await expect(surprise).not.toHaveAttribute('aria-disabled', 'true');
     await surprise.click();
