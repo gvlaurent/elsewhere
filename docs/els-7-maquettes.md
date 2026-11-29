@@ -70,6 +70,31 @@ Les choix sont aussi notés dans le cadre « Accessibilité (RGAA) » du fichier
 - **Messages d'erreur** qui donnent la cause et une action (flux en panne, thème vide).
 - **Pas de lecture automatique** (critère 4.10) : le son ne démarre qu'après une action.
 
+## Carte de navigation sur ordinateur (ELS-86)
+
+Les maquettes Figma et le schéma FigJam décrivent le téléphone, qui ne change pas. Sur ordinateur (64rem de large et plus), depuis ELS-86 ([ADR-0021](adr/0021-page-lieux-ecran-unique-sur-ordinateur.md)), la page Lieux est l'écran unique où l'on écoute : on n'y ouvre plus le tableau du direct (02) ni le lecteur (06, 07), qui sont repris dans la page et dans le bandeau de lecture.
+
+```mermaid
+flowchart LR
+    E86n0["Écran d'entrée<br/>(à chaque ouverture par /)"] --> E86n1["Lieux (01, ordinateur)<br/>carte + Thème, Lieu, Radio<br/>Écouter, Surprends-moi"]
+    E86n1 -- "Écouter / Surprends-moi" --> E86n2["Bandeau de lecture<br/>(06 et 07 en bas de l'écran)<br/>Garder ce moment"]
+    E86n2 -- "visiteur : bulle (08)" --> E86n3["Inscription ou connexion<br/>(08, 09)"]
+    E86n3 -- "moment en attente :<br/>/lecteur → /lieux" --> E86n1
+    E86n4["Thèmes (03, 04, 05)"] -- "Écouter : le son part<br/>dans le bandeau" --> E86n2
+    E86n5["/lieux/:id ou /lecteur<br/>ouverts directement"] -- "renvoi" --> E86n1
+    E86n1 --- E86n6["Passeport, moments,<br/>compte (10, 11, 12)"]
+```
+
+| Maquette du téléphone | Sur ordinateur |
+| --- | --- |
+| 01 Lieux | La carte du monde et la carte « Lieux en direct » : menus « Thème », « Lieu » et « Radio », « Écouter » et « Surprends-moi » centrés |
+| 02 Tableau du direct | Le menu « Radio » (nom et titre récent de chaque radio du lieu) ; `/lieux/:id` ramène à la page Lieux avec ce lieu choisi |
+| 06 Lecteur | Le bandeau de lecture : drapeau, station, lieu et heure locale, titre et son âge ou « Titre indisponible », pause, radio suivante, état, « Garder ce moment » ; `/lecteur` ramène à la page Lieux |
+| 07 Flux en panne | Une bulle au-dessus du bandeau : la cause, « Réessayer », « Radio suivante » |
+| 08 Créer un compte pour garder ce moment | Une bulle au-dessus du bandeau, avec « Fermer » |
+
+Captures : `docs/images/els-86-jazz-1280x800.png` (thème Jazz choisi, une radio en cours) et `docs/images/els-86-garder-ce-moment-1440x900.png` (« Garder ce moment » et son invitation).
+
 ## Limites
 
 - Les stations, titres et chiffres sont des **exemples** : ce ne sont pas des relevés réels.

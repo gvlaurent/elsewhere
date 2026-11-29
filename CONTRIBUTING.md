@@ -94,4 +94,6 @@ Seules ces pull requests sont acceptées :
 
 **Exception décidée par Gabriel le 29 novembre 2026 : ELS-70**, la capitale de chaque pays devient un lieu ([ADR-0019](docs/adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md), PRD écart n° 10). Seule cette fonction entre malgré le gel ; elle ne vaut pas pour d'autres villes.
 
+**Exception décidée par Gabriel le 29 novembre 2026 : ELS-86**, sur ordinateur, tout se passe sur la page Lieux : le bandeau de lecture porte tout le lecteur, l'écran Lecteur et le tableau du direct d'un lieu ramènent à la page Lieux, et un filtre « Thème » restreint les menus ([ADR-0021](docs/adr/0021-page-lieux-ecran-unique-sur-ordinateur.md), PRD écart n° 11). Seule cette fonction entre malgré le gel ; le téléphone ne change pas.
+
 Toute idée nouvelle, même petite, devient un ticket du Backlog dans Linear, à reprendre après le 14 décembre. Ce qui est livré et ce qui est reporté est dans `docs/bilan-mvp.md`.

@@ -1,6 +1,6 @@
 # ADR-0017 : sur ordinateur, on choisit le lieu sur la carte (antennes, menus, « Écouter » et « Surprends-moi »), et l'écran d'entrée revient à chaque visite
 
-Date : 29 novembre 2026 (ELS-80). Statut : accepté. Avec la capitale de chaque pays, la carte et le mécanisme de « Surprends-moi » sont remplacés par l'[ADR-0019](0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md) (ELS-70) : un point par case de la grille au lieu d'une antenne par lieu (l'écartement de Lagos et Accra est retiré), et un tirage lu d'avance sur `GET /api/places/random` au lieu de la lecture d'avance des radios de chaque lieu ; la règle « le son part pendant le clic » est gardée.
+Date : 29 novembre 2026 (ELS-80). Statut : accepté, remplacé en partie par l'ADR-0021 (ELS-86). Avec la capitale de chaque pays, la carte et le mécanisme de « Surprends-moi » sont remplacés par l'[ADR-0019](0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md) (ELS-70) : un point par case de la grille au lieu d'une antenne par lieu (l'écartement de Lagos et Accra est retiré), et un tirage lu d'avance sur `GET /api/places/random` au lieu de la lecture d'avance des radios de chaque lieu ; la règle « le son part pendant le clic » est gardée. Depuis l'[ADR-0021](0021-page-lieux-ecran-unique-sur-ordinateur.md) (ELS-86), le lien « Voir tout le direct de … » du point 4 est retiré (la page Lieux est l'écran unique de l'ordinateur), un menu « Thème » précède « Lieu », et « Écouter » et « Surprends-moi » sont centrés.
 
 ## Contexte
 
