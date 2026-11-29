@@ -8,8 +8,10 @@
 //   au survol et sur le lieu choisi (ELS-70, ADR-0019) ;
 // - un clic sur le point de Lagos choisit Lagos dans le menu « Lieu » ;
 // - choisir une radio ne lance aucun son, « Écouter » la lance et fait
-//   apparaître la barre de lecture ;
-// - « Surprends-moi » lance une radio.
+//   apparaître le bandeau de lecture ;
+// - « Surprends-moi » lance une radio ;
+// - plus aucun lien vers le tableau du direct (ELS-86, ADR-0021) :
+//   « Écouter » et « Surprends-moi » sont seuls, au centre de leur ligne.
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
 
 const WIDE = { width: 1280, height: 800 };
@@ -34,7 +36,7 @@ function playedSources(page) {
 test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les menus, « Écouter » et « Surprends-moi »', async ({ page }) => {
   const placeMenu = page.getByRole('combobox', { name: 'Lieu' });
   const radioMenu = page.getByRole('combobox', { name: 'Radio' });
-  const bar = page.getByRole('region', { name: 'Mini-lecteur' });
+  const bar = page.getByRole('region', { name: 'Bandeau de lecture' });
 
   // Ce test ne lit aucun titre : on coupe la demande du titre en cours.
   // Sinon l'API relèverait en base le titre de la radio jouée (et
@@ -93,7 +95,15 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     await expect(page.locator('.map-dot--selected .map-dot__antenna')).toBeVisible();
     // La page n'a pas changé d'adresse.
     await expect(page).toHaveURL(/\/lieux$/);
-    await expect(page.getByRole('link', { name: 'Voir tout le direct de Lagos' })).toHaveAttribute('href', /^\/lieux\/\d+$/);
+    // Plus de lien vers le tableau du direct : tout se fait ici (ELS-86).
+    await expect(page.getByRole('link', { name: /Voir tout le direct/ })).toHaveCount(0);
+    // « Écouter » et « Surprends-moi » sont centrés dans la barre de choix.
+    const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
+    const listen = await boxOf(page.getByRole('button', { name: 'Écouter' }));
+    const surprise = await boxOf(page.getByRole('button', { name: 'Surprends-moi' }));
+    const left = listen.x - picker.x;
+    const right = picker.x + picker.width - (surprise.x + surprise.width);
+    expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
   });
 
   await test.step('choisir une radio ne lance aucun son ; « Écouter » la lance et fait apparaître la barre de lecture', async () => {

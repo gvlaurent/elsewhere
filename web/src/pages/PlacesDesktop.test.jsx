@@ -1,9 +1,10 @@
 // Tests de la page des lieux sur ordinateur (ELS-80, ADR-0017 ; carte
 // dense et tirage par l'API, ELS-70, ADR-0019) : la carte du monde avec un
 // point par case qui a des lieux, et la barre « Lieux en direct » sous
-// elle (menu « Lieu », menu « Radio », « Écouter », « Surprends-moi » et le
-// lien vers le tableau du direct). Changer d'option ne lance jamais le son :
-// seuls « Écouter » et « Surprends-moi » le lancent, au clic.
+// elle (menus « Thème », « Lieu » et « Radio », « Écouter » et
+// « Surprends-moi » ; plus de lien vers le tableau du direct depuis
+// ELS-86, ADR-0021). Changer d'option ne lance jamais le son : seuls
+// « Écouter » et « Surprends-moi » le lancent, au clic.
 // Sur téléphone, la page ne change pas (voir aussi PlacesPage.test.jsx).
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -11,7 +12,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MiniPlayer } from '../components/MiniPlayer.jsx'
 import { PlayerProvider } from '../player/PlayerProvider.jsx'
-import { renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
+import { callsTo, renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
 import { PlacesDesktop } from './PlacesDesktop.jsx'
 
 const DAKAR = {
@@ -44,7 +45,20 @@ const SERVER_ERROR = { status: 500, body: { error: { message: 'Erreur interne du
 const LAGOS_DRAW = { place: boardPlace(LAGOS), stations: [COOL_FM, BEAT_FM], stationId: 22 }
 const DAKAR_DRAW = { place: boardPlace(DAKAR), stations: [SABAR_FM], stationId: 11 }
 
+// Les thèmes (ELS-86) : Lagos a une radio Jazz (Cool FM), Dakar aucune.
+const THEMES = [
+  { slug: 'jazz', name: 'Jazz', stationCount: 1 },
+  { slug: 'fado', name: 'Fado', stationCount: 0 },
+]
+const LAGOS_JAZZ_DRAW = { place: boardPlace(LAGOS), stations: [COOL_FM], stationId: 21 }
+
 const API = {
+  'GET /themes': { status: 200, body: { themes: THEMES } },
+  'GET /places?theme=jazz': { status: 200, body: { places: [{ ...LAGOS, stationCount: 1 }] } },
+  'GET /places/2/stations?theme=jazz': { status: 200, body: { place: boardPlace(LAGOS), stations: [COOL_FM] } },
+  'GET /places/random?theme=jazz': { status: 200, body: LAGOS_JAZZ_DRAW },
+  'GET /places?theme=fado': { status: 200, body: { places: [] } },
+  'GET /places/random?theme=fado': { status: 404, body: { error: { message: 'Aucune radio en direct pour l’instant', details: [] } } },
   'GET /places': { status: 200, body: { places: [DAKAR, LAGOS, MEXICO] } },
   'GET /places/1/stations': { status: 200, body: { place: boardPlace(DAKAR), stations: [SABAR_FM] } },
   'GET /places/2/stations': { status: 200, body: { place: boardPlace(LAGOS), stations: [COOL_FM, BEAT_FM] } },
@@ -62,6 +76,7 @@ async function openDesktopPlaces(overrides = {}) {
   return fetchMock
 }
 
+const themeMenu = () => screen.getByRole('combobox', { name: 'Thème' })
 const placeMenu = () => screen.getByRole('combobox', { name: 'Lieu' })
 const radioMenu = () => screen.getByRole('combobox', { name: 'Radio' })
 // Les antennes animées affichées sur la carte (décoratives, sans rôle).
@@ -228,7 +243,8 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     expect(options.map((option) => option.textContent)).toEqual(['Cool FM — Fela Kuti - Zombie', 'Beat FM'])
     expect(radioMenu()).toBeEnabled()
     expect(radioMenu()).toHaveDisplayValue('Cool FM — Fela Kuti - Zombie')
-    expect(screen.getByRole('link', { name: 'Voir tout le direct de Lagos' })).toHaveAttribute('href', '/lieux/2')
+    // Plus de lien vers le tableau du direct (ELS-86) : tout se fait ici.
+    expect(screen.queryByRole('link', { name: /Voir tout le direct/ })).not.toBeInTheDocument()
   })
 
   it('annonce le chargement des radios du lieu', async () => {
@@ -262,19 +278,6 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     expect(await within(radioMenu()).findByRole('option', { name: 'Beat FM' })).toBeInTheDocument()
   })
 
-  it('le lien vers le tableau du direct élide « de » devant une voyelle : « d’Abuja »', async () => {
-    const abuja = { ...LAGOS, id: 5, name: 'Abuja', latitude: 9.08, longitude: 7.53 }
-    const user = userEvent.setup()
-    await openDesktopPlaces({
-      'GET /places': { status: 200, body: { places: [abuja, LAGOS] } },
-      'GET /places/5/stations': { status: 200, body: { place: boardPlace(abuja), stations: [BEAT_FM] } },
-    })
-
-    await user.selectOptions(placeMenu(), 'Nigeria — Abuja')
-
-    expect(screen.getByRole('link', { name: 'Voir tout le direct d’Abuja' })).toHaveAttribute('href', '/lieux/5')
-  })
-
   it('un lieu sans radio en direct le dit', async () => {
     const user = userEvent.setup()
     await openDesktopPlaces()
@@ -296,14 +299,14 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     await user.selectOptions(radioMenu(), 'Beat FM')
     fireEvent.keyDown(radioMenu(), { key: 'ArrowUp' })
     expect(play).not.toHaveBeenCalled()
-    expect(screen.queryByRole('region', { name: 'Mini-lecteur' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Bandeau de lecture' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Écouter' }))
 
     expect(play).toHaveBeenCalledTimes(1)
     expect(theAudio()).toHaveAttribute('src', 'https://flux.example/beat')
-    // La barre de lecture, avec la radio suivante du lieu (Cool FM).
-    const bar = screen.getByRole('region', { name: 'Mini-lecteur' })
+    // Le bandeau de lecture, avec la radio suivante du lieu (Cool FM).
+    const bar = screen.getByRole('region', { name: 'Bandeau de lecture' })
     expect(bar).toHaveTextContent('Beat FM')
     expect(within(bar).getByRole('button', { name: 'Radio suivante' })).toBeInTheDocument()
   })
@@ -428,7 +431,6 @@ describe('Page des lieux sur ordinateur : « Surprends-moi »', () => {
 
     expect(play).toHaveBeenCalledTimes(1)
     expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos')
-    expect(screen.getByRole('link', { name: 'Voir tout le direct de Lagos' })).toHaveAttribute('href', '/lieux/2')
   })
 
   it('n’existe pas sur téléphone, où la page ne change pas', async () => {
@@ -440,5 +442,119 @@ describe('Page des lieux sur ordinateur : « Surprends-moi »', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Choisir/ })).not.toBeInTheDocument()
     expect(drawRequests(fetchMock)).toHaveLength(0)
+  })
+})
+
+describe('Page des lieux sur ordinateur : le filtre « Thème » (ELS-86)', () => {
+  it('un menu « Thème » avant « Lieu » : « Tous les thèmes » par défaut, puis les thèmes de l’API', async () => {
+    await openDesktopPlaces()
+
+    const options = await within(themeMenu()).findAllByRole('option', { name: /Jazz|Fado|Tous/ })
+    expect(options.map((option) => option.textContent)).toEqual(['Tous les thèmes', 'Jazz', 'Fado'])
+    expect(themeMenu()).toHaveDisplayValue('Tous les thèmes')
+    expect(themeMenu().compareDocumentPosition(placeMenu()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('un thème choisi ne garde que les lieux et les radios de ce thème ; la carte garde tous ses points', async () => {
+    const user = userEvent.setup()
+    await openDesktopPlaces()
+    await within(themeMenu()).findByRole('option', { name: 'Jazz' })
+
+    await user.selectOptions(themeMenu(), 'Jazz')
+
+    await vi.waitFor(() =>
+      expect(within(placeMenu()).getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Choisir un lieu',
+        'Nigeria — Lagos',
+      ]),
+    )
+    const dots = within(screen.getByRole('list', { name: 'Lieux sur la carte' })).getAllByRole('button')
+    expect(dots).toHaveLength(2)
+
+    await user.selectOptions(placeMenu(), 'Nigeria — Lagos')
+    const radios = await within(radioMenu()).findAllByRole('option')
+    expect(radios.map((option) => option.textContent)).toEqual(['Cool FM — Fela Kuti - Zombie'])
+  })
+
+  it('le lieu choisi sans radio de ce thème est remis à vide, avec un message annoncé', async () => {
+    const user = userEvent.setup()
+    await openDesktopPlaces()
+    await user.selectOptions(placeMenu(), 'Sénégal — Dakar')
+    await within(themeMenu()).findByRole('option', { name: 'Jazz' })
+
+    await user.selectOptions(themeMenu(), 'Jazz')
+
+    await vi.waitFor(() => expect(placeMenu()).toHaveDisplayValue('Choisir un lieu'))
+    expect(radioMenu()).toBeDisabled()
+    expect(screen.getByText('Dakar n’a aucune radio du thème Jazz : choisissez un autre lieu.')).toHaveAttribute('role', 'status')
+  })
+
+  it('cliquer sur le point d’un lieu sans radio de ce thème choisit le lieu et revient à « Tous les thèmes »', async () => {
+    const user = userEvent.setup()
+    await openDesktopPlaces()
+    await within(themeMenu()).findByRole('option', { name: 'Jazz' })
+    await user.selectOptions(themeMenu(), 'Jazz')
+    await vi.waitFor(() => expect(within(placeMenu()).getAllByRole('option')).toHaveLength(2))
+
+    await user.click(screen.getByRole('button', { name: 'Choisir Dakar, Sénégal' }))
+
+    expect(themeMenu()).toHaveDisplayValue('Tous les thèmes')
+    expect(placeMenu()).toHaveDisplayValue('Sénégal — Dakar')
+    expect(screen.getByText('Dakar n’a aucune radio du thème Jazz : le filtre revient à « Tous les thèmes ».')).toHaveAttribute('role', 'status')
+    expect(await within(radioMenu()).findByRole('option', { name: 'Sabar FM' })).toBeInTheDocument()
+  })
+
+  it('cliquer sur le point d’un lieu qui a une radio du thème garde le thème', async () => {
+    const user = userEvent.setup()
+    await openDesktopPlaces()
+    await within(themeMenu()).findByRole('option', { name: 'Jazz' })
+    await user.selectOptions(themeMenu(), 'Jazz')
+    await vi.waitFor(() => expect(within(placeMenu()).getAllByRole('option')).toHaveLength(2))
+
+    await user.click(screen.getByRole('button', { name: 'Choisir Lagos, Nigeria' }))
+
+    expect(themeMenu()).toHaveDisplayValue('Jazz')
+    expect(await within(radioMenu()).findAllByRole('option')).toHaveLength(1)
+  })
+
+  it('« Surprends-moi » tire dans le thème : le tirage est relu d’avance, et le son part pendant le clic', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    const fetchMock = await openDesktopPlaces()
+    await within(themeMenu()).findByRole('option', { name: 'Jazz' })
+
+    await user.selectOptions(themeMenu(), 'Jazz')
+    await vi.waitFor(() => expect(callsTo(fetchMock, 'GET', '/places/random?theme=jazz')).toHaveLength(1))
+    await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
+
+    // fireEvent est synchrone : play() doit partir dans le clic lui-même.
+    fireEvent.click(surpriseButton())
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(theAudio()).toHaveAttribute('src', 'https://flux.example/cool')
+    expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos')
+  })
+
+  it('un thème sans radio en direct : aucun lieu, et « Surprends-moi » le dit sans rien lancer', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    await openDesktopPlaces()
+    await within(themeMenu()).findByRole('option', { name: 'Fado' })
+
+    await user.selectOptions(themeMenu(), 'Fado')
+    await vi.waitFor(() => expect(within(placeMenu()).getAllByRole('option')).toHaveLength(1))
+    expect(screen.getByText('Aucun lieu n’a de radio du thème Fado en direct pour l’instant.')).toBeInTheDocument()
+    await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
+
+    fireEvent.click(surpriseButton())
+    expect(play).not.toHaveBeenCalled()
+    expect(screen.getByText('Aucune radio du thème Fado n’est en direct pour l’instant.')).toHaveAttribute('role', 'status')
+  })
+
+  it('« Écouter » et « Surprends-moi » sont seuls sur leur ligne', async () => {
+    await openDesktopPlaces()
+
+    const actions = document.querySelector('.place-picker__actions')
+    expect(within(actions).getAllByRole('button').map((button) => button.textContent)).toEqual(['Écouter', 'Surprends-moi'])
+    expect(within(actions).queryAllByRole('link')).toHaveLength(0)
   })
 })

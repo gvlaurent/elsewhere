@@ -4,8 +4,24 @@
 // lieux (environ 200 lieux, ELS-70, ADR-0019) ; sous elle, la barre
 // « Lieux en direct » :
 //
-//   [Lieu ▾ Nigeria — Lagos]  [Radio ▾ Cool FM — Fela Kuti - Zombie]
-//   [▶ Écouter]  [🎲 Surprends-moi]  Voir tout le direct de Lagos →
+//   [Thème ▾ Jazz]  [Lieu ▾ Nigeria — Lagos]  [Radio ▾ Cool FM — Fela Kuti - Zombie]
+//                  [▶ Écouter]  [🎲 Surprends-moi]
+//
+// Depuis ELS-86 (ADR-0021), c'est l'écran unique de l'ordinateur : on y
+// choisit un thème, un lieu et une radio, on écoute, et le bandeau de
+// lecture (PlayerBar.jsx) porte tout le lecteur. Il n'y a plus de lien
+// vers le tableau du direct ni vers l'écran Lecteur ; /lieux/:id ramène
+// ici avec ce lieu choisi (desktop-redirects.jsx, state.placeId).
+//
+// Le filtre « Thème » (ELS-86) restreint les menus « Lieu » et « Radio »
+// et le tirage de « Surprends-moi » (paramètre ?theme= de l'API) ; la
+// carte, elle, garde tous ses points. Deux cas limites, tranchés dans
+// l'ADR-0021 :
+// - un thème choisi alors que le lieu choisi n'a aucune radio de ce thème :
+//   le lieu est remis à vide, avec un message annoncé ;
+// - un clic sur le point d'un lieu sans radio du thème : le lieu est
+//   choisi et le filtre revient à « Tous les thèmes », avec un message
+//   annoncé (on a cliqué sur ce lieu pour l'écouter).
 //
 // Règle du son (RGAA 4.10, et les navigateurs) : changer d'option dans un
 // menu ne lance jamais la radio. Au clavier, les flèches parcourent les
@@ -14,16 +30,18 @@
 // cas, player.play() est appelé pendant le clic lui-même, sans rien
 // attendre : Safari (Mac et iPhone) bloque un son lancé après une attente.
 // C'est pourquoi « Surprends-moi » lit d'avance un tirage de l'API
-// (GET /api/places/random), renouvelé après chaque clic : une seule
-// demande, quel que soit le nombre de lieux (ELS-70, ADR-0019).
+// (GET /api/places/random), renouvelé après chaque clic et à chaque
+// changement de thème : une seule demande, quel que soit le nombre de
+// lieux (ELS-70, ADR-0019).
 //
 // Les radios du lieu choisi viennent de la même route que le tableau du
 // direct (GET /api/places/:id/stations) : un titre n'y figure que s'il a été
 // lu il y a moins de 5 minutes. Jamais de faux titre.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Link } from 'react-router'
-import { getPlaceBoard, getRandomStation } from '../api/places-api.js'
+import { useLocation } from 'react-router'
+import { getPlaceBoard, getPlaces, getRandomStation } from '../api/places-api.js'
+import { getThemes } from '../api/themes-api.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { PixelDice } from '../components/PixelArt.jsx'
@@ -31,15 +49,31 @@ import { PlacesMap } from '../components/PlacesMap.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { placeEntry } from '../player/entry-list.js'
 import { usePlayer } from '../player/player-context.js'
-import { deName } from '../text/elision.js'
 
-// Charge le tableau du direct du lieu choisi, ou rien s'il n'y en a pas.
-// Reçoit l'identifiant du lieu (nombre) ou null ; renvoie { place,
-// stations } ou null. Définie hors du composant : useApiData demande une
-// fonction stable.
-function loadBoard(placeId) {
-  if (placeId === null) return Promise.resolve(null)
-  return getPlaceBoard(String(placeId))
+// La clé de chargement du tableau du direct : le lieu et le thème du
+// filtre, réunis en un texte (useApiData compare ses clés comme du texte).
+// Reçoit l'identifiant du lieu (ou null) et le slug du thème (ou null) ;
+// renvoie le texte, ou null sans lieu.
+function boardKey(placeId, themeSlug) {
+  return placeId === null ? null : JSON.stringify([placeId, themeSlug])
+}
+
+// Charge le tableau du direct du lieu choisi (seulement les radios du
+// thème, s'il y en a un), ou rien s'il n'y a pas de lieu. Reçoit la clé de
+// boardKey ; renvoie { place, stations } ou null. Définie hors du
+// composant : useApiData demande une fonction stable.
+function loadBoard(key) {
+  if (key === null) return Promise.resolve(null)
+  const [placeId, themeSlug] = JSON.parse(key)
+  return getPlaceBoard(String(placeId), themeSlug)
+}
+
+// Charge les lieux qui ont une radio du thème choisi, ou rien sans thème
+// (la liste complète vient alors de PlacesPage). Reçoit le slug ou null ;
+// renvoie la liste des lieux, ou null.
+function loadThemePlaces(themeSlug) {
+  if (themeSlug === null) return Promise.resolve(null)
+  return getPlaces(themeSlug)
 }
 
 // Une liste vide, toujours la même : tant que les lieux ne sont pas
@@ -61,34 +95,38 @@ function playFromBoard(player, board, stationId) {
 
 // Lit d'avance un tirage de « Surprends-moi » auprès de l'API, dès
 // l'affichage de la page : ainsi le clic n'a plus rien à attendre avant de
-// lancer le son. Ne reçoit rien. Renvoie { status, draw, renew } :
+// lancer le son. Reçoit le slug du thème du filtre, ou null : le tirage
+// reste dans ce thème, et il est relu dès que le thème change (ELS-86).
+// Renvoie { status, draw, renew } :
 // - status : 'loading' (lecture en cours), 'ready' (draw est le tirage
 //   { place, stations, stationId }, ou null si aucune radio n'est en
 //   direct) ou 'error' (le tirage n'a pas pu être lu) ;
 // - renew() : lit un nouveau tirage, à appeler après chaque clic, pour que
 //   le suivant tombe ailleurs.
-function useSurpriseDraw() {
+function useSurpriseDraw(themeSlug) {
   // round : le numéro du tirage demandé ; renew l'augmente, ce qui relance
-  // la lecture (il est dans les dépendances de useEffect).
+  // la lecture. request réunit le thème et ce numéro : un nouveau thème ou
+  // un nouveau numéro relance la lecture (dépendance de useEffect).
   const [round, setRound] = useState(0)
-  const [result, setResult] = useState({ round: -1, status: 'loading', draw: null })
+  const request = `${themeSlug ?? ''}#${round}`
+  const [result, setResult] = useState({ request: null, status: 'loading', draw: null })
 
   useEffect(() => {
-    // Asynchrone : si un autre tirage est demandé avant la réponse, ou si
-    // la page se ferme, celle-ci est ignorée.
+    // Asynchrone : si un autre tirage est demandé avant la réponse (autre
+    // thème, nouveau clic), ou si la page se ferme, celle-ci est ignorée.
     let isCurrent = true
-    getRandomStation().then(
-      (draw) => isCurrent && setResult({ round, status: 'ready', draw }),
-      () => isCurrent && setResult({ round, status: 'error', draw: null }),
+    getRandomStation(themeSlug).then(
+      (draw) => isCurrent && setResult({ request, status: 'ready', draw }),
+      () => isCurrent && setResult({ request, status: 'error', draw: null }),
     )
     return () => {
       isCurrent = false
     }
-  }, [round])
+  }, [themeSlug, request])
 
   const renew = useCallback(() => setRound((current) => current + 1), [])
   // La réponse porte sur un tirage précédent : on est en chargement.
-  if (result.round !== round) return { status: 'loading', draw: null, renew }
+  if (result.request !== request) return { status: 'loading', draw: null, renew }
   return { ...result, renew }
 }
 
@@ -101,40 +139,78 @@ const SURPRISE_WAIT = {
   error: 'Le tirage n’a pas pu être préparé.',
 }
 
-// Reçoit l'état de la liste des lieux, lue par PlacesPage avec useApiData
-// ({ status, places, error, retry }), déjà triée par l'API (par pays, puis
-// par nom). Renvoie la page.
+// Reçoit l'état de la liste de tous les lieux, lue par PlacesPage avec
+// useApiData ({ status, places, error, retry }), déjà triée par l'API (par
+// pays, puis par nom). Renvoie la page.
 export function PlacesDesktop({ status, places, error, retry }) {
   const loadedPlaces = status === 'success' ? places : NO_PLACES
-  const [placeId, setPlaceId] = useState(null)
+  const location = useLocation()
+  const [themeSlug, setThemeSlug] = useState(null)
+  // Le lieu choisi. Au départ, celui d'une adresse /lieux/:id ouverte
+  // directement, que desktop-redirects.jsx transmet dans l'état de
+  // navigation ; il n'est pris que s'il est dans la liste (voir place).
+  const [placeId, setPlaceId] = useState(() =>
+    Number.isInteger(location.state?.placeId) ? location.state.placeId : null,
+  )
   // La radio choisie dans le menu, ou null : on prend alors la première
   // radio du lieu (voir chosenStation).
   const [stationId, setStationId] = useState(null)
-  // Le message de « Surprends-moi » quand il n'a rien pu lancer.
-  const [surpriseMessage, setSurpriseMessage] = useState(null)
+  // Le message annoncé sous la barre (role="status") : « Surprends-moi »
+  // qui n'a rien pu lancer, lieu remis à vide, thème remis à « Tous ».
+  const [notice, setNotice] = useState(null)
   // Le lieu d'un tirage qui n'est pas dans la liste chargée (liste lue
   // avant une importation, par exemple), ou null. Il est ajouté au menu
   // « Lieu » pour que le menu montre toujours le lieu qui joue.
   const [drawnPlace, setDrawnPlace] = useState(null)
-  const board = useApiData(loadBoard, placeId)
-  const surpriseDraw = useSurpriseDraw()
+  // La dernière liste filtrée déjà comparée au lieu choisi (voir plus bas).
+  const [checkedThemeList, setCheckedThemeList] = useState(null)
+  const themes = useApiData(getThemes)
+  const themePlaces = useApiData(loadThemePlaces, themeSlug)
+  const surpriseDraw = useSurpriseDraw(themeSlug)
   const player = usePlayer()
   const stationMenuRef = useRef(null)
 
-  // Les lieux du menu : la liste chargée, plus le lieu tiré s'il n'y est pas.
-  const menuPlaces = useMemo(
-    () =>
-      drawnPlace && !loadedPlaces.some((candidate) => candidate.id === drawnPlace.id)
-        ? [...loadedPlaces, drawnPlace]
-        : loadedPlaces,
-    [loadedPlaces, drawnPlace],
-  )
+  const themeName = themes.data?.find((theme) => theme.slug === themeSlug)?.name ?? themeSlug
+  // Les lieux du thème choisi, une fois lus ; null sans thème, pendant la
+  // lecture ou en cas d'erreur : le menu garde alors tous les lieux.
+  const themeList = themeSlug !== null && themePlaces.status === 'success' ? themePlaces.data : null
+
+  // Les lieux du menu : ceux du thème (ou tous), plus le lieu tiré s'il
+  // n'y est pas.
+  const menuPlaces = useMemo(() => {
+    const base = themeList ?? loadedPlaces
+    return drawnPlace && !base.some((candidate) => candidate.id === drawnPlace.id) ? [...base, drawnPlace] : base
+  }, [themeList, loadedPlaces, drawnPlace])
   const place = menuPlaces.find((candidate) => candidate.id === placeId) ?? null
+  const board = useApiData(loadBoard, boardKey(place?.id ?? null, themeSlug))
   const boardData = board.status === 'success' ? board.data : null
   const stations = boardData?.stations ?? []
   const chosenStation = stations.find((station) => station.id === stationId) ?? stations[0] ?? null
   const isSurpriseReady = surpriseDraw.status === 'ready'
   const isSurpriseError = surpriseDraw.status === 'error'
+
+  // Le nom d'un lieu connu de la page (toutes listes confondues), pour les
+  // messages. Reçoit son identifiant ; renvoie le nom, ou null.
+  function placeName(id) {
+    return [...loadedPlaces, drawnPlace].find((candidate) => candidate?.id === id)?.name ?? null
+  }
+
+  // Thème choisi, liste filtrée arrivée : si le lieu choisi n'a aucune
+  // radio de ce thème, il est remis à vide, avec un message annoncé.
+  // Fait pendant l'affichage, une seule fois par liste reçue (le modèle
+  // « ajuster l'état quand une donnée change » de React) : un effet
+  // afficherait d'abord, un instant, un menu sans option pour ce lieu.
+  if (themeList !== null && themeList !== checkedThemeList) {
+    setCheckedThemeList(themeList)
+    const isMissing = placeId !== null && !themeList.some((candidate) => candidate.id === placeId)
+    // Le lieu d'un tirage reste : il joue, et le menu le montre déjà.
+    if (isMissing && drawnPlace?.id !== placeId) {
+      const name = placeName(placeId)
+      setPlaceId(null)
+      setStationId(null)
+      setNotice(name ? `${name} n’a aucune radio du thème ${themeName} : choisissez un autre lieu.` : null)
+    }
+  }
 
   // Choisit un lieu (menu « Lieu » ou point de la carte). Reçoit son
   // identifiant, ou null pour « aucun lieu ». La radio revient à la
@@ -143,21 +219,41 @@ export function PlacesDesktop({ status, places, error, retry }) {
   const choosePlace = useCallback((id) => {
     setPlaceId(id)
     setStationId(null)
-    setSurpriseMessage(null)
+    setNotice(null)
   }, [])
+
+  // Choisit un thème dans le menu « Thème ». Reçoit son slug, ou null pour
+  // « Tous les thèmes ». La radio revient à la première du lieu ; le lieu
+  // est vérifié quand la liste du thème arrive (plus haut).
+  function chooseTheme(slug) {
+    setThemeSlug(slug)
+    setStationId(null)
+    setNotice(null)
+  }
 
   // Un point de la carte a été touché : le lieu est choisi, et le focus
   // passe au menu « Radio », pour enchaîner au clavier. flushSync applique
   // le choix tout de suite : le menu « Radio », désactivé sans lieu, est
   // activé avant de recevoir le focus. L'adresse de la page ne change pas.
+  // La carte garde tous ses points (ELS-86) : si le lieu n'a aucune radio
+  // du thème choisi, le filtre revient à « Tous les thèmes », avec un
+  // message annoncé (choix écrit dans l'ADR-0021).
   // useCallback : les 200 points de la carte (memo) ne sont pas redessinés
   // à chaque affichage de la page.
   const chooseFromMap = useCallback(
     (id) => {
-      flushSync(() => choosePlace(id))
+      const leavesTheme = themeList !== null && !themeList.some((candidate) => candidate.id === id)
+      flushSync(() => {
+        choosePlace(id)
+        if (leavesTheme) {
+          const name = loadedPlaces.find((candidate) => candidate.id === id)?.name
+          setThemeSlug(null)
+          setNotice(`${name} n’a aucune radio du thème ${themeName} : le filtre revient à « Tous les thèmes ».`)
+        }
+      })
       stationMenuRef.current?.focus()
     },
-    [choosePlace],
+    [choosePlace, themeList, loadedPlaces, themeName],
   )
 
   // « Écouter » : lance la radio choisie dans le lecteur commun. Le son
@@ -167,10 +263,10 @@ export function PlacesDesktop({ status, places, error, retry }) {
   }
 
   // « Surprends-moi » : joue le tirage lu d'avance (un lieu qui a des
-  // radios, puis une de ses radios, tirés par l'API), met les deux menus à
-  // jour et lance l'écoute, car ce clic est le geste de l'auditeur. Tout est
-  // synchrone : play() part pendant le clic. Puis un nouveau tirage est lu
-  // d'avance pour le clic suivant.
+  // radios, puis une de ses radios, tirés par l'API dans le thème choisi),
+  // met les deux menus à jour et lance l'écoute, car ce clic est le geste de
+  // l'auditeur. Tout est synchrone : play() part pendant le clic. Puis un
+  // nouveau tirage est lu d'avance pour le clic suivant.
   // En erreur, le même bouton relit un tirage, sans lancer aucun son.
   function surprise() {
     if (isSurpriseError) {
@@ -181,12 +277,16 @@ export function PlacesDesktop({ status, places, error, retry }) {
     if (!isSurpriseReady) return
     const { draw } = surpriseDraw
     if (!draw) {
-      setSurpriseMessage('Aucune radio n’est en direct pour l’instant.')
+      setNotice(
+        themeSlug === null
+          ? 'Aucune radio n’est en direct pour l’instant.'
+          : `Aucune radio du thème ${themeName} n’est en direct pour l’instant.`,
+      )
       return
     }
-    // Garde-fou : un lieu tiré absent de la liste chargée rejoint le menu,
+    // Garde-fou : un lieu tiré absent de la liste affichée rejoint le menu,
     // qui n'a ainsi jamais une valeur sans option.
-    if (!loadedPlaces.some((candidate) => candidate.id === draw.place.id)) setDrawnPlace(draw.place)
+    if (!menuPlaces.some((candidate) => candidate.id === draw.place.id)) setDrawnPlace(draw.place)
     choosePlace(draw.place.id)
     setStationId(draw.stationId)
     playFromBoard(player, draw, draw.stationId)
@@ -206,7 +306,23 @@ export function PlacesDesktop({ status, places, error, retry }) {
         {status === 'success' && (
           <>
             {loadedPlaces.length === 0 && <p className="note">Aucun lieu n'a de radio en direct pour l'instant.</p>}
+            {themeList?.length === 0 && (
+              <p className="note">Aucun lieu n’a de radio du thème {themeName} en direct pour l’instant.</p>
+            )}
             <div className="place-picker__menus">
+              <div className="field">
+                <label className="field-label" htmlFor="theme-menu">
+                  Thème
+                </label>
+                <select
+                  id="theme-menu"
+                  className="field-input"
+                  value={themeSlug ?? ''}
+                  onChange={(event) => chooseTheme(event.target.value === '' ? null : event.target.value)}
+                >
+                  <ThemeOptions themes={themes} />
+                </select>
+              </div>
               <div className="field">
                 <label className="field-label" htmlFor="place-menu">
                   Lieu
@@ -214,7 +330,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
                 <select
                   id="place-menu"
                   className="field-input"
-                  value={placeId ?? ''}
+                  value={place?.id ?? ''}
                   onChange={(event) => choosePlace(event.target.value === '' ? null : Number(event.target.value))}
                 >
                   <option value="">Choisir un lieu</option>
@@ -240,11 +356,11 @@ export function PlacesDesktop({ status, places, error, retry }) {
                   id="station-menu"
                   ref={stationMenuRef}
                   className="field-input"
-                  disabled={placeId === null}
+                  disabled={place === null}
                   value={chosenStation?.id ?? ''}
                   onChange={(event) => setStationId(Number(event.target.value))}
                 >
-                  <StationOptions hasPlace={placeId !== null} board={board} stations={stations} />
+                  <StationOptions hasPlace={place !== null} hasTheme={themeSlug !== null} board={board} stations={stations} />
                 </select>
               </div>
             </div>
@@ -271,34 +387,55 @@ export function PlacesDesktop({ status, places, error, retry }) {
                   {SURPRISE_WAIT[surpriseDraw.status]}
                 </span>
               )}
-              {place && (
-                <Link to={`/lieux/${place.id}`} className="place-picker__board-link">
-                  Voir tout le direct {deName(place.name)}
-                  <Icon name="chevron" size={18} />
-                </Link>
-              )}
             </div>
             {board.status === 'error' && <LoadError error={board.error} onRetry={board.retry} />}
+            {themePlaces.status === 'error' && <LoadError error={themePlaces.error} onRetry={themePlaces.retry} />}
           </>
         )}
         {/* Toujours présent, pour que le lecteur d'écran annonce le message
             dès qu'il s'y écrit. */}
         <p role="status" className="place-picker__message">
-          {surpriseMessage}
+          {notice}
         </p>
       </section>
     </div>
   )
 }
 
+// Les options du menu « Thème » (ELS-86). Reçoit l'état du chargement des
+// thèmes (useApiData sur GET /api/themes). Renvoie « Tous les thèmes »,
+// puis un thème par option une fois la liste lue ; si elle n'a pas pu être
+// lue, une option désactivée le dit (le filtre reste « Tous les thèmes »).
+function ThemeOptions({ themes }) {
+  return (
+    <>
+      <option value="">Tous les thèmes</option>
+      {themes.status === 'success' &&
+        themes.data.map((theme) => (
+          <option key={theme.slug} value={theme.slug}>
+            {theme.name}
+          </option>
+        ))}
+      {themes.status === 'error' && (
+        <option value="unavailable" disabled>
+          Thèmes indisponibles
+        </option>
+      )}
+    </>
+  )
+}
+
 // Les options du menu « Radio ». Reçoit hasPlace (un lieu est-il choisi ?),
-// l'état du chargement des radios (board) et les radios du lieu. Renvoie
-// les options : une par radio, ou une seule qui dit l'état.
-function StationOptions({ hasPlace, board, stations }) {
+// hasTheme (un thème filtre-t-il les radios ?), l'état du chargement des
+// radios (board) et les radios du lieu. Renvoie les options : une par
+// radio, ou une seule qui dit l'état.
+function StationOptions({ hasPlace, hasTheme, board, stations }) {
   if (!hasPlace) return <option value="">Choisissez d’abord un lieu</option>
   if (board.status === 'loading') return <option value="">Chargement des radios…</option>
   if (board.status === 'error') return <option value="">Radios indisponibles</option>
-  if (stations.length === 0) return <option value="">Aucune radio en direct ici</option>
+  if (stations.length === 0) {
+    return <option value="">{hasTheme ? 'Aucune radio de ce thème ici' : 'Aucune radio en direct ici'}</option>
+  }
   return stations.map((station) => (
     // Le titre en cours n'est écrit que s'il est frais (l'API renvoie null
     // sinon) : sinon, le nom de la radio seul.

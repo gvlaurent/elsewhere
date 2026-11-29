@@ -124,16 +124,23 @@ const SCREENS = [
   },
 ];
 
-// Ouvre le tableau du direct de Lagos depuis la page des lieux. Reçoit la
-// page et desktop : sur téléphone, par la liste des lieux ; sur ordinateur
-// (ELS-80), par le point de la carte, dont la place est posée par le code
-// (element.style), puis le lien « Voir tout le direct ». Ne renvoie rien.
-async function openLagosBoard(page, desktop) {
+// Lance Lagos Groove depuis la page des lieux et affiche le lecteur.
+// Reçoit la page et desktop : sur téléphone, par la liste des lieux, le
+// tableau du direct, puis le mini-lecteur qui mène à l'écran Lecteur ; sur
+// ordinateur (ELS-86), par le point de la carte, dont la place est posée
+// par le code (element.style), le menu « Radio » et « Écouter » : le
+// bandeau de lecture est le lecteur. Ne renvoie rien.
+async function listenToLagosGroove(page, desktop) {
   if (desktop) {
     await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
-    await page.getByRole('link', { name: 'Voir tout le direct de Lagos' }).click();
+    const radioMenu = page.getByRole('combobox', { name: 'Radio' });
+    const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
+    await radioMenu.selectOption(await groove.getAttribute('value'));
+    await page.getByRole('button', { name: 'Écouter' }).click();
   } else {
     await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
+    await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
+    await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
   }
 }
 
@@ -151,12 +158,12 @@ for (const screen of SCREENS) {
       await recordCspViolations(page);
 
       await page.goto('/lieux');
-      await openLagosBoard(page, screen.desktop);
-      await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
-      await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
+      await listenToLagosGroove(page, screen.desktop);
       // Le vrai son est arrivé : l'élément audio a envoyé « playing ».
       await expect(page.getByText('En direct', { exact: true })).toBeVisible();
-      await expect(page.getByText('Burna Boy – Last Last')).toBeVisible();
+      // exact : sur ordinateur, le menu « Radio » écrit aussi le titre après
+      // le nom de la radio (« Lagos Groove — Burna Boy – Last Last »).
+      await expect(page.getByText('Burna Boy – Last Last', { exact: true })).toBeVisible();
       await page.goto('/themes');
       await expect(page.getByRole('link', { name: 'Jazz · 2' })).toBeVisible();
 
@@ -201,11 +208,10 @@ for (const screen of SCREENS) {
         }
       }
 
-      await openLagosBoard(page, screen.desktop);
-      await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
-      await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
+      await listenToLagosGroove(page, screen.desktop);
       await expect(page.getByText('En direct', { exact: true })).toBeVisible();
-      // Les dessins du lecteur (carte du monde, vignette de la station) aussi.
+      // Les dessins du lecteur (carte du monde, vignette de la station, ou
+      // drapeau du bandeau sur ordinateur) aussi.
       for (const image of await page.locator('img.world-map, img.pixel-antenna, img.pixel-flag').all()) {
         await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
       }

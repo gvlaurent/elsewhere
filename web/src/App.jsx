@@ -10,8 +10,6 @@ import { EntryRoute } from './pages/EntryPage.jsx'
 import { AccountPage } from './pages/AccountPage.jsx'
 import { LoginPage } from './pages/LoginPage.jsx'
 import { NotFoundPage } from './pages/NotFoundPage.jsx'
-import { PlayerPage } from './pages/PlayerPage.jsx'
-import { PlaceBoardPage } from './pages/PlaceBoardPage.jsx'
 import { PlacesPage } from './pages/PlacesPage.jsx'
 import { RegisterPage } from './pages/RegisterPage.jsx'
 import { ThemePage } from './pages/ThemePage.jsx'
@@ -19,6 +17,8 @@ import { ThemesPage } from './pages/ThemesPage.jsx'
 import { MomentsPage } from './pages/MomentsPage.jsx'
 import { PassportCountryPage } from './pages/PassportCountryPage.jsx'
 import { PassportPage } from './pages/PassportPage.jsx'
+// ELS-86 : sur ordinateur, /lieux/:id et /lecteur ramènent à /lieux.
+import { PlaceBoardRoute, PlayerRoute } from './pages/desktop-redirects.jsx'
 
 // Ne reçoit rien ; renvoie l'écran de l'adresse actuelle.
 function App() {
@@ -29,13 +29,15 @@ function App() {
       <Route index element={<EntryRoute />} />
       <Route element={<Layout />}>
         <Route path="lieux" element={<PlacesPage />} />
-        <Route path="lieux/:id" element={<PlaceBoardPage />} />
+        {/* Sur ordinateur, ramène à /lieux avec ce lieu choisi (ELS-86). */}
+        <Route path="lieux/:id" element={<PlaceBoardRoute />} />
         <Route path="inscription" element={<RegisterPage />} />
         <Route path="connexion" element={<LoginPage />} />
         <Route path="compte" element={<AccountPage />} />
         <Route path="themes" element={<ThemesPage />} />
         <Route path="themes/:slug" element={<ThemePage />} />
-        <Route path="lecteur" element={<PlayerPage />} />
+        {/* Sur ordinateur, ramène à /lieux : le bandeau porte le lecteur. */}
+        <Route path="lecteur" element={<PlayerRoute />} />
         {/* Écrans privés de l'historique (F6, ELS-20) : sans compte, ils
             invitent à se connecter (MembersOnly). */}
         <Route path="passeport" element={<PassportPage />} />

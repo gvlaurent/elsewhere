@@ -2,11 +2,14 @@
 // navigateur en grand écran (1280 × 800, souris et clavier). Au-delà de
 // 1024 px de large, la même barre d'onglets devient un menu à gauche, le
 // contenu passe en deux colonnes, et le mini-lecteur devient une barre de
-// lecture fixe en bas, sur toute la largeur.
+// lecture fixe en bas, sur toute la largeur. Depuis ELS-86 (ADR-0021), la
+// page Lieux est l'écran unique : la barre devient le bandeau de lecture,
+// qui porte tout le lecteur, et l'écran Lecteur n'existe plus sur
+// ordinateur (/lecteur ramène à /lieux).
 // Preuve attendue : le menu latéral est visible et seul (pas de barre
-// d'onglets en bas), la barre de lecture apparaît pendant l'écoute et ne
-// cache jamais le contenu, et le parcours lieu → station → lecture → pause
-// → radio suivante marche avec elle, au clavier compris. En dessous de
+// d'onglets en bas), le bandeau apparaît pendant l'écoute et ne cache
+// jamais le contenu, et le parcours lieu → station → lecture → pause
+// → radio suivante marche avec lui, au clavier compris. En dessous de
 // 1024 px (fenêtre étroite, ou zoom du navigateur à 200 %), l'interface
 // redevient celle du téléphone, sans rien couper.
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
@@ -26,7 +29,7 @@ async function boxOf(locator) {
 
 test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, de l’accueil à la pause', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-  const bar = page.getByRole('region', { name: 'Mini-lecteur' });
+  const bar = page.getByRole('region', { name: 'Bandeau de lecture' });
 
   await test.step('l’accueil : une seule navigation, en menu latéral, avec le logo et le nom', async () => {
     await page.goto('/');
@@ -67,23 +70,21 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
     expect(map.width).toBeGreaterThan(430);
   });
 
-  await test.step('le tableau du direct : l’en-tête à gauche, les stations à droite', async () => {
-    // Sur ordinateur, on y va par le point du lieu et le lien « Voir tout
-    // le direct » (ELS-80).
+  await test.step('écouter depuis la page Lieux : le bandeau de lecture s’affiche en bas, sur toute la largeur', async () => {
+    // Sur ordinateur, tout se fait ici (ELS-86) : le point du lieu, la
+    // radio dans le menu, puis « Écouter ».
     await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
-    await page.getByRole('link', { name: 'Voir tout le direct de Lagos' }).click();
-    const heading = await boxOf(page.getByRole('heading', { level: 1, name: 'Lagos' }));
-    const board = await boxOf(page.getByRole('list', { name: 'Radios en direct à Lagos' }));
-    expect(heading.x + heading.width).toBeLessThanOrEqual(board.x);
-    await expect(bar).toHaveCount(0);
-  });
-
-  await test.step('écouter : la barre de lecture s’affiche en bas, sur toute la largeur', async () => {
-    await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
+    const radioMenu = page.getByRole('combobox', { name: 'Radio' });
+    // Le texte de l'option dépend du titre en cours : on choisit par valeur.
+    const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
+    await radioMenu.selectOption(await groove.getAttribute('value'));
+    await page.getByRole('button', { name: 'Écouter' }).click();
     await expect(bar).toContainText('Lagos Groove');
     await expect(bar).toContainText('Lagos, Nigeria');
     // Le titre vient de l'API, qui l'a lu dans le flux (simulé) : jamais inventé.
     await expect(bar).toContainText('Burna Boy – Last Last');
+    // Le bandeau est le lecteur : aucun lien vers un écran Lecteur.
+    await expect(bar.getByRole('link')).toHaveCount(0);
 
     const box = await boxOf(bar);
     expect(box.x).toBe(0);
@@ -94,11 +95,12 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
     expect(menu.y + menu.height).toBeLessThanOrEqual(box.y);
   });
 
-  await test.step('le contenu ne passe jamais sous la barre de lecture', async () => {
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const lastStation = await boxOf(page.getByRole('list', { name: 'Radios en direct à Lagos' }).getByRole('listitem').last());
+  await test.step('le contenu ne passe jamais sous le bandeau, et la page ne défile pas', async () => {
+    const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
     const box = await boxOf(bar);
-    expect(lastStation.y + lastStation.height).toBeLessThanOrEqual(box.y);
+    expect(picker.y + picker.height).toBeLessThanOrEqual(box.y);
+    const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 
   await test.step('pause et reprise depuis la barre, au clavier', async () => {
@@ -119,16 +121,10 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
     expect(sources.at(-1)).toBe('https://flux.e2e.invalid/lagos-jazz-club');
   });
 
-  await test.step('la barre mène au lecteur, qui montre tout en grand : la barre s’efface', async () => {
-    await bar.getByRole('link').click();
-    await expect(page).toHaveURL(/\/lecteur$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Lagos Jazz Club' })).toBeVisible();
-    await expect(bar).toHaveCount(0);
-    // Le lecteur en deux colonnes : la station à gauche, « Garder ce
-    // moment » à droite.
-    const card = await boxOf(page.locator('.station-card'));
-    const keep = await boxOf(page.getByRole('button', { name: 'Garder ce moment' }));
-    expect(card.x + card.width).toBeLessThanOrEqual(keep.x);
+  await test.step('/lecteur ramène à la page Lieux, où le bandeau garde la radio en cours', async () => {
+    await page.goto('/lecteur');
+    await expect(page).toHaveURL(/\/lieux$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeVisible();
   });
 });
 
@@ -150,7 +146,10 @@ test('au clavier : d’abord le lien d’évitement, puis le menu, puis le conte
   await expect(page.getByRole('main')).toBeFocused();
   await page.keyboard.press('Tab');
   // Les points de la carte sont hors de l'ordre de tabulation (ELS-70,
-  // ADR-0019) : le premier arrêt est le menu « Lieu », qui offre le même choix.
+  // ADR-0019) : le premier arrêt est le menu « Thème » (ELS-86), puis le
+  // menu « Lieu », qui offre le même choix que les points.
+  await expect(page.getByRole('main').getByRole('combobox', { name: 'Thème' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('main').getByRole('combobox', { name: 'Lieu' })).toBeFocused();
 });
 
