@@ -3,9 +3,10 @@
 // ou « Titre indisponible » : l'API ne donne un titre que s'il a été lu il
 // y a moins de 5 minutes, et l'écran n'en invente jamais.
 //
-// Hors de ce ticket : la lecture du son (ELS-25) et le guide du lieu
-// (ELS-27). Toucher une station ne joue rien pour l'instant.
-import { useEffect, useRef } from 'react'
+// Chaque station a son bouton de lecture (ELS-25) : la liste d'entrée est
+// ce lieu, et « Radio suivante » restera dans ses stations.
+// Hors de ce ticket : le guide du lieu (ELS-27).
+import { useEffect, useMemo, useRef } from 'react'
 import { Link, useParams } from 'react-router'
 import { getPlaceBoard } from '../api/places-api.js'
 import { BackLink } from '../components/BackLink.jsx'
@@ -13,6 +14,7 @@ import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { StationRow } from '../components/StationRow.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
+import { placeEntry } from '../player/entry-list.js'
 import { placeSummary } from '../time/place-summary.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 
@@ -77,6 +79,9 @@ function PlaceLead({ place, stationCount }) {
 // Reçoit le lieu et ses stations ; renvoie la note sur les titres et la
 // liste des stations, ou un message honnête s'il n'y en a aucune.
 function StationList({ place, stations }) {
+  // La liste d'entrée du lecteur : les stations de ce lieu, dans l'ordre
+  // de l'écran. useMemo la garde identique tant que le tableau ne change pas.
+  const entry = useMemo(() => placeEntry(place, stations), [place, stations])
   return (
     <>
       <p className="note">
@@ -88,7 +93,7 @@ function StationList({ place, stations }) {
       ) : (
         <ul className="card-list" aria-label={`Radios en direct à ${place.name}`}>
           {stations.map((station) => (
-            <StationRow key={station.id} station={station} />
+            <StationRow key={station.id} station={station} entry={entry} />
           ))}
         </ul>
       )}

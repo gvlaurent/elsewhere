@@ -8,7 +8,7 @@ F5 demande de garder un moment (lieu, station, heure locale, titre s'il est lisi
 
 ## Décision
 
-**Trois routes, toutes derrière `requireAuth`** : `POST /api/moments` `{ stationId, themeId? }` (201), `GET /api/moments` (200), `DELETE /api/moments/:id` (204). Aucune route ne lit un moment seul : aucun écran ne le demande encore.
+**Trois routes, toutes derrière `requireAuth`** : `POST /api/moments` `{ stationId, themeSlug?, seenTitle? }` (201 ; `{ stationId, themeId? }` jusqu'à ELS-26, voir l'ajout plus bas), `GET /api/moments` (200), `DELETE /api/moments/:id` (204). Aucune route ne lit un moment seul : aucun écran ne le demande encore.
 
 **L'accès propriétaire est dans la requête SQL elle-même.** Le repository (`moments-repository.js`) n'a aucune fonction qui lise ou supprime un moment par son seul identifiant : la liste filtre par `user_id`, et la suppression est un seul `DELETE … WHERE id = $1 AND user_id = $2`. Il n'y a pas de « lire, vérifier, puis supprimer » : pas de fenêtre entre la vérification et l'action, et pas d'oubli possible dans un futur service.
 
@@ -29,6 +29,8 @@ F5 demande de garder un moment (lieu, station, heure locale, titre s'il est lisi
 
 **Aucune migration** : la table et son index de la migration 001 suffisent. La migration 004, réservée pour ce ticket, n'est pas utilisée.
 
+*Ajout du 29 novembre 2026 (ELS-26, [ADR-0011](0011-lecteur-unique-son-direct-et-moment-en-attente.md))* : le lecteur connaît le thème d'entrée par son slug. `POST /api/moments` reçoit donc `themeSlug` à la place de `themeId` (aucun écran ne s'en servait) : forme vérifiée par la route (400), appartenance à la liste fermée de `config/themes.js` vérifiée par le service (404 « Thème introuvable »), puis lecture du thème par son slug (`findThemeBySlug`, qui remplace `findThemeById`). Le navigateur envoie aussi `seenTitle`, le titre qu'il affichait (ou null). **Le titre gardé reste calculé par le serveur** : `trackTitle` vaut le titre frais (`freshTitle`) seulement s'il est égal à `seenTitle`, sinon null. Le navigateur ne peut toujours pas imposer un titre, et un morceau arrivé entre l'affichage et le toucher n'est pas attribué à l'auditeur. La réponse ne change pas (elle garde `themeId`).
+
 ## Options écartées
 
 - **403 pour le moment d'un autre** : plus « exact », mais révèle l'existence des moments des autres (voir plus haut).
@@ -41,5 +43,5 @@ F5 demande de garder un moment (lieu, station, heure locale, titre s'il est lisi
 
 - La preuve d'accès est double : le test du repository et le test HTTP montrent qu'un membre B ne liste ni ne supprime les moments d'un membre A, et que sa tentative de suppression reçoit exactement la même réponse qu'un numéro qui n'existe pas.
 - Les tests HTTP utilisent les outils déjà en place (`start-app-for-tests.js`, `fetch` natif de Node) plutôt que supertest : même preuve, sans nouvelle dépendance.
-- Le moment gardé sans compte (le navigateur garde `{ stationId, themeId }` pendant l'inscription, puis renvoie la même requête) relève d'ELS-26 : l'API n'a rien de plus à faire, puisque la même requête marche une fois connecté.
+- Le moment gardé sans compte relève d'ELS-26 : le navigateur garde `{ stationId, themeSlug, seenTitle }` dans `sessionStorage` pendant l'inscription, puis envoie la même requête une fois connecté (ADR-0011).
 - Si un écran demande plus tard un moment seul (`GET /api/moments/:id`), il suivra la même règle : filtre par `user_id` dans la requête, 404 sinon.

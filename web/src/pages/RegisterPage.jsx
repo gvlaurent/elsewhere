@@ -2,6 +2,10 @@
 // (ELS-18, story C2), d'après la maquette 08. Envoie POST /api/auth/register
 // par l'état de connexion (useAuth), puis mène au compte.
 //
+// « Garder ce moment » sans compte (ELS-26) : si un moment attend, l'écran
+// le rappelle, puis l'inscription réussie mène au lecteur, qui l'envoie
+// sans ressaisie.
+//
 // Le consentement : la case n'est jamais pré-cochée, et l'inscription est
 // bloquée tant que le membre ne l'a pas cochée lui-même. L'API le vérifie
 // aussi (consent: true exigé) et enregistre la date, prise sur le serveur.
@@ -10,9 +14,11 @@ import { Link, Navigate } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { BackLink } from '../components/BackLink.jsx'
 import { FormAlert } from '../components/FormAlert.jsx'
+import { PendingMomentNote } from '../components/PendingMomentNote.jsx'
 import { TextField } from '../components/TextField.jsx'
 import { FIELD_ERROR_SUMMARY, splitFormErrors } from '../forms/form-errors.js'
 import { useFormErrors } from '../forms/use-form-errors.js'
+import { readPendingMoment } from '../player/pending-moment.js'
 
 // Champs dans l'ordre d'affichage : le premier en erreur reçoit le focus.
 const FIELDS = ['email', 'password', 'consent']
@@ -25,7 +31,8 @@ const CONSENT_TEXT =
 const CONSENT_REQUIRED = 'Cochez la case pour accepter : sans elle, le compte ne peut pas être créé.'
 
 // Ne reçoit rien. Renvoie l'écran d'inscription, ou mène au compte si le
-// membre est déjà connecté (y compris juste après son inscription).
+// membre est déjà connecté (y compris juste après son inscription) ; au
+// lecteur si un moment attend d'être gardé.
 export function RegisterPage() {
   const { user, isLoading, register } = useAuth()
   const [email, setEmail] = useState('')
@@ -39,7 +46,7 @@ export function RegisterPage() {
 
   // On attend que l'API ait dit qui est connecté (voir LoginPage.jsx).
   if (isLoading) return <p role="status">Chargement…</p>
-  if (user) return <Navigate to="/compte" replace />
+  if (user) return <Navigate to={readPendingMoment() ? '/lecteur' : '/compte'} replace />
 
   // Les champs et leurs références, pour donner le focus au premier fautif.
   const fieldRefs = () => ({ email: emailRef, password: passwordRef, consent: consentRef })
@@ -77,6 +84,7 @@ export function RegisterPage() {
         <h1>Créer un compte</h1>
         <p className="lead">Créez un compte pour retrouver vos moments.</p>
       </header>
+      <PendingMomentNote when="dès votre compte créé" />
 
       {/* noValidate : on remplace les bulles d'erreur du navigateur par nos
           messages, écrits sous chaque champ et lus par les lecteurs d'écran. */}

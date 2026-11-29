@@ -1,7 +1,10 @@
 // Rôle : couche « services » des moments (F5, F6). Porte les règles :
 // - ce qui est gardé est calculé ici, jamais envoyé par le navigateur : les
 //   copies (station, lieu, pays, thème), le titre (seulement s'il est
-//   récent, voir fresh-title.js) et l'instant (l'heure locale en découle) ;
+//   récent, voir fresh-title.js, et égal au titre que l'auditeur voyait)
+//   et l'instant (l'heure locale en découle) ;
+// - le thème d'entrée est reçu par son slug et doit être dans la liste
+//   fermée (config/themes.js) ;
 // - une station masquée par un admin ne peut pas être gardée ;
 // - les droits : un membre ne touche qu'à ses propres moments. Un moment
 //   absent et le moment d'un autre membre reçoivent le même 404 (ADR-0009).
@@ -13,11 +16,12 @@
 // objet facultatif { repositories, now } : l'application utilise les vrais
 // repositories et l'heure réelle, un test passe des faux pour vérifier les
 // règles sans base.
+import { findThemeBySlugInList } from '../config/themes.js';
 import { HttpError } from '../errors/http-error.js';
 import { PG_ERROR } from '../db/postgres-error-codes.js';
 import { freshTitle } from './fresh-title.js';
 import { findStationWithPlace } from '../repositories/stations-repository.js';
-import { findThemeById } from '../repositories/themes-repository.js';
+import { findThemeBySlug } from '../repositories/themes-repository.js';
 import {
   createMoment,
   deleteMomentOfUser,
@@ -26,7 +30,7 @@ import {
 
 const defaultRepositories = {
   findStationWithPlace,
-  findThemeById,
+  findThemeBySlug,
   createMoment,
   listMomentsOfUser,
   deleteMomentOfUser,
@@ -38,13 +42,16 @@ const STATION_NOT_FOUND = 'Station introuvable';
 const THEME_NOT_FOUND = 'Thème introuvable';
 
 // Garde un moment pour un membre (F5). Reçoit db, l'identifiant du membre
-// et { stationId, themeId } déjà validés (themeId peut manquer : l'auditeur
-// est entré par un lieu). Renvoie le moment créé. Lève une HttpError 404 si
-// la station n'existe pas ou est masquée, ou si le thème n'existe pas.
+// et { stationId, themeSlug, seenTitle } déjà validés :
+// - themeSlug peut manquer : l'auditeur est entré par un lieu ;
+// - seenTitle est le titre que l'écran affichait quand l'auditeur a touché
+//   « Garder ce moment », ou null s'il affichait « titre indisponible ».
+// Renvoie le moment créé. Lève une HttpError 404 si la station n'existe pas
+// ou est masquée, ou si le thème n'est pas dans la liste fermée.
 export async function keepMoment(
   db,
   userId,
-  { stationId, themeId = null },
+  { stationId, themeSlug = null, seenTitle = null },
   { repositories = defaultRepositories, now = new Date() } = {},
 ) {
   const station = await repositories.findStationWithPlace(db, stationId);
@@ -55,8 +62,13 @@ export async function keepMoment(
   }
 
   let theme = null;
-  if (themeId !== null) {
-    theme = await repositories.findThemeById(db, themeId);
+  if (themeSlug !== null) {
+    // La liste fermée fait foi (ADR-0008) : un slug qui n'y est pas est
+    // refusé sans même interroger la base.
+    if (!findThemeBySlugInList(themeSlug)) {
+      throw new HttpError(404, THEME_NOT_FOUND);
+    }
+    theme = await repositories.findThemeBySlug(db, themeSlug);
     if (!theme) throw new HttpError(404, THEME_NOT_FOUND);
   }
 
@@ -66,9 +78,7 @@ export async function keepMoment(
       // La station lue porte les copies (nom, lieu, pays) et le fuseau.
       station,
       theme,
-      // Jamais de faux titre : le titre n'est gardé que s'il a été lu il y a
-      // moins de 5 minutes, sinon null (« titre indisponible »).
-      trackTitle: freshTitle(station.lastTitle, station.lastTitleReadAt, now),
+      trackTitle: titleToKeep(station, seenTitle, now),
       // Le même instant sert au titre, à kept_at et à l'heure locale : le
       // moment est cohérent avec lui-même.
       keptAt: now,
@@ -85,6 +95,20 @@ export async function keepMoment(
     }
     throw error;
   }
+}
+
+// Jamais de faux titre, même en différé (ELS-26, ADR-0011). Reçoit la
+// station lue en base, le titre que l'écran affichait (ou null) et
+// l'instant. Renvoie le titre à garder, ou null (« titre indisponible »).
+// Deux conditions, toutes deux vérifiées ici, sur le serveur :
+// - le titre lu par le serveur est frais (moins de 5 minutes, freshTitle) ;
+// - il est exactement celui que l'auditeur voyait. Si le morceau a changé
+//   entre l'affichage et le toucher, l'auditeur gardait l'ancien : on ne
+//   lui attribue pas le nouveau. Le navigateur, lui, ne peut pas imposer un
+//   titre : un seenTitle inventé n'est égal à aucun titre frais.
+function titleToKeep(station, seenTitle, now) {
+  const fresh = freshTitle(station.lastTitle, station.lastTitleReadAt, now);
+  return fresh !== null && fresh === seenTitle ? fresh : null;
 }
 
 // Liste les moments du membre connecté, du plus récent au plus ancien

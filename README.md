@@ -44,6 +44,8 @@ flowchart LR
         C --> P20r["Passport service: countries<br/>grouped in SQL (GROUP BY),<br/>moments of a country (ELS-20)"]:::code --> D
         SI -- "themes from<br/>station tags" --> D
         SI --> RC["Radio Browser client<br/>(DNS servers, timeout)"]:::code
+        C --> T71a["Now-playing service: read<br/>while you listen, at most every 25 s,<br/>strict title classification (ELS-71)"]:::code --> D
+        T71a --> T71b["ICY client<br/>(HTTPS, 5 s, 64 KB max)"]:::code
     end
     DB[("PostgreSQL on Supabase<br/>9 tables + sessions")]:::code
     RS["Station streams<br/>(audio + ICY metadata)"]:::externe
@@ -52,7 +54,8 @@ flowchart LR
     W -- "HTTPS · JSON" --> R
     D -- "SQL" --> DB
     W -- "live audio" --> RS
-    S -- "reads now-playing titles" --> RS
+    W --- L25a["Player (ELS-25): one audio element,<br/>stream read directly, next station<br/>from the entry list, outage detection,<br/>lock-screen controls, keep a moment<br/>even without an account"]:::code
+    T71b -- "reads now-playing titles" --> RS
     RC -- "copies stations<br/>(nightly sync later)" --> RB
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
@@ -60,7 +63,9 @@ flowchart LR
     classDef externe fill:#ffffff,stroke:#333333,stroke-dasharray:4 3,color:#000
 ```
 
-Green blocks are built (the layers are in place with `GET /api/health`, the database schema with 9 application tables plus sessions, accounts: sign-up, log-in and log-out, with Argon2id password hashes and server-side sessions in an HttpOnly cookie, the station import from Radio Browser, which keeps only HTTPS streams, the moments API: keep, list and delete your own moments, with the title kept only if read less than 5 minutes ago and the local time computed from the place's time zone, and the interface's base: navigation, a mobile layout, the sign-up screen with its unticked consent box, the log-in and account screens, the public places screen with each place's local time and the live board, which shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable"; entry by theme: the closed list of 11 themes, filled from each station's Radio Browser tags at import, the themes and theme screens, and an honest message with a neighbor theme when a theme is empty; the private passport: a member's moments grouped by country with one SQL `GROUP BY`, the moments of one country, all moments, and deleting a moment after confirmation), blue ones are decided but not built yet. The data model (conceptual and logical models, data dictionary) is in [`docs/donnees.md`](docs/donnees.md) (in French). Four views (business, functional, application, infrastructure), the status of each block (built, decided, still open) and the request walkthroughs are in [`docs/architecture.md`](docs/architecture.md) (in French). It is updated in every pull request that changes the architecture.
+Green blocks are built (the layers are in place with `GET /api/health`, the database schema with 9 application tables plus sessions, accounts: sign-up, log-in and log-out, with Argon2id password hashes and server-side sessions in an HttpOnly cookie, the station import from Radio Browser, which keeps only HTTPS streams, the moments API: keep, list and delete your own moments, with the title kept only if read less than 5 minutes ago and the local time computed from the place's time zone, and the interface's base: navigation, a mobile layout, the sign-up screen with its unticked consent box, the log-in and account screens, the public places screen with each place's local time and the live board, which shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable"; entry by theme: the closed list of 11 themes, filled from each station's Radio Browser tags at import, the themes and theme screens, and an honest message with a neighbor theme when a theme is empty; the player: one audio element shared by every screen, which reads the station's HTTPS stream directly, never through the API, starts only after a tap, moves to the next station of the place or theme you came from, explains a broken stream and offers the next station, shows the station on the phone's lock screen, polls the now-playing title every 30 seconds while playing, and keeps a moment, even without an account: the moment waits in the browser tab while you sign up, then is saved without retyping anything; the private passport: a member's moments grouped by country with one SQL `GROUP BY`, the moments of one country, all moments, and deleting a moment after confirmation), blue ones are decided but not built yet. The data model (conceptual and logical models, data dictionary) is in [`docs/donnees.md`](docs/donnees.md) (in French). Four views (business, functional, application, infrastructure), the status of each block (built, decided, still open) and the request walkthroughs are in [`docs/architecture.md`](docs/architecture.md) (in French). It is updated in every pull request that changes the architecture.
+
+The now-playing title is built in the API (ELS-71): while someone listens to a station, the player asks `GET /api/stations/:id/now-playing` every 30 seconds; the API reads the station's stream metadata (ICY) at most once every 25 seconds, never more than 10 streams at a time, and keeps a title only if a strict classification accepts it as "Artist – Title". In doubt, no title: a missed title is better than a false one.
 
 ## How the work is run
 
@@ -79,7 +84,7 @@ Green blocks are built (the layers are in place with `GET /api/health`, the data
 | `docs/` | Tests, decisions, mockups and the [work environment](docs/els-11-environnement.md) |
 | `scripts/` | Rerunnable test scripts |
 
-The application is being built ticket by ticket: for now, the API answers a health check, handles accounts and serves the places and their live board, lets a member keep, list and delete their moments, and the interface lets you browse places without an account, sign up, log in and log out. It also lists the themes and the stations of each theme, and shows a member's private passport: their moments grouped by country, newest first.
+The application is being built ticket by ticket: for now, the API answers a health check, handles accounts and serves the places and their live board, lets a member keep, list and delete their moments, and the interface lets you browse places without an account, sign up, log in and log out. It also lists the themes and the stations of each theme, plays a station from a place or a theme, moves to the next one, and keeps a moment, with an account created on the way if needed, and shows a member's private passport: their moments grouped by country, newest first.
 
 ## Try it
 

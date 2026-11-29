@@ -49,6 +49,15 @@ const ICONS = {
       <path d="M8 11V8a4 4 0 0 1 8 0v3" />
     </>
   ),
+  play: <path d="M8 5.5v13l10.5-6.5L8 5.5Z" fill="currentColor" />,
+  pause: <path d="M8 5v14M16 5v14" strokeWidth="3.5" />,
+  next: <path d="M6 5.5v13l9-6.5-9-6.5ZM18 5v14" />,
+  alert: (
+    <>
+      <path d="M12 3 2 20h20L12 3Z" />
+      <path d="M12 10v4m0 3v.5" />
+    </>
+  ),
   radio: (
     <>
       <circle cx="12" cy="12" r="2" />

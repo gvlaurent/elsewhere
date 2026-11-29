@@ -1,0 +1,65 @@
+// Rôle : la « liste d'entrée » du lecteur (ELS-25, F3). Ce sont les
+// stations de l'écran d'où l'on a lancé la lecture : le tableau d'un lieu
+// ou la page d'un thème. « Radio suivante » ne prend que dans cette liste,
+// jamais une station venue d'ailleurs (ADR-0011).
+//
+// Une liste d'entrée a la forme :
+// { kind: 'place' | 'theme', id ou slug, name, path, stations }
+// - path : l'écran d'où l'on vient, pour le lien « ← Dakar » du lecteur ;
+// - stations : [{ id, name, streamUrl, placeName, countryName, timezone }],
+//   ce dont le lecteur a besoin pour jouer et afficher l'heure locale.
+
+// Fabrique la liste d'entrée d'un lieu. Reçoit le lieu ({ id, name,
+// countryName, timezone }) et ses stations telles que les renvoie l'API
+// (sans lieu : il est le même pour toutes). Renvoie la liste d'entrée.
+export function placeEntry(place, stations) {
+  return {
+    kind: 'place',
+    id: place.id,
+    name: place.name,
+    path: `/lieux/${place.id}`,
+    stations: stations.map(({ id, name, streamUrl }) => ({
+      id,
+      name,
+      streamUrl,
+      placeName: place.name,
+      countryName: place.countryName,
+      timezone: place.timezone,
+    })),
+  }
+}
+
+// Fabrique la liste d'entrée d'un thème. Reçoit le thème ({ slug, name })
+// et ses stations telles que les renvoie l'API (chacune avec son lieu et
+// son fuseau). Renvoie la liste d'entrée ; le slug servira à « Garder ce
+// moment » (thème d'entrée du moment, ELS-26).
+export function themeEntry(theme, stations) {
+  return {
+    kind: 'theme',
+    slug: theme.slug,
+    name: theme.name,
+    path: `/themes/${theme.slug}`,
+    stations: stations.map(({ id, name, streamUrl, placeName, countryName, timezone }) => ({
+      id,
+      name,
+      streamUrl,
+      placeName,
+      countryName,
+      timezone,
+    })),
+  }
+}
+
+// Donne la radio suivante. Reçoit les stations de la liste d'entrée et
+// l'identifiant de la station en cours. Renvoie la station qui suit, en
+// revenant au début après la dernière, ou null s'il n'y a aucune autre
+// station à proposer.
+export function nextStation(stations, currentId) {
+  if (stations.length === 0) return null
+  const index = stations.findIndex((station) => station.id === currentId)
+  // Station absente de la liste (cas qui ne devrait pas arriver) : on
+  // repart du début de la liste, sans jamais aller chercher ailleurs.
+  if (index === -1) return stations[0]
+  if (stations.length === 1) return null
+  return stations[(index + 1) % stations.length]
+}

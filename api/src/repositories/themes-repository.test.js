@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   countActiveStationsByTheme,
   findActiveStationsByTheme,
-  findThemeById,
+  findThemeBySlug,
   replaceStationThemes,
 } from './themes-repository.js';
 import { upsertPlace } from './places-repository.js';
@@ -124,11 +124,11 @@ test('findActiveStationsByTheme donne les stations de tous les lieux, avec leur 
 
   // Rangées par lieu, puis par nom : Accra avant Lagos.
   assert.deepEqual(
-    stations.map(({ name, placeName, countryName }) => ({ name, placeName, countryName })),
+    stations.map(({ name, placeName, countryName, timezone }) => ({ name, placeName, countryName, timezone })),
     [
-      { name: 'Joy FM', placeName: 'Accra', countryName: 'Ghana' },
-      { name: 'Beat FM', placeName: 'Lagos', countryName: 'Nigeria' },
-      { name: 'Cool FM', placeName: 'Lagos', countryName: 'Nigeria' },
+      { name: 'Joy FM', placeName: 'Accra', countryName: 'Ghana', timezone: 'Africa/Accra' },
+      { name: 'Beat FM', placeName: 'Lagos', countryName: 'Nigeria', timezone: 'Africa/Lagos' },
+      { name: 'Cool FM', placeName: 'Lagos', countryName: 'Nigeria', timezone: 'Africa/Lagos' },
     ],
   );
   assert.equal(stations[0].streamUrl, joy.streamUrl);
@@ -150,17 +150,18 @@ test('findActiveStationsByTheme : le slug voyage en paramètre, jamais lu comme 
 
 // Le slug est propre au test, pour ne jamais heurter la liste remplie par
 // la migration 003.
-test('findThemeById renvoie le thème demandé', requiresDatabase, async (t) => {
+test('findThemeBySlug renvoie le thème demandé', requiresDatabase, async (t) => {
   const db = await startTestDatabase(t);
   const { rows: [theme] } = await db.query(
     "INSERT INTO themes (slug, name) VALUES ('theme-de-test-themes', 'Highlife de test') RETURNING id",
   );
 
-  assert.deepEqual(await findThemeById(db, theme.id), { id: theme.id, name: 'Highlife de test' });
+  assert.deepEqual(await findThemeBySlug(db, 'theme-de-test-themes'), { id: theme.id, name: 'Highlife de test' });
 });
 
-test('findThemeById renvoie null pour un identifiant inconnu', requiresDatabase, async (t) => {
+test('findThemeBySlug renvoie null pour un slug inconnu, même piégé', requiresDatabase, async (t) => {
   const db = await startTestDatabase(t);
 
-  assert.equal(await findThemeById(db, 999_999), null);
+  assert.equal(await findThemeBySlug(db, 'theme-inconnu'), null);
+  assert.equal(await findThemeBySlug(db, "' OR 1=1 --"), null);
 });

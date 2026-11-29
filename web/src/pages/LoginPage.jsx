@@ -1,6 +1,7 @@
 // Rôle : écran de connexion (ELS-21, story F4), d'après la maquette 09.
 // Envoie POST /api/auth/login par l'état de connexion (useAuth), puis mène
-// au compte. Les refus de l'API (401 identifiants faux, 429 trop d'essais)
+// au compte, ou au lecteur si un moment attend d'être gardé (ELS-26). Les
+// refus de l'API (401 identifiants faux, 429 trop d'essais)
 // s'affichent en tête du formulaire, avec le message de l'API.
 import { useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router'
@@ -8,9 +9,11 @@ import { useAuth } from '../auth/auth-context.js'
 import { BackLink } from '../components/BackLink.jsx'
 import { FormAlert } from '../components/FormAlert.jsx'
 import { Icon } from '../components/Icon.jsx'
+import { PendingMomentNote } from '../components/PendingMomentNote.jsx'
 import { TextField } from '../components/TextField.jsx'
 import { splitFormErrors } from '../forms/form-errors.js'
 import { useFormErrors } from '../forms/use-form-errors.js'
+import { readPendingMoment } from '../player/pending-moment.js'
 
 const FIELDS = ['email', 'password']
 
@@ -28,7 +31,7 @@ export function LoginPage() {
   // On attend que l'API ait dit qui est connecté : sinon un membre connecté
   // verrait le formulaire s'afficher un instant avant d'être redirigé.
   if (isLoading) return <p role="status">Chargement…</p>
-  if (user) return <Navigate to="/compte" replace />
+  if (user) return <Navigate to={readPendingMoment() ? '/lecteur' : '/compte'} replace />
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -50,6 +53,7 @@ export function LoginPage() {
         <h1>Se connecter</h1>
         <p className="lead">Pour retrouver vos moments et votre passeport.</p>
       </header>
+      <PendingMomentNote when="dès votre connexion" />
 
       <form className="form" onSubmit={handleSubmit} noValidate>
         <FormAlert message={formError} />
