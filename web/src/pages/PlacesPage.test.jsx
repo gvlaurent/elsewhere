@@ -3,7 +3,7 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { callsTo, renderApp, stubApi } from '../test-utils.jsx'
+import { callsTo, flagOf, renderApp, stubApi } from '../test-utils.jsx'
 
 const DAKAR = { id: 1, name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar', stationCount: 7 }
 const LAGOS = { id: 2, name: 'Lagos', countryCode: 'NG', countryName: 'Nigeria', timezone: 'Africa/Lagos', stationCount: 1 }
@@ -26,6 +26,9 @@ describe('Écran des lieux', () => {
     expect(dakar).toHaveAttribute('href', '/lieux/1')
     expect(dakar).toHaveTextContent('21 h 58 · 7 radios en direct')
     expect(within(list).getByRole('link', { name: /Lagos, Nigeria/ })).toHaveTextContent('22 h 58 · 1 radio en direct')
+    // Chaque lieu porte le drapeau en pixels de son pays (ELS-78).
+    expect(flagOf(dakar)).toBe('SN')
+    expect(flagOf(within(list).getByRole('link', { name: /Lagos, Nigeria/ }))).toBe('NG')
     const tabs = screen.getByRole('navigation', { name: 'Navigation principale' })
     expect(within(tabs).getByRole('link', { name: 'Lieux' })).toHaveAttribute('aria-current', 'page')
   })

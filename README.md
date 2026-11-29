@@ -4,13 +4,9 @@ Discover radio stations from all over the world, and keep track of what you list
 
 > **Status: in progress.** Built solo, end to end, by Gabriel Laurent. A first usable version is due on December 14, 2026; the complete version is my project for the French state qualification in application development (RNCP37873, level 6) in March 2027.
 
-![Elsewhere mockups: list of places, live board for Dakar with the current title or "title unavailable", and the player](docs/images/maquettes-mvp.png)
+![Elsewhere on a phone: the pixel-art entry screen with its radio tower, the places with the pixel world map and each country's pixel flag, the player with its glowing play button, and the passport](docs/images/els-78-ecrans.png)
 
-*Mobile mockups of the first version: places, the live board of a place, and the player. All 13 screens, the navigation map and the accessibility choices are described in [`docs/els-7-maquettes.md`](docs/els-7-maquettes.md) (in French).*
-
-![Elsewhere as built, on a phone: the pixel-art entry screen with its radio tower, the places with the pixel world map, the player with its glowing play button, and the passport](docs/images/els-78-ecrans.png)
-
-*The interface as built (ELS-78): it takes the pixel-art look of the first prototype, with an entry screen shown once per session ([ADR-0015](docs/adr/0015-habillage-pixel-art-et-ecran-d-entree.md), in French).*
+*The interface as built, on a phone: the entry screen, the places, the player and the passport. It takes the pixel-art look of the first prototype, with each station's country shown as a pixel flag ([ADR-0015](docs/adr/0015-habillage-pixel-art-et-ecran-d-entree.md), in French). The 13 screens of the first version, the navigation map and the accessibility choices are described in [`docs/els-7-maquettes.md`](docs/els-7-maquettes.md) (in French).*
 
 ## What it will do
 

@@ -9,7 +9,7 @@ import { Link } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
-import { WaveLogo, WorldMap } from '../components/PixelArt.jsx'
+import { PixelFlag, WaveLogo, WorldMap } from '../components/PixelArt.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { placeSummary } from '../time/place-summary.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
@@ -58,8 +58,10 @@ function PlaceList({ places }) {
         {places.map((place) => (
           <li key={place.id}>
             <Link to={`/lieux/${place.id}`} className="place-card">
+              {/* Le drapeau en pixels du pays (ELS-78), décoratif : le nom
+                  du lieu et du pays suit. */}
               <span className="place-card__badge">
-                <Icon name="pin" size={24} />
+                <PixelFlag countryCode={place.countryCode} size={30} />
               </span>
               <span className="place-card__text">
                 <span className="place-card__name">
