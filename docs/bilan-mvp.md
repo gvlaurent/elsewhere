@@ -53,7 +53,7 @@ Version en ligne : <https://elsewhere-web-ifej.onrender.com>, vérifiée le 29 n
 
 ### Ajouté au MVP par ELS-30
 
-- **ELS-69** : si le serveur ne répond pas quand on ouvre le site (souvent le réveil de l'API gratuite), « Mon compte », le passeport et « Mes moments » disent « Serveur injoignable. Réessayez dans un instant. » avec un bouton « Réessayer », au lieu de renvoyer un membre vers la connexion. Un vrai 401 garde le comportement de visiteur.
+- **ELS-69** : si le serveur ne répond pas quand on ouvre le site (souvent le réveil de l'API gratuite), « Mon compte », le passeport et « Mes moments » disent « Serveur injoignable. Réessayez dans un instant. » avec un bouton « Réessayer », au lieu de renvoyer un membre vers la connexion, par l'écran comme par l'onglet « Compte ». Une autre réponse inattendue (400, 429…) affiche « Impossible de lire votre session. Réessayez dans un instant. ». Un vrai 401 garde le comportement de visiteur. Captures : `docs/images/els-69-serveur-injoignable-390x844.png` et `…-1280x800.png`.
 - **ELS-75** : la vérification des en-têtes de `/api/docs/` en préproduction est consignée (`docs/plan-de-tests.md`).
 
 ## 2. Ce qui a changé depuis le PRD
@@ -101,7 +101,7 @@ Comptés le 29 novembre 2026 sur la branche d'ELS-30 (donc `main` après sa fusi
 | Mesure | Nombre | Comment le recompter |
 | --- | --- | --- |
 | Tests de l'API (unitaires et d'intégration avec la base) | **288** | `cd api && npm test` |
-| Tests de l'interface (unitaires et d'écrans) | **247** | `cd web && npm test` |
+| Tests de l'interface (unitaires et d'écrans) | **250** | `cd web && npm test` |
 | Tests de bout en bout (Playwright), dont 10 sans navigateur pour la vérification en ligne | **32** | `cd e2e && npm test` |
 | Décisions d'architecture (ADR) | **18** | `ls docs/adr` |
 | Migrations de la base | **4** | `ls api/src/db/migrations` |
