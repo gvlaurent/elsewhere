@@ -341,6 +341,14 @@ a {
   display: flex;
   align-items: center;
   gap: 12px;
+  /* Dans une boîte flex, un mot très long sans espace (nom de pays venu
+     de l'annuaire, ou piégé) ne passerait pas à la ligne et ferait
+     déborder la page (ELS-28) : « anywhere » l'autorise à se couper. */
+  overflow-wrap: anywhere;
+}
+
+.brand-title > img {
+  flex: none; /* le drapeau ou le logo garde sa taille */
 }
 
 .wave-logo {
