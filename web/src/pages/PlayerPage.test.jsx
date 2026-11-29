@@ -1,8 +1,8 @@
-// Tests du lecteur (ELS-25, ELS-65) sur l'application entière, avec une
-// fausse API et un faux son : lancer une radio depuis un lieu ou un thème,
-// mini-lecteur, écran Lecteur, titre en cours, radio suivante, flux en
-// panne, son bloqué, Media Session. La route du titre en cours (ELS-71)
-// est simulée.
+// Tests du lecteur (ELS-25, ELS-65, ELS-76) sur l'application entière,
+// avec une fausse API et un faux son : lancer une radio depuis un lieu ou
+// un thème, mini-lecteur, écran Lecteur, titre en cours, radio suivante,
+// flux en panne, son bloqué, Media Session, pause qui garde la source
+// (ELS-76). La route du titre en cours (ELS-71) est simulée.
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -176,8 +176,8 @@ describe('Lecteur', () => {
     expect(screen.getByText(/^Lagos, Nigeria · /)).toBeInTheDocument()
   })
 
-  it('met en pause et reprend depuis l’écran Lecteur, en rebranchant le direct', async () => {
-    const { play } = stubAudio()
+  it('met en pause et reprend depuis l’écran Lecteur, en rechargeant le direct', async () => {
+    const { play, pause, load } = stubAudio()
     stubDakar()
     const user = userEvent.setup()
     renderApp('/lieux/3')
@@ -185,13 +185,21 @@ describe('Lecteur', () => {
     await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
     soundArrives()
     await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
+    load.mockClear()
     await user.click(await screen.findByRole('button', { name: 'Mettre en pause Radio Teranga' }))
 
     expect(screen.getByText('En pause')).toBeInTheDocument()
-    expect(theAudio()).not.toHaveAttribute('src')
+    expect(pause).toHaveBeenCalled()
+    // ELS-76 : la source reste branchée, sinon Chrome sur Android retire
+    // les commandes de l'écran verrouillé.
+    expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
+    expect(load).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Écouter Radio Teranga' }))
     expect(play).toHaveBeenCalledTimes(2)
+    // La reprise recharge le flux : on entend le direct, pas la suite d'avant.
+    expect(load).toHaveBeenCalledOnce()
+    expect(load.mock.invocationCallOrder[0]).toBeLessThan(play.mock.invocationCallOrder.at(-1))
     expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
   })
 
@@ -325,5 +333,153 @@ describe('Lecteur', () => {
     expect(session.playbackState).toBe('paused')
     act(() => handlers.nexttrack())
     expect(theAudio()).toHaveAttribute('src', 'https://sabar.example/live')
+  })
+})
+
+// ELS-76 : sur Android, Chrome retire les commandes de l'écran verrouillé
+// dès que l'élément audio n'a plus de source. La pause garde donc la
+// source ; seules la panne, le changement de radio et l'arrêt complet la
+// retirent (ou la remplacent).
+describe('Lecteur en pause (ELS-76)', () => {
+  // Lance Radio Teranga depuis Dakar, attend le son, et renvoie les faux de
+  // l'élément audio avec l'outil de clic et le résultat de renderApp.
+  async function listenToTeranga() {
+    const audio = stubAudio()
+    stubDakar()
+    const user = userEvent.setup()
+    const view = renderApp('/lieux/3')
+    await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
+    soundArrives()
+    return { ...audio, user, view, mini: screen.getByRole('region', { name: 'Mini-lecteur' }) }
+  }
+
+  // Pause venue d'ailleurs que nos boutons : le navigateur met l'élément en
+  // pause (jsdom le dit déjà en pause : play() est simulé) puis l'annonce.
+  function pausedFromOutside() {
+    fireEvent(theAudio(), new Event('pause'))
+  }
+
+  it('une pause venue de l’écran verrouillé ou du casque garde la source, et la reprise recharge le direct', async () => {
+    const { play, load, user, mini } = await listenToTeranga()
+    load.mockClear()
+
+    pausedFromOutside()
+
+    expect(await within(mini).findByText('En pause')).toBeInTheDocument()
+    expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
+    expect(load).not.toHaveBeenCalled()
+
+    await user.click(within(mini).getByRole('button', { name: 'Écouter Radio Teranga' }))
+    expect(load).toHaveBeenCalledOnce()
+    expect(play).toHaveBeenCalledTimes(2)
+    expect(within(mini).getByText('Connexion à la radio…')).toBeInTheDocument()
+  })
+
+  it('le délai de panne ne se déclenche pas pendant une pause, même prise pendant la connexion', async () => {
+    stubAudio()
+    stubDakar()
+    renderApp('/lieux/3')
+    const button = await screen.findByRole('button', { name: 'Écouter Radio Teranga' })
+
+    vi.useFakeTimers()
+    fireEvent.click(button)
+    const mini = screen.getByRole('region', { name: 'Mini-lecteur' })
+    // Pause avant que le son n'arrive : le délai de panne était armé.
+    fireEvent.click(within(mini).getByRole('button', { name: 'Mettre en pause Radio Teranga' }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STALL_TIMEOUT_MS * 3)
+    })
+
+    expect(within(mini).getByText('En pause')).toBeInTheDocument()
+    expect(screen.queryByText('Radio en panne')).not.toBeInTheDocument()
+    expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
+  })
+
+  it('les événements reçus pendant la pause (waiting, error, ended) ne déclarent pas de panne', async () => {
+    const { user, mini } = await listenToTeranga()
+    await user.click(within(mini).getByRole('button', { name: 'Mettre en pause Radio Teranga' }))
+
+    vi.useFakeTimers()
+    // Le serveur de la radio peut couper un auditeur qui ne lit plus.
+    fireEvent(theAudio(), new Event('waiting'))
+    Object.defineProperty(theAudio(), 'error', { value: { code: 2 }, configurable: true })
+    fireEvent(theAudio(), new Event('error'))
+    fireEvent(theAudio(), new Event('ended'))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STALL_TIMEOUT_MS * 2)
+    })
+
+    expect(within(mini).getByText('En pause')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
+  })
+
+  it('une panne retire toujours la source', async () => {
+    const { mini } = await listenToTeranga()
+    Object.defineProperty(theAudio(), 'error', { value: { code: 2 }, configurable: true })
+    fireEvent(theAudio(), new Event('error'))
+
+    expect(await within(mini).findByText('Radio en panne')).toBeInTheDocument()
+    expect(theAudio()).not.toHaveAttribute('src')
+  })
+
+  it('changer de radio pendant la pause remplace la source et recharge', async () => {
+    const { load, play, user, mini } = await listenToTeranga()
+    await user.click(within(mini).getByRole('button', { name: 'Mettre en pause Radio Teranga' }))
+    await user.click(within(mini).getByRole('link', { name: /Radio Teranga/ }))
+    load.mockClear()
+
+    await user.click(await screen.findByRole('button', { name: 'Radio suivante' }))
+
+    expect(theAudio()).toHaveAttribute('src', 'https://sabar.example/live')
+    expect(load).toHaveBeenCalledOnce()
+    expect(play).toHaveBeenCalledTimes(2)
+  })
+
+  it('l’arrêt complet (le lecteur disparaît) retire la source, même en pause', async () => {
+    const { user, mini, view } = await listenToTeranga()
+    await user.click(within(mini).getByRole('button', { name: 'Mettre en pause Radio Teranga' }))
+    const audio = theAudio()
+
+    view.unmount()
+
+    // Sans cela, un élément retiré de la page pourrait garder la connexion.
+    expect(audio).not.toHaveAttribute('src')
+  })
+
+  it('Media Session pendant la pause : la radio et ses trois boutons restent, état « paused »', async () => {
+    const handlers = {}
+    const session = {
+      metadata: null,
+      playbackState: 'none',
+      setActionHandler: (action, handler) => {
+        handlers[action] = handler
+      },
+    }
+    vi.stubGlobal('navigator', { ...navigator, mediaSession: session })
+    vi.stubGlobal(
+      'MediaMetadata',
+      class {
+        constructor(init) {
+          Object.assign(this, init)
+        }
+      },
+    )
+    const { load } = await listenToTeranga()
+    load.mockClear()
+
+    act(() => handlers.pause())
+
+    expect(session.playbackState).toBe('paused')
+    expect(session.metadata).toMatchObject({ title: 'Radio Teranga', album: 'Dakar, Sénégal' })
+    expect(handlers.play).toBeTypeOf('function')
+    expect(handlers.pause).toBeTypeOf('function')
+    expect(handlers.nexttrack).toBeTypeOf('function')
+    expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
+
+    // Le bouton lecture de l'écran verrouillé recharge le direct.
+    act(() => handlers.play())
+    expect(load).toHaveBeenCalledOnce()
+    expect(session.playbackState).toBe('playing')
   })
 })
