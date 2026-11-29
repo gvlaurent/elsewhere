@@ -8,6 +8,8 @@
 // - map-antenna.svg : l'antenne d'un lieu posée sur la carte, sur
 //   ordinateur (ELS-80, ADR-0017) : le mât seul, ses ondes sont en CSS ;
 // - dice.svg : le dé du bouton « Surprends-moi » (ELS-80) ;
+// - web/public/favicon.svg : l'icône de l'onglet du navigateur, le
+//   logo en onde sur un carré bleu nuit (ELS-84) ;
 // - flags/<code>.svg : les drapeaux des six pays des lieux de départ
 //   (api/src/config/starting-places.js), en pixels, nommés par leur code
 //   ISO 3166-1 en minuscules (co, gh, ng, pt, sn, tr).
@@ -337,9 +339,43 @@ function buildWaveLogo() {
   return toSvg(WAVE_BARS.length * 2 - 1, height, pixels)
 }
 
-// Point d'entrée : lit le GeoJSON donné en argument, écrit les onze SVG :
+// L'icône de l'onglet (ELS-84) : le logo en onde, en bleu clair, sur un
+// carré bleu nuit aux coins coupés (27 × 27 pixels : 1 pixel de marge de
+// chaque côté du logo, large de 25). Les barres sont deux fois plus hautes
+// que dans le logo (2 × h − 1 : une hauteur impaire reste centrée), pour
+// que l'onde se lise encore en 16 × 16. Le carré plein la rend lisible sur
+// un onglet clair comme sur un onglet sombre. Ne reçoit rien ; renvoie le
+// SVG.
+function buildFavicon() {
+  const size = 27
+  const bars = WAVE_BARS.map((barHeight) => barHeight * 2 - 1)
+  const height = Math.max(...bars)
+  const top = (size - height) / 2
+  const pixels = []
+  // Le carré : chaque pixel, sauf les coins (un escalier de 3 pixels qui
+  // arrondit le carré, à la manière des pixels du prototype).
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const fromEdgeX = Math.min(x, size - 1 - x)
+      const fromEdgeY = Math.min(y, size - 1 - y)
+      if (fromEdgeX + fromEdgeY < 2) continue
+      pixels.push({ x, y, color: SPRITE_COLORS.D })
+    }
+  }
+  // Les barres du logo, par-dessus, avec leur pixel du milieu plus clair.
+  bars.forEach((barHeight, index) => {
+    const barTop = top + (height - barHeight) / 2
+    for (let i = 0; i < barHeight; i += 1) {
+      const isMiddle = i === (barHeight - 1) / 2 && barHeight > 3
+      pixels.push({ x: 1 + index * 2, y: barTop + i, color: isMiddle ? SPRITE_COLORS.C : SPRITE_COLORS.w })
+    }
+  })
+  return toSvg(size, size, pixels)
+}
+
+// Point d'entrée : lit le GeoJSON donné en argument, écrit les SVG :
 // la carte du monde, l'antenne, le logo en onde, l'antenne de la carte, le
-// dé et les six drapeaux.
+// dé, les six drapeaux et l'icône de l'onglet (douze en tout).
 async function main() {
   const geojsonPath = process.argv[2]
   if (!geojsonPath) {
@@ -353,6 +389,9 @@ async function main() {
   await writeFile(new URL('wave-logo.svg', OUTPUT_DIR), buildWaveLogo())
   await writeFile(new URL('map-antenna.svg', OUTPUT_DIR), buildSprite(mirrorRows(MAP_ANTENNA_LEFT_HALF)))
   await writeFile(new URL('dice.svg', OUTPUT_DIR), buildSprite(DICE.rows, DICE.palette))
+  // L'icône de l'onglet va dans web/public/ : Vite la sert telle quelle à
+  // l'adresse /favicon.svg, que déclare index.html.
+  await writeFile(new URL('../../../public/favicon.svg', OUTPUT_DIR), buildFavicon())
   const flagsDir = new URL('flags/', OUTPUT_DIR)
   await mkdir(flagsDir, { recursive: true })
   for (const [code, { palette, rows }] of Object.entries(FLAGS)) {
