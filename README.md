@@ -46,7 +46,8 @@ flowchart LR
         SI --> RC["Radio Browser client<br/>(DNS servers, timeout)"]:::code
         C --> T71a["Now-playing service: read<br/>while you listen, at most every 25 s,<br/>strict title classification (ELS-71)"]:::code --> D
         T71a --> T71b["ICY client<br/>(HTTPS, 5 s, 64 KB max)"]:::code
-        O29a["API docs (ELS-29): openapi.yaml,<br/>Swagger UI at /api/docs/,<br/>checked against the routes by tests"]:::code
+        O29a["API docs (ELS-29): openapi.yaml,<br/>read-only Swagger UI at /api/docs/,<br/>checked against the routes by tests"]:::code
+        R -- "serves the docs" --> O29a
     end
     DB[("PostgreSQL on Supabase<br/>9 tables + sessions")]:::code
     RS["Station streams<br/>(audio + ICY metadata)"]:::externe

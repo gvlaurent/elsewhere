@@ -194,7 +194,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Données invalides. Exemple réel : la réponse au corps
+            `{ "email": "pas-un-email", "password": "" }`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                champsRefuses:
+                  summary: E-mail invalide, mot de passe vide
+                  value:
+                    error:
+                      message: Requête invalide
+                      details:
+                        - location: body
+                          field: email
+                          message: adresse e-mail invalide
+                        - location: body
+                          field: password
+                          message: 'Trop petit : chaîne de caractères doit avoir >=1 caractères'
         '401':
           description: |
             E-mail inconnu ou mot de passe faux : le même message dans les deux
@@ -209,6 +228,27 @@ paths:
                   details: []
         '429':
           description: Trop d'échecs de connexion pour cet e-mail (plus de 10 en 15 minutes).
+          headers:
+            RateLimit-Policy:
+              description: |
+                La règle appliquée (format IETF « RateLimit », version 8) :
+                10 échecs (`q=10`) par fenêtre de 900 secondes (`w=900`), comptés
+                par e-mail ; `pk` est une empreinte de cet e-mail, pas l'e-mail.
+              schema:
+                type: string
+              example: '"10-in-15min"; q=10; w=900; pk=:ZDY0OGIyNDNhM2U4:'
+            RateLimit:
+              description: |
+                L'état du compteur : essais restants (`r`) et secondes avant
+                la fin de la fenêtre (`t`).
+              schema:
+                type: string
+              example: '"10-in-15min"; r=0; t=900'
+            Retry-After:
+              description: Secondes à attendre avant de réessayer.
+              schema:
+                type: integer
+              example: 900
           content:
             application/json:
               schema:
@@ -229,6 +269,14 @@ paths:
       responses:
         '204':
           description: Session supprimée, cookie effacé.
+          headers:
+            Set-Cookie:
+              description: |
+                Efface le cookie de session : valeur vide et date d'expiration
+                passée, avec les mêmes options que le cookie posé.
+              schema:
+                type: string
+              example: 'elsewhere_session=; Path=/api; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax'
 
   /api/auth/me:
     get:
@@ -428,7 +476,22 @@ paths:
                       name: Arabesk
                       stationCount: 1
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Slug mal formé, refusé avant d'atteindre la base. Exemple réel : la réponse à `GET /api/themes/' OR 1=1 --/stations`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                adresseRefusee:
+                  summary: Une tentative d'injection SQL dans le slug
+                  value:
+                    error:
+                      message: Requête invalide
+                      details:
+                        - location: params
+                          field: slug
+                          message: 'Thème mal formé'
         '404':
           description: Le slug est bien formé mais n'est pas dans la liste fermée.
           content:
@@ -512,7 +575,7 @@ paths:
                 value:
                   stationId: 7
                   themeSlug: highlife
-                  seenTitle: Fela Kuti - Zombie
+                  seenTitle: Fela Kuti – Zombie
               parUnLieuSansTitre:
                 summary: Entré par un lieu, « titre indisponible » à l'écran
                 value:
@@ -540,7 +603,7 @@ paths:
                   countryCode: NG
                   countryName: Nigeria
                   themeName: Highlife
-                  trackTitle: Fela Kuti - Zombie
+                  trackTitle: Fela Kuti – Zombie
                   keptAt: '2026-11-27T10:00:00.000Z'
                   localTime: '2026-11-27T11:00:00'
         '400':
@@ -724,7 +787,22 @@ paths:
                     items:
                       $ref: '#/components/schemas/Moment'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Code de pays mal formé. Exemple réel : la réponse à `GET /api/passport/NGA`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                adresseRefusee:
+                  summary: Trois lettres au lieu de deux
+                  value:
+                    error:
+                      message: Requête invalide
+                      details:
+                        - location: params
+                          field: countryCode
+                          message: 'Code de pays attendu : deux lettres'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -784,7 +862,9 @@ components:
 
   responses:
     BadRequest:
-      description: Données invalides ; chaque champ refusé est listé dans `details`.
+      description: |
+        Identifiant de l'adresse invalide (routes à `{id}`) ; chaque champ
+        refusé est listé dans `details`.
       content:
         application/json:
           schema:

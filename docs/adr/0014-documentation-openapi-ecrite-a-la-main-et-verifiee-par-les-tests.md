@@ -24,12 +24,12 @@ Le fichier est lu par `config/openapi-document.js`, à la fabrication de l'appli
 - `GET /api/docs/` : la page lisible. `/api/docs` sans barre finale redirige vers `/api/docs/`, sinon la page chercherait ses fichiers au mauvais endroit ;
 - `GET /api/openapi.json` : le document brut, en JSON.
 
-Publique et en lecture seule, elle marche en préproduction sans rien changer : Render transmet déjà `/api/*` à l'API (`render.yaml`). Tous ses fichiers (HTML, scripts, styles) viennent de l'API : **elle ne charge rien d'un autre site**. Le validateur en ligne de swagger.io, que Swagger UI appelle par défaut pour afficher un badge, est coupé (`validatorUrl: null`). Son script de démarrage est un fichier à part (`swagger-ui-init.js`), pas un script dans la page : une politique de sécurité du contenu (CSP) qui n'autorise que les scripts du site lui-même la laisse fonctionner.
+Publique et en lecture seule, elle marche en préproduction sans rien changer : Render transmet déjà `/api/*` à l'API (`render.yaml`). Tous ses fichiers (HTML, scripts, styles) viennent de l'API : **elle ne charge rien d'un autre site**. Le validateur en ligne de swagger.io, que Swagger UI appelle par défaut pour afficher un badge, est coupé (`validatorUrl: null`). **La page est en lecture seule** : le bouton « Try it out » de Swagger UI est coupé pour toutes les méthodes (`supportedSubmitMethods: []`). Sans cela, il enverrait de vraies requêtes avec le cookie du visiteur : en préproduction, un membre connecté pourrait supprimer ses moments depuis la documentation. Un test vérifie ce réglage. Le script de démarrage de Swagger UI est un fichier à part (`swagger-ui-init.js`), pas un script dans la page : une politique de sécurité du contenu (CSP) qui n'autorise que les scripts du site lui-même la laisse fonctionner.
 
 **3. Des tests empêchent la documentation de vieillir** (`api/src/openapi.test.js`, sans base de données) :
 
 - **concordance des routes, dans les deux sens** : le test parcourt les routes réellement montées dans l'application fabriquée par `createApp` (méthode et chemin), et les compare aux chemins du document. Une route ajoutée sans documentation, ou une documentation sans route, fait échouer `npm test` ;
-- **sécurité** : les opérations qui exigent le cookie dans le document sont exactement les routes derrière `requireAuth` ;
+- **sécurité** : les opérations qui exigent le cookie dans le document sont exactement les routes derrière `requireAuth`. Limite : seul `requireAuth` lui-même est reconnu ; un futur middleware qui l'envelopperait devra être ajouté au test ;
 - **validité** : le document est validé contre le schéma officiel d'OpenAPI 3.1 (`@seriousme/openapi-schema-validator`, dépendance de développement) ;
 - **cohérence avec Zod**, pour les comptes et les moments : les exemples de corps du document passent la vraie validation de la route (les schémas `registerBody`, `loginBody` et `keepBody` sont exportés pour cela), et un corps invalide reçoit exactement la réponse 400 décrite, messages compris.
 
@@ -41,7 +41,7 @@ Contournement à connaître : Express 5 ne garde pas le chemin sous lequel un so
 
 - **Générer le document depuis les schémas Zod** (`zod-openapi`, `@asteasolutions/zod-to-openapi`). Il ne pourrait pas vieillir, mais il faudrait annoter chaque schéma et chaque route avec un vocabulaire de plus, et le document ne décrirait que ce que Zod voit : ni les réponses (201, 404, 409, 429), ni les règles métier (« jamais de faux titre », 404 pour le moment d'un autre), ni les exemples. Écrit à la main, le document est relu comme un texte, et les tests donnent la même garantie de fraîcheur sur ce qui compte : les routes, la sécurité et les corps.
 - **Des commentaires JSDoc au-dessus des routes** (`swagger-jsdoc`) : le document serait éparpillé dans les fichiers de routes, en YAML dans des commentaires, sans vérification de plus.
-- **Une page Redoc** : très lisible, mais en lecture seule sans bouton d'essai, et sa version simple charge son script depuis un site externe (CDN). Swagger UI permet au jury d'essayer une route depuis la page, et tout vient de l'API.
+- **Une page Redoc** : très lisible, mais sa version simple charge son script depuis un site externe (CDN). Swagger UI s'installe comme une dépendance de l'API, qui sert elle-même tous ses fichiers.
 - **Servir la page depuis l'interface React** : la documentation de l'API vit avec l'API, et l'interface n'aurait qu'à la recopier.
 
 ## Conséquences

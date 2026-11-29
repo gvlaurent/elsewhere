@@ -48,6 +48,10 @@ Router.prototype.use = function use(...args) {
 // route vaut « GET /api/moments/{id} », au format des chemins OpenAPI
 // (« :id » devient « {id} », barre finale retirée), et protectedByAuth dit
 // si requireAuth est branché avant elle (sur la route ou sur son routeur).
+// Limite connue : la protection n'est reconnue que si le middleware branché
+// est requireAuth lui-même (layer.handle === requireAuth). Un futur
+// middleware qui l'envelopperait (requireAdmin qui appelle requireAuth…)
+// ne serait pas vu : il faudrait l'ajouter ici.
 // Les middlewares montés avec use sans être des routeurs (la page de
 // documentation, le 404) ne sont pas des routes : ils sont ignorés.
 function listExpressRoutes(app) {
@@ -153,6 +157,9 @@ test('le cookie de session est exigé dans le document exactement sur les routes
   const expected = listExpressRoutes(createApp()).filter((r) => r.protectedByAuth).map((r) => r.route).sort();
   const documented = listDocumentedOperations(document).filter((r) => r.protectedByAuth).map((r) => r.route).sort();
 
+  // Garde-fou du test lui-même : si la détection de requireAuth ne
+  // trouvait plus aucune route protégée, la comparaison ne prouverait rien.
+  assert.ok(expected.length > 0, 'aucune route protégée trouvée : la détection de requireAuth ne marche plus');
   assert.ok(expected.includes('GET /api/auth/me'));
   assert.ok(expected.includes('GET /api/passport/{countryCode}'));
   assert.deepEqual(documented, expected);
@@ -205,6 +212,19 @@ test('un corps d\'inscription invalide reçoit exactement la réponse 400 décri
   assert.deepEqual(response.json, badRequestExample(document, '/api/auth/register', 'post'));
 });
 
+test('un corps de connexion invalide reçoit exactement la réponse 400 décrite', async (t) => {
+  const document = loadOpenApiDocument();
+  const url = await startValidationApp(t, loginBody);
+
+  const response = await sendRequest(url, {
+    method: 'POST',
+    body: { email: 'pas-un-email', password: '' },
+  });
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(response.json, badRequestExample(document, '/api/auth/login', 'post'));
+});
+
 test('un corps de moment invalide reçoit exactement la réponse 400 décrite', async (t) => {
   const document = loadOpenApiDocument();
   const url = await startValidationApp(t, keepBody);
@@ -236,6 +256,18 @@ test('GET /api/openapi.json renvoie le document brut, et GET /api/docs/ la page 
   // autre site.
   assert.doesNotMatch(html, /<script[^>]+src=["']https?:/);
   assert.equal(script.status, 200);
+});
+
+test('la page de documentation est en lecture seule : « Try it out » est coupé pour toutes les méthodes', async (t) => {
+  const baseUrl = await startApp(t, createApp());
+
+  // Le script de démarrage de Swagger UI porte ses réglages : sans
+  // supportedSubmitMethods vide, un visiteur connecté pourrait envoyer de
+  // vraies requêtes (supprimer un moment) depuis la page.
+  const init = await fetch(`${baseUrl}/api/docs/swagger-ui-init.js`);
+
+  assert.equal(init.status, 200);
+  assert.match(await init.text(), /"supportedSubmitMethods": \[\]/);
 });
 
 test('GET /api/docs, sans barre finale, redirige vers /api/docs/ pour que la page trouve ses fichiers', async (t) => {

@@ -105,7 +105,8 @@ flowchart LR
         T71a --> A6
         A7["Tâche nocturne de synchro<br/>(ELS-37, réutilise l'importation)"]:::decide
         A8["GET /api/health<br/>codée en couches (ELS-12)"]:::code
-        O29a["Documentation (C12, ELS-29) :<br/>openapi.yaml, GET /api/openapi.json,<br/>page Swagger UI /api/docs/,<br/>comparée aux routes par les tests"]:::code
+        O29a["Documentation (C12, ELS-29) :<br/>openapi.yaml, GET /api/openapi.json,<br/>page Swagger UI /api/docs/ en lecture seule,<br/>comparée aux routes par les tests"]:::code
+        A1 -- "sert la documentation" --> O29a
     end
 
     DB[("PostgreSQL chez Supabase<br/>9 tables + sessions,<br/>migrations 001, 002 et 003")]:::code
@@ -594,7 +595,7 @@ Les moments (F5) sont codés dans l'API ; « Garder ce moment » est codé à l'
 | --- | --- | --- |
 | `POST /api/moments` `{ stationId, themeSlug?, seenTitle? }` | `requireAuth`, `validate` | 201 `{ moment }` ; 400 si un champ a une mauvaise forme ; 404 si la station n'existe pas ou est masquée, ou si le thème n'est pas dans la liste fermée |
 | `GET /api/moments` | `requireAuth` | 200 `{ moments }` : ceux du membre connecté, du plus récent au plus ancien |
-| `DELETE /api/moments/:id` | `requireAuth`, `validate` | 204 ; 404 si le moment n'existe pas **ou appartient à un autre membre** |
+| `DELETE /api/moments/:id` | `requireAuth`, `validate` (id : chiffres seulement, entier positif, `pathId` depuis ELS-29) | 204 ; 404 si le moment n'existe pas **ou appartient à un autre membre** |
 
 Un moment renvoyé : `id`, `stationId`, `themeId`, `stationName`, `placeName`, `countryCode`, `countryName`, `themeName`, `trackTitle` (`null` = « titre indisponible »), `keptAt` (instant en UTC) et `localTime` (heure sur place, sans fuseau : `2026-11-28T21:30:00`). Jamais `user_id`.
 

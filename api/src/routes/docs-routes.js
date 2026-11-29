@@ -3,7 +3,8 @@
 // - GET /api/openapi.json : le document OpenAPI brut (api/openapi.yaml lu
 //   et converti en JSON), pour un outil ou un jury qui veut le relire ;
 // - GET /api/docs/ : la page lisible, Swagger UI, dont tous les fichiers
-//   (HTML, scripts, styles) sont servis par l'API elle-même (ADR-0014).
+//   (HTML, scripts, styles) sont servis par l'API elle-même, sans bouton
+//   d'essai (ADR-0014).
 import { Router } from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { loadOpenApiDocument } from '../config/openapi-document.js';
@@ -17,6 +18,11 @@ const SWAGGER_UI_OPTIONS = {
     // document au validateur en ligne de swagger.io pour afficher un badge.
     // On le coupe : la page ne parle à aucun autre site que l'API.
     validatorUrl: null,
+    // Sécurité : la page est en lecture seule. Sans ce réglage, le bouton
+    // « Try it out » enverrait de vraies requêtes avec le cookie du
+    // visiteur : un membre connecté pourrait supprimer ses moments depuis
+    // la documentation. Liste vide : aucune méthode ne peut être envoyée.
+    supportedSubmitMethods: [],
   },
 };
 
