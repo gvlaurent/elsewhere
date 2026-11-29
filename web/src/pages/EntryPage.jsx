@@ -13,12 +13,16 @@ import { Icon } from '../components/Icon.jsx'
 import { AntennaIsland } from '../components/PixelArt.jsx'
 import { markEntrySeen, shouldShowEntry } from './entry-session.js'
 
-// Durée de la sortie, en millisecondes : le zoom du prototype, ou un
-// simple fondu si la personne a demandé moins d'animations à son système.
-// Ces durées doivent rester égales à celles de .entry--leaving dans
-// index.css.
-const ZOOM_EXIT_MS = 900
-const FADE_EXIT_MS = 250
+// Les animations de sortie (index.css, .entry--leaving) : le zoom du
+// prototype, ou un simple fondu si la personne a demandé moins
+// d'animations. Leur durée n'est écrite que dans le CSS : on attend que
+// le navigateur signale leur fin (animationend).
+const EXIT_ANIMATIONS = ['entry-zoom-out', 'entry-fade-out']
+
+// Repli, en millisecondes : si aucune animation ne part (navigateur qui
+// les ignore, faux navigateur des tests), on ouvre quand même les lieux.
+// Plus long que la plus longue sortie (0,9 s).
+const EXIT_FALLBACK_MS = 1500
 
 // L'élément d'adresse « / ». Ne reçoit rien ; renvoie l'écran d'entrée au
 // premier passage par « / » de la séance, sinon une redirection vers les
@@ -47,32 +51,42 @@ function EntryPage() {
     return () => clearTimeout(exitTimer.current)
   }, [])
 
-  // Toucher l'antenne (ou Entrée, ou Espace : c'est un vrai bouton). On
-  // joue la sortie, puis on ouvre les lieux. replace : le bouton « retour »
-  // du navigateur ne ramène pas à l'écran d'entrée. fromEntry : les lieux
-  // apparaissent avec la fin du zoom (Layout.jsx).
+  // Ouvre les lieux, une seule fois (fin d'animation ou repli). replace :
+  // le bouton « retour » du navigateur ne ramène pas à l'écran d'entrée.
+  // fromEntry : les lieux apparaissent avec la fin du zoom (Layout.jsx,
+  // qui efface aussitôt cet état de l'historique).
+  function openPlaces() {
+    clearTimeout(exitTimer.current)
+    navigate('/lieux', { replace: true, state: { fromEntry: true } })
+  }
+
+  // Toucher l'antenne (ou Entrée, ou Espace : c'est un vrai bouton) lance
+  // l'animation de sortie (classe entry--leaving) et arme le repli.
   function enter() {
     if (isLeaving) return
     setIsLeaving(true)
-    exitTimer.current = setTimeout(
-      () => navigate('/lieux', { replace: true, state: { fromEntry: true } }),
-      prefersReducedMotion() ? FADE_EXIT_MS : ZOOM_EXIT_MS,
-    )
+    exitTimer.current = setTimeout(openPlaces, EXIT_FALLBACK_MS)
+  }
+
+  // Fin d'une animation dans l'écran. Reçoit l'événement ; on ne garde que
+  // la fin de la sortie, sur l'écran lui-même (la pulsation de la lumière
+  // de l'antenne, animation d'un enfant, remonte aussi jusqu'ici).
+  function handleAnimationEnd(event) {
+    if (isLeaving && event.target === event.currentTarget && EXIT_ANIMATIONS.includes(event.animationName)) {
+      openPlaces()
+    }
   }
 
   return (
-    <main className={isLeaving ? 'entry entry--leaving' : 'entry'}>
+    <main className={isLeaving ? 'entry entry--leaving' : 'entry'} onAnimationEnd={handleAnimationEnd}>
       {/* Toute l'antenne est le bouton : une grande zone à toucher. Son nom
           accessible est la consigne écrite dessous (aria-labelledby), la
           même que ce qu'on lit à l'écran. */}
       <button type="button" id="entry-button" className="entry__antenna" aria-labelledby="entry-hint" onClick={enter}>
         <AntennaIsland />
-        {/* La lumière de l'antenne et ses ondes, animées en CSS
-            par-dessus l'image, comme dans le prototype. */}
+        {/* La lumière de l'antenne, qui pulse en CSS par-dessus l'image.
+            Les ondes sont déjà dessinées dans l'image : on n'en ajoute pas. */}
         <span className="entry__beacon" aria-hidden="true" />
-        <span className="entry__ring" aria-hidden="true" />
-        <span className="entry__ring entry__ring--2" aria-hidden="true" />
-        <span className="entry__ring entry__ring--3" aria-hidden="true" />
       </button>
       <h1 className="entry__title">Elsewhere</h1>
       <p className="entry__subtitle">Écoutez ce qui passe ailleurs, maintenant. Sans compte.</p>
@@ -84,11 +98,4 @@ function EntryPage() {
       </label>
     </main>
   )
-}
-
-// Dit si la personne a demandé moins d'animations à son système
-// (prefers-reduced-motion). Renvoie un booléen. matchMedia peut manquer
-// (faux navigateur des tests) : on répond alors « non ».
-function prefersReducedMotion() {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 }

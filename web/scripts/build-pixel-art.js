@@ -34,7 +34,9 @@ const MAP = { columns: 120, cellDegrees: 3, northLatitude: 81, rows: 46 }
 // son grain. Purement décoratifs : la carte ne porte aucune information.
 const MAP_COLORS = ['#cfe8fa', '#bcdcf6', '#a9cdee']
 
-// Couleurs des petits dessins (palette du prototype, web/src/index.css).
+// Couleurs des petits dessins : les bleus du prototype (L, C et D sont
+// aussi des variables de web/src/index.css) et des teintes intermédiaires
+// relevées dans ses images (w, g, h, r), propres aux dessins.
 const SPRITE_COLORS = {
   w: '#8cc4f5', // ondes
   L: '#2d8aff', // lumière de l'antenne

@@ -34,7 +34,7 @@ export function AntennaIsland() {
 // La petite antenne et ses ondes, vignette neutre d'une station : nos
 // données n'ont pas d'image des lieux, et on n'en invente pas. Reçoit la
 // taille affichée en pixels ; renvoie l'image.
-export function PixelAntenna({ size = 24 }) {
+export function PixelAntenna({ size }) {
   return <img src={antennaUrl} alt="" className="pixel-antenna" width={size} height={size} />
 }
 

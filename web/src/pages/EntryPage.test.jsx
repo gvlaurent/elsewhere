@@ -2,9 +2,9 @@
 // s'affiche une seule fois par séance, seulement quand on ouvre Elsewhere
 // par « / », et son bouton (l'antenne) mène aux lieux, au doigt comme au
 // clavier, sans lancer de son.
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import App from '../App.jsx'
 import { AuthProvider } from '../auth/AuthProvider.jsx'
@@ -21,9 +21,29 @@ const PLACES = {
 
 const ENTRY_BUTTON = { name: 'Touchez l’antenne pour commencer' }
 
-// La sortie joue une courte animation avant d'ouvrir les lieux : on laisse
-// plus que la seconde d'attente habituelle de findBy.
+// La sortie joue une courte animation avant d'ouvrir les lieux. jsdom ne
+// joue pas les animations CSS : l'écran part alors par son repli (1,5 s).
+// On laisse donc plus que la seconde d'attente habituelle de findBy.
 const AFTER_EXIT = { timeout: 3000 }
+
+// Signale la fin d'une animation CSS sur un élément, comme le navigateur.
+// Contournement : jsdom ne connaît pas AnimationEvent. React se rabat
+// alors sur le nom préfixé « webkitAnimationEnd », et fireEvent ignore
+// animationName : on crée l'événement et on pose son nom à la main.
+// Reçoit l'élément et le nom de l'animation ; ne renvoie rien.
+function endAnimation(element, animationName) {
+  const type = 'AnimationEvent' in window ? 'animationend' : 'webkitAnimationEnd'
+  const event = new Event(type, { bubbles: true })
+  Object.defineProperty(event, 'animationName', { value: animationName })
+  fireEvent(element, event)
+}
+
+// Affiche l'état de l'adresse actuelle (location.state), pour vérifier ce
+// que l'historique garde. Ne reçoit rien ; renvoie un petit texte.
+function LocationStateProbe() {
+  const { state } = useLocation()
+  return <output data-testid="location-state">{JSON.stringify(state)}</output>
+}
 
 describe("Écran d'entrée", () => {
   it('s’affiche à « / » au premier passage : antenne, nom, sous-titre, sans barre d’onglets', async () => {
@@ -98,5 +118,40 @@ describe("Écran d'entrée", () => {
 
     expect(await screen.findByRole('list', { name: 'Lieux en direct' })).toBeInTheDocument()
     expect(screen.queryByRole('button', ENTRY_BUTTON)).not.toBeInTheDocument()
+  })
+  it('la sortie ouvre les lieux dès la fin de son animation (animationend), sans attendre le repli', async () => {
+    stubApi(PLACES)
+    renderApp('/')
+    await userEvent.click(await screen.findByRole('button', ENTRY_BUTTON))
+
+    // Le navigateur signale la fin du zoom : les lieux s'ouvrent aussitôt,
+    // bien avant le repli de 1,5 s (findBy n'attend ici qu'une seconde).
+    endAnimation(document.querySelector('.entry'), 'entry-zoom-out')
+    expect(await screen.findByRole('list', { name: 'Lieux en direct' })).toBeInTheDocument()
+  })
+
+  it('l’animation d’arrivée sur les lieux ne joue qu’à la sortie de l’écran d’entrée : rien ne reste dans l’historique', async () => {
+    stubApi(PLACES)
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthProvider>
+          <App />
+          <LocationStateProbe />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('button', ENTRY_BUTTON))
+    await screen.findByRole('list', { name: 'Lieux en direct' }, AFTER_EXIT)
+
+    // L'écran des lieux arrive avec l'animation…
+    expect(document.querySelector('main')).toHaveClass('screen--arrive')
+    // … mais l'adresse /lieux de l'historique n'en garde aucune trace : un
+    // rechargement ou un retour arrière ne la rejoue pas.
+    // (L'effacement se fait dans un effet, juste après l'affichage.)
+    await waitFor(() => expect(screen.getByTestId('location-state')).toHaveTextContent('null'))
+    expect(document.querySelector('main')).toHaveClass('screen--arrive')
+    // Et la classe s'en va à la fin de l'animation.
+    endAnimation(document.querySelector('main'), 'screen-arrive')
+    expect(document.querySelector('main')).not.toHaveClass('screen--arrive')
   })
 })

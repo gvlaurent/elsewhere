@@ -70,7 +70,7 @@ export function PlayerPage() {
         <header className="screen-header station-card__text">
           <h1>{station.name}</h1>
           <StationPlace station={station} />
-          <SoundWave isPlaying={status === 'playing'} />
+          <SoundWave />
         </header>
       </div>
 
@@ -122,13 +122,13 @@ function StationPlace({ station }) {
 }
 
 // La petite forme d'onde de la carte de la station (prototype, ecran_2).
-// Décorative : elle s'anime seulement quand le son joue vraiment, et
-// l'état est déjà écrit en toutes lettres sous les boutons. Reçoit
-// isPlaying ; renvoie les barres. Leur hauteur est fixe (WAVE_HEIGHTS) :
-// ce n'est pas une mesure du son.
-function SoundWave({ isPlaying }) {
+// Décorative et immobile, comme dans le prototype : une forme qui bouge
+// ferait croire à un vrai niveau sonore. L'état de la lecture est écrit en
+// toutes lettres sous les boutons. Ne reçoit rien ; renvoie les barres, de
+// hauteurs fixes (WAVE_HEIGHTS).
+function SoundWave() {
   return (
-    <span className={isPlaying ? 'sound-wave is-playing' : 'sound-wave'} aria-hidden="true">
+    <span className="sound-wave" aria-hidden="true">
       {WAVE_HEIGHTS.map((height, index) => (
         <span key={index} className={`sound-wave__bar sound-wave__bar--${height}`} />
       ))}

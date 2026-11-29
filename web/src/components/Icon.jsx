@@ -66,12 +66,6 @@ const ICONS = {
       <path d="M11 3.5V2M7 5 6 4m9 1 1-1" />
     </>
   ),
-  radio: (
-    <>
-      <circle cx="12" cy="12" r="2" />
-      <path d="M8.5 8.5a5 5 0 0 0 0 7m7 0a5 5 0 0 0 0-7M5.6 5.6a9 9 0 0 0 0 12.8m12.8 0a9 9 0 0 0 0-12.8" />
-    </>
-  ),
 }
 
 // Reçoit le nom de l'icône (une clé de ICONS) et sa taille en pixels ;
