@@ -9,18 +9,28 @@ import { Navigate } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { FormAlert } from '../components/FormAlert.jsx'
 import { Icon } from '../components/Icon.jsx'
+import { SessionLoadError } from '../components/SessionLoadError.jsx'
 import { formatLongDate } from '../time/long-date.js'
 
 // Ne reçoit rien. Renvoie la page du compte ; mène à la connexion si
-// personne n'est connecté (y compris juste après la déconnexion).
+// personne n'est connecté (y compris juste après la déconnexion). Si l'API
+// n'a pas pu dire qui est connecté (ELS-69), on reste ici : message et
+// bouton « Réessayer », sans renvoyer un membre vers la connexion.
 export function AccountPage() {
-  const { user, isLoading, logOut } = useAuth()
+  const { user, isLoading, loadError, logOut } = useAuth()
   const [error, setError] = useState('')
   const [isSending, setIsSending] = useState(false)
 
   // On attend la réponse de l'API avant de décider : sinon un membre
   // connecté serait renvoyé vers la connexion pendant une fraction de seconde.
   if (isLoading) return <p role="status">Chargement…</p>
+  if (loadError) {
+    return (
+      <div className="page-narrow">
+        <SessionLoadError title="Mon compte" />
+      </div>
+    )
+  }
   if (!user) return <Navigate to="/connexion" replace />
 
   async function handleLogOut() {
