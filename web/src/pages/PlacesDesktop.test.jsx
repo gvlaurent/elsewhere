@@ -22,7 +22,7 @@ const LAGOS = {
   id: 2, name: 'Lagos', countryCode: 'NG', countryName: 'Nigeria', timezone: 'Africa/Lagos',
   latitude: 6.45, longitude: 3.39, stationCount: 2,
 }
-// Un lieu sans position : il est dans le menu, mais n'a pas d'antenne.
+// Un lieu sans position : il est dans le menu, mais n'a pas de point sur la carte.
 const MEXICO = {
   id: 3, name: 'Mexico', countryCode: 'MX', countryName: 'Mexique', timezone: 'America/Mexico_City',
   latitude: null, longitude: null, stationCount: 1,
@@ -64,8 +64,12 @@ async function openDesktopPlaces(overrides = {}) {
 
 const placeMenu = () => screen.getByRole('combobox', { name: 'Lieu' })
 const radioMenu = () => screen.getByRole('combobox', { name: 'Radio' })
-// Les antennes animées affichées sur la carte (décoratives, sans rôle).
-const antennas = () => document.querySelectorAll('.map-dot__antenna')
+// Les animations de point affichées sur la carte (ondes autour du point
+// choisi ou survolé, décoratives, sans rôle). Depuis ELS-83, plus de mât :
+// aucune image dans le bouton d'un point (la bulle, elle, montre les
+// drapeaux, ELS-85).
+const signals = () => document.querySelectorAll('.map-dot__signal')
+const dotImages = () => document.querySelectorAll('.map-dot__button img')
 
 afterEach(() => {
   vi.useRealTimers()
@@ -103,30 +107,31 @@ describe('Page des lieux sur ordinateur : la carte et ses points', () => {
     expect(document.activeElement.closest('.places-map')).toBeNull()
   })
 
-  it('aucune antenne animée tant que rien n’est choisi ni survolé ; la bulle s’ouvre au survol et se ferme avec Échap', async () => {
+  it('aucune animation tant que rien n’est choisi ni survolé ; la bulle s’ouvre au survol et se ferme avec Échap', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-11-28T21:58:00Z') })
     const user = userEvent.setup()
     await openDesktopPlaces()
     const lagos = screen.getByRole('button', { name: 'Choisir Lagos, Nigeria' })
-    expect(antennas()).toHaveLength(0)
+    expect(signals()).toHaveLength(0)
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
     await user.hover(lagos)
     const tip = screen.getByRole('tooltip')
     expect(tip).toHaveTextContent('Lagos, Nigeria')
     expect(tip).toHaveTextContent('22 h 58 · 2 radios en direct')
-    // Au survol, l'antenne du lieu apparaît, et elle seule.
-    expect(antennas()).toHaveLength(1)
+    // Au survol, l'animation du point apparaît, et elle seule, sans mât.
+    expect(signals()).toHaveLength(1)
+    expect(dotImages()).toHaveLength(0)
 
     // Échap ferme la bulle sans bouger la souris (WCAG 1.4.13).
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
     await user.unhover(lagos)
-    expect(antennas()).toHaveLength(0)
+    expect(signals()).toHaveLength(0)
   })
 
-  it('cliquer sur un point choisit le lieu dans le menu, montre son antenne et donne le focus au menu « Radio »', async () => {
+  it('cliquer sur un point choisit le lieu dans le menu, montre son animation et donne le focus au menu « Radio »', async () => {
     const user = userEvent.setup()
     await openDesktopPlaces()
     const lagos = screen.getByRole('button', { name: 'Choisir Lagos, Nigeria' })
@@ -137,23 +142,24 @@ describe('Page des lieux sur ordinateur : la carte et ses points', () => {
 
     expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos')
     expect(lagos).toHaveAttribute('aria-pressed', 'true')
-    // L'antenne animée reste sur le lieu choisi, même sans survol.
-    expect(antennas()).toHaveLength(1)
-    expect(lagos.closest('li')).toContainElement(antennas()[0])
+    // L'animation reste sur le lieu choisi, même sans survol, sans mât.
+    expect(signals()).toHaveLength(1)
+    expect(dotImages()).toHaveLength(0)
+    expect(lagos.closest('li')).toContainElement(signals()[0])
     expect(radioMenu()).toHaveFocus()
     // La page n'a pas changé d'adresse : on est toujours sur les lieux.
     expect(screen.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
     expect(await within(radioMenu()).findByRole('option', { name: 'Cool FM — Fela Kuti - Zombie' })).toBeInTheDocument()
   })
 
-  it('choisir un lieu dans le menu montre son antenne sur la carte', async () => {
+  it('choisir un lieu dans le menu montre son animation sur la carte', async () => {
     const user = userEvent.setup()
     await openDesktopPlaces()
 
     await user.selectOptions(placeMenu(), 'Sénégal — Dakar')
 
     expect(screen.getByRole('button', { name: 'Choisir Dakar, Sénégal' })).toHaveAttribute('aria-pressed', 'true')
-    expect(antennas()).toHaveLength(1)
+    expect(signals()).toHaveLength(1)
   })
 
   it('deux lieux dans la même case forment un seul point : sa bulle les nomme, un clic choisit le premier', async () => {

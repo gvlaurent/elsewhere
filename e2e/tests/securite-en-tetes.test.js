@@ -190,15 +190,13 @@ for (const screen of SCREENS) {
       await expect(antenna).toBeVisible();
       await expect.poll(() => antenna.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
       await passEntryScreen(page);
-      // Sur ordinateur, l'antenne de la carte et le dé de « Surprends-moi »
-      // sont bien chargés eux aussi (ELS-80). L'antenne n'apparaît qu'au
-      // survol d'un point ou pour le lieu choisi (ELS-70) : on survole Lagos.
+      // Sur ordinateur, le dé de « Surprends-moi » est bien chargé lui aussi
+      // (ELS-80). La carte n'a plus d'image de mât depuis ELS-83 : ses points
+      // et leurs ondes sont dessinés en CSS.
       if (screen.desktop) {
-        await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).hover();
-        await expect(page.locator('img.map-dot__mast')).toHaveCount(1);
-        for (const image of await page.locator('img.map-dot__mast, img.pixel-dice').all()) {
-          await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
-        }
+        const dice = page.locator('img.pixel-dice');
+        await expect(dice).toHaveCount(1);
+        await expect.poll(() => dice.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
       }
 
       await openLagosBoard(page, screen.desktop);
