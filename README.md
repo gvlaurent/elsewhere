@@ -4,18 +4,38 @@ Discover radio stations from all over the world, and keep track of what you list
 
 > **Status: in progress.** Built solo, end to end, by Gabriel Laurent. A first usable version is due on December 14, 2026; the complete version is my project for the French state qualification in application development (RNCP37873, level 6) in March 2027.
 
-![Elsewhere on a phone: the pixel-art entry screen with its radio tower, the places with the pixel world map and each country's pixel flag, the player with its glowing play button, and the passport](docs/images/els-78-ecrans.png)
+<p>
+  <img src="docs/images/els-80-lieux-ecoute-1280x800.png" width="56%" alt="Elsewhere on a computer: a side menu on the left; a pixel world map with a small pixel antenna on each place, the Lagos one highlighted with a bubble giving its local time and its 10 live stations; below the map, the place menu set to Lagos, Nigeria and the station menu set to Air Gospel, with Listen, Surprise me and a link to the Lagos live board; at the bottom, the play bar with Air Gospel and its current title">
+  <img src="docs/images/els-78-ecrans.png" width="42%" alt="Elsewhere on a phone: the pixel-art entry screen with its radio tower, the places with the pixel world map and each country's pixel flag, the player with its glowing play button, and the passport">
+</p>
 
-![Elsewhere on a computer: a side menu with the logo on the left, the live board of Lagos in two columns with the pixel world map and the stations, and the play bar at the bottom of the screen](docs/images/els-79-direct-ecoute-1280x800.png)
+*Left, on a computer: the places page, where each place is a small pixel antenna on the world map; you pick a place and a station from two menus, then press Listen, or let Surprise me choose ([ADR-0017](docs/adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md), in French). Right, on a phone: the entry screen, the places, the player and the passport, in the pixel-art look of the first prototype ([ADR-0015](docs/adr/0015-habillage-pixel-art-et-ecran-d-entree.md); desktop layout in [ADR-0016](docs/adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md), both in French). The computer screenshot shows real stations from the directory, with a title read from the stream. The screens, the navigation map and the accessibility choices are described in [`docs/els-7-maquettes.md`](docs/els-7-maquettes.md) (in French).*
 
-*The interface as built, on a phone (the entry screen, the places, the player and the passport) and on a computer (a place's live board while a station plays). It takes the pixel-art look of the first prototype, with each station's country shown as a pixel flag ([ADR-0015](docs/adr/0015-habillage-pixel-art-et-ecran-d-entree.md), in French). From 1024 px wide, the same tab bar becomes a side menu, screens go two-column and the mini-player becomes a play bar at the bottom ([ADR-0016](docs/adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md), in French). The 13 screens of the first version, the navigation map and the accessibility choices are described in [`docs/els-7-maquettes.md`](docs/els-7-maquettes.md) (in French).*
+## What it does today
 
-## What it will do
+Built, tested and deployed to preproduction from `main` (<https://elsewhere-web-ifej.onrender.com>), all without an account unless stated:
 
-- Explore stations by country on a world map, or let the app pick one at random
-- Search stations, save favorites and build personal lists
-- Keep a history of the tracks you listened to, read from the stream's own metadata
-- An admin role to manage the station catalog, behind the app's own API
+- **Places**: six starting places (Dakar, Lagos, Accra, Bogotá, Istanbul, Lisbon), each with its local time and its number of live stations. On a computer, each place is a small antenna on a pixel world map, and you choose a place and a station from two menus.
+- **Live board** of a place: each station with what it is playing now, shown only if the title was read less than 5 minutes ago, otherwise "title unavailable".
+- **Themes**: a closed list of 11 music themes (highlife, cumbia, fado…), the stations of each theme, and a neighbor theme when one is empty.
+- **Player**: plays a station straight from its stream, moves to the next station of the place or theme you came from, explains a broken stream, and shows the station on the phone's lock screen.
+- **Surprise me**, on a computer: picks a place that has live stations, then one of its stations, and plays it.
+- **Accounts**: sign up with an explicit consent box, log in, log out.
+- **Keep a moment** (station, place, local time, title if known), even without an account: you sign up on the way and nothing is retyped.
+- **Passport** (members only, private): your moments grouped by country, and deleting a moment.
+
+## Planned
+
+In the product requirements ([`docs/prd.md`](docs/prd.md), in French), not built yet:
+
+- Personal lists of stations ("morning", "jazz of the world"), private to their owner
+- Reporting a dead station, and an admin role to hide or restore it
+- A nightly refresh of the station catalog from the directory
+- Password reset by e-mail, changing your e-mail or password
+- Exporting all your data in one file, and deleting your account with all its data
+- Shortcuts to the places and themes you already explored, and a "search this title" link to YouTube or Spotify
+- A place search, drawn in the mockups
+- A place guide (a chatbot that answers questions about a place), planned for the December 14 presentation
 
 ## One product rule: never a fake title
 
@@ -39,6 +59,7 @@ flowchart LR
     W["Interface<br/>React + Vite<br/>(sign-up, log-in, places<br/>with local time, live board,<br/>themes, passport, my moments;<br/>other screens next)"]:::code
     W --- E78r["Pixel-art look of the prototype<br/>(ELS-78): CSS variables, pixel world map<br/>from Natural Earth, pixel flags of<br/>each station's country, entry<br/>screen once per session"]:::code
     W --- R79r["Desktop layout (ELS-79): from 1024 px,<br/>the same tab bar becomes a side menu,<br/>the mini-player a full-width play bar,<br/>screens go two-column"]:::code
+    W --- E80r["Desktop places page (ELS-80): pixel<br/>world map with one antenna per place,<br/>place and station menus, Listen,<br/>Surprise me; entry screen on every visit"]:::code
     subgraph API["API Express, in layers"]
         direction TB
         R["Routes + input validation<br/>+ session check when required"]:::code --> C["Controllers"]:::code --> S["Other business rules<br/>(planned)"]:::decide --> D["Data access<br/>(parameterized SQL)"]:::code
@@ -53,7 +74,7 @@ flowchart LR
         O29a["API docs (ELS-29): openapi.yaml,<br/>read-only Swagger UI at /api/docs/,<br/>checked against the routes by tests"]:::code
         R -- "serves the docs" --> O29a
     end
-    DB[("PostgreSQL on Supabase<br/>9 tables + sessions")]:::code
+    DB[("PostgreSQL on Supabase<br/>9 tables + sessions;<br/>places with an optional<br/>position (ELS-80)")]:::code
     RS["Station streams<br/>(audio + ICY metadata)"]:::externe
     RB["Radio Browser<br/>directory"]:::externe
 
@@ -63,7 +84,7 @@ flowchart LR
     W --- L25a["Player (ELS-25): one audio element,<br/>stream read directly, next station<br/>from the entry list, outage detection,<br/>lock-screen controls, keep a moment<br/>even without an account"]:::code
     T71b -- "reads now-playing titles" --> RS
     RC -- "copies stations<br/>(nightly sync later)" --> RB
-    E28a["End-to-end tests (ELS-28): Playwright<br/>drives Chromium on a phone screen,<br/>API on a throwaway schema, security<br/>tests, HTML report published by CI"]:::code
+    E28a["End-to-end tests (ELS-28): Playwright<br/>drives Chromium on a phone screen<br/>and a desktop screen, API on a<br/>throwaway schema, security tests,<br/>HTML report published by CI"]:::code
     E28a -. "drives, like a listener" .-> W
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
@@ -71,7 +92,21 @@ flowchart LR
     classDef externe fill:#ffffff,stroke:#333333,stroke-dasharray:4 3,color:#000
 ```
 
-Green blocks are built (the layers are in place with `GET /api/health`, the database schema with 9 application tables plus sessions, accounts: sign-up, log-in and log-out, with Argon2id password hashes and server-side sessions in an HttpOnly cookie, the station import from Radio Browser, which keeps only HTTPS streams, the moments API: keep, list and delete your own moments, with the title kept only if read less than 5 minutes ago and the local time computed from the place's time zone, and the interface's base: navigation, a mobile-first layout with a desktop version from 1024 px (side menu, two columns, play bar at the bottom), the sign-up screen with its unticked consent box, the log-in and account screens, the public places screen with each place's local time and the live board, which shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable"; entry by theme: the closed list of 11 themes, filled from each station's Radio Browser tags at import, the themes and theme screens, and an honest message with a neighbor theme when a theme is empty; the player: one audio element shared by every screen, which reads the station's HTTPS stream directly, never through the API, starts only after a tap, moves to the next station of the place or theme you came from, explains a broken stream and offers the next station, shows the station on the phone's lock screen, polls the now-playing title every 30 seconds while playing, and keeps a moment, even without an account: the moment waits in the browser tab while you sign up, then is saved without retyping anything; the private passport: a member's moments grouped by country with one SQL `GROUP BY`, the moments of one country, all moments, and deleting a moment after confirmation), blue ones are decided but not built yet. The data model (conceptual and logical models, data dictionary) is in [`docs/donnees.md`](docs/donnees.md) (in French). Four views (business, functional, application, infrastructure), the status of each block (built, decided, still open) and the request walkthroughs are in [`docs/architecture.md`](docs/architecture.md) (in French). It is updated in every pull request that changes the architecture.
+Green blocks are built, blue ones are decided but not built yet. Built so far:
+
+- **Layers** in place, with `GET /api/health`.
+- **Database**: 9 application tables plus sessions, in four SQL migrations; the fourth adds each place's optional position (latitude, longitude), which places its antenna on the map (ELS-80).
+- **Accounts**: sign-up, log-in and log-out, with Argon2id password hashes and server-side sessions in an HttpOnly cookie.
+- **Station import** from Radio Browser, which keeps only HTTPS streams.
+- **Moments API**: keep, list and delete your own moments; the title is kept only if read less than 5 minutes ago, and the local time is computed from the place's time zone.
+- **Interface base**: navigation, a mobile-first layout with a desktop version from 1024 px (side menu, two columns, play bar at the bottom), the sign-up screen with its unticked consent box, the log-in and account screens.
+- **Places and live board**, public: each place's local time; the live board shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable". On a computer, the places page is the world map with one antenna per place, placed with the same projection as the map drawing, a place menu, a station menu, "Listen" and "Surprise me" (ELS-80).
+- **Entry by theme**: the closed list of 11 themes, filled from each station's Radio Browser tags at import, the themes and theme screens, and an honest message with a neighbor theme when a theme is empty.
+- **Player**: one audio element shared by every screen, which reads the station's HTTPS stream directly, never through the API, starts only after a tap or a click, moves to the next station of the place or theme you came from, explains a broken stream and offers the next station, shows the station on the phone's lock screen, and polls the now-playing title every 30 seconds while playing.
+- **Keep a moment, even without an account**: the moment waits in the browser tab while you sign up, then is saved without retyping anything.
+- **Private passport**: a member's moments grouped by country with one SQL `GROUP BY`, the moments of one country, all moments, and deleting a moment after confirmation.
+
+The data model (conceptual and logical models, data dictionary) is in [`docs/donnees.md`](docs/donnees.md) (in French). Four views (business, functional, application, infrastructure), the status of each block (built, decided, still open) and the request walkthroughs are in [`docs/architecture.md`](docs/architecture.md) (in French). It is updated in every pull request that changes the architecture.
 
 Every API route is described in an OpenAPI 3.1 document written by hand, [`api/openapi.yaml`](api/openapi.yaml), readable on a Swagger UI page served by the API itself: <http://localhost:5173/api/docs/> locally, <https://elsewhere-web-ifej.onrender.com/api/docs/> in preproduction (raw document at `/api/openapi.json`). Tests fail if a route is added without being documented, or the other way round (ELS-29, [ADR-0014](docs/adr/0014-documentation-openapi-ecrite-a-la-main-et-verifiee-par-les-tests.md), in French).
 
@@ -81,7 +116,7 @@ The now-playing title is built in the API (ELS-71): while someone listens to a s
 
 - One Linear ticket, one short-lived branch, one pull request; `main` is protected
 - Conventions for naming, commits, pull requests and the Definition of Done in [`CONTRIBUTING.md`](CONTRIBUTING.md)
-- Instructions for AI coding agents in [`CLAUDE.md`](CLAUDE.md), with project skills in [`.claude/skills/`](.claude/skills/): implementing a user story, reviewing before a pull request, closing a work session
+- Instructions for AI coding agents in [`CLAUDE.md`](CLAUDE.md), with project skills in [`.claude/skills/`](.claude/skills/): explaining validated code in Notion, closing a work session
 - Code names in English, code comments in French
 
 ## Repository layout
@@ -94,8 +129,6 @@ The now-playing title is built in the API (ELS-71): while someone listens to a s
 | `prototype/` | Static graphic prototype (HTML, CSS, JavaScript) |
 | `docs/` | Tests, decisions, mockups and the [work environment](docs/els-11-environnement.md) |
 | `scripts/` | Rerunnable test scripts |
-
-The application is being built ticket by ticket: for now, the API answers a health check, handles accounts and serves the places and their live board, lets a member keep, list and delete their moments, and the interface lets you browse places without an account, sign up, log in and log out. It also lists the themes and the stations of each theme, plays a station from a place or a theme, moves to the next one, and keeps a moment, with an account created on the way if needed, and shows a member's private passport: their moments grouped by country, newest first.
 
 ## Try it
 

@@ -1,8 +1,8 @@
 # Données d'Elsewhere : MCD, MLD et dictionnaire
 
-État au 28 novembre 2026 (ELS-24). Ce document décrit la base PostgreSQL d'Elsewhere, du modèle conceptuel au script SQL. Il suit l'arbitrage du 11 novembre (ELS-63, `docs/prd.md` section 7) : **9 tables** pour le métier, dont deux liaisons plusieurs à plusieurs, plus une table technique, `sessions` (ELS-17).
+État au 29 novembre 2026 (ELS-80). Ce document décrit la base PostgreSQL d'Elsewhere, du modèle conceptuel au script SQL. Il suit l'arbitrage du 11 novembre (ELS-63, `docs/prd.md` section 7) : **9 tables** pour le métier, dont deux liaisons plusieurs à plusieurs, plus une table technique, `sessions` (ELS-17).
 
-Les scripts qui créent la base sont [`001_initial_schema.sql`](../api/src/db/migrations/001_initial_schema.sql) (les 9 tables) et [`002_sessions.sql`](../api/src/db/migrations/002_sessions.sql) (les sessions), dans `api/src/db/migrations/`. [`003_themes.sql`](../api/src/db/migrations/003_themes.sql) remplit la liste fermée des 11 thèmes (ELS-24). En cas d'écart, ce sont eux qui font foi, et ce document est corrigé.
+Les scripts qui créent la base sont [`001_initial_schema.sql`](../api/src/db/migrations/001_initial_schema.sql) (les 9 tables) et [`002_sessions.sql`](../api/src/db/migrations/002_sessions.sql) (les sessions), dans `api/src/db/migrations/`. [`003_themes.sql`](../api/src/db/migrations/003_themes.sql) remplit la liste fermée des 11 thèmes (ELS-24). [`004_place_positions.sql`](../api/src/db/migrations/004_place_positions.sql) ajoute la position des lieux, latitude et longitude, et la remplit pour les six lieux de départ (ELS-80, [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md)). En cas d'écart, ce sont eux qui font foi, et ce document est corrigé.
 
 ## Pourquoi ce document
 
@@ -18,7 +18,7 @@ Les rectangles sont les **entités** (ce qu'on retient), les ovales les **associ
 
 ```mermaid
 flowchart LR
-    LIEU["<b>LIEU</b><br/>nom<br/>pays<br/>fuseau horaire"]
+    LIEU["<b>LIEU</b><br/>nom<br/>pays<br/>fuseau horaire<br/>position (facultative)"]
     STATION["<b>STATION</b><br/>identifiant Radio Browser<br/>nom, URL du flux<br/>statut<br/>dernier titre lu, heure de lecture"]
     THEME["<b>THÈME</b><br/>nom, slug"]
     MEMBRE["<b>MEMBRE</b><br/>e-mail<br/>hash du mot de passe<br/>rôle<br/>date du consentement"]
@@ -52,6 +52,7 @@ flowchart LR
 **Règles de gestion** qui justifient ces cardinalités :
 
 - Une station se situe dans **un seul** lieu ; un lieu peut n'avoir aucune station en cache (`1,1` / `0,n`).
+- Un lieu peut avoir une **position** (latitude et longitude de son centre-ville), qui place son antenne sur la carte de la version ordinateur (ELS-80). Elle est facultative, mais jamais à moitié : les deux valeurs, ou aucune. Un lieu sans position reste dans les listes et les menus, sans antenne.
 - Une station a plusieurs thèmes, un thème couvre plusieurs stations (`0,n` des deux côtés : liaison plusieurs à plusieurs).
 - Un moment est gardé par **un seul** membre (`1,1`). Il concerne au plus une station et au plus un thème (`0,1`) : le lien peut disparaître si la station quitte le cache, ou si l'auditeur est entré par un lieu.
 - Une liste appartient à **un seul** membre (`1,1`) ; une liste contient plusieurs stations et une station peut être dans plusieurs listes.
@@ -70,7 +71,7 @@ Chaque entité devient une table. Une association `1,1` devient une **clé étra
 
 Notation : la clé primaire est **soulignée**, une clé étrangère est précédée de `#`.
 
-- **places** (<u>id</u>, name, country_code, country_name, timezone, created_at)
+- **places** (<u>id</u>, name, country_code, country_name, timezone, latitude, longitude, created_at)
 - **users** (<u>id</u>, email, password_hash, role, consent_at, created_at)
 - **stations** (<u>id</u>, external_id, #place_id, name, stream_url, homepage_url, status, status_changed_at, #status_changed_by, last_title, last_title_read_at, created_at, updated_at)
 - **themes** (<u>id</u>, slug, name)
@@ -105,6 +106,8 @@ erDiagram
         char country_code
         text country_name
         text timezone
+        numeric latitude
+        numeric longitude
     }
     users {
         integer id PK
@@ -173,7 +176,7 @@ erDiagram
 
 ## 3. Dictionnaire des données
 
-Types PostgreSQL utilisés : `integer` (entier), `text` (texte sans longueur imposée), `char(2)` (exactement 2 caractères), `uuid` (identifiant universel), `timestamptz` (instant précis, stocké en UTC), `timestamp` (date et heure sans fuseau).
+Types PostgreSQL utilisés : `integer` (entier), `numeric(p, d)` (nombre décimal exact : p chiffres en tout, dont d après la virgule), `text` (texte sans longueur imposée), `char(2)` (exactement 2 caractères), `uuid` (identifiant universel), `timestamptz` (instant précis, stocké en UTC), `timestamp` (date et heure sans fuseau).
 
 ### places : les lieux (F1)
 
@@ -184,6 +187,8 @@ Types PostgreSQL utilisés : `integer` (entier), `text` (texte sans longueur imp
 | country_code | char(2) | oui | deux majuscules (ISO 3166-1) | Code du pays (NG) |
 | country_name | text | oui | | Nom du pays (Nigeria) |
 | timezone | text | oui | nom IANA | Fuseau horaire (Africa/Lagos), pour l'heure locale |
+| latitude | numeric(4, 2) | non | de -90 à 90 ; vide si et seulement si longitude est vide | Latitude du centre-ville en degrés, deux décimales (6.45), source GeoNames (ELS-80). Vide : pas d'antenne sur la carte |
+| longitude | numeric(5, 2) | non | de -180 à 180 ; vide si et seulement si latitude est vide | Longitude du centre-ville en degrés, deux décimales (3.39) |
 | created_at | timestamptz | oui | par défaut : maintenant | Date d'ajout |
 
 ### users : les comptes (F4, C2)
@@ -307,7 +312,7 @@ Table technique, ajoutée par la migration 002 (ELS-17). Les choix sont expliqu�
 | une station | ses thèmes, ses places dans les listes et ses signalements sont effacés (`CASCADE`) ; les moments gardent leurs copies (`SET NULL`) | un souvenir ne disparaît pas avec le cache |
 | un lieu | refusée tant qu'il porte des stations (`RESTRICT`) | une station sans lieu n'aurait plus de sens |
 
-**Les règles vivent aussi dans la base.** Rôles, statuts et motifs sont des listes fermées (`CHECK`), l'unicité des e-mails et des noms de liste est garantie par des index uniques. L'API valide déjà les entrées (ELS-16), mais la base reste le dernier rempart : même une erreur de code ne peut pas y écrire une donnée incohérente.
+**Les règles vivent aussi dans la base.** Rôles, statuts et motifs sont des listes fermées (`CHECK`), une position de lieu reste dans ses bornes et n'est jamais à moitié remplie (`CHECK`, migration 004), l'unicité des e-mails et des noms de liste est garantie par des index uniques. L'API valide déjà les entrées (ELS-16), mais la base reste le dernier rempart : même une erreur de code ne peut pas y écrire une donnée incohérente.
 
 **Index.** PostgreSQL crée seul un index pour chaque clé primaire et chaque `UNIQUE`. Les autres servent les écrans les plus fréquents : stations d'un lieu (F1), stations d'un thème (F2), passeport d'un membre trié par date (F6), signalements d'une station (C9), sessions d'un membre (ménage des sessions expirées à chaque connexion).
 
@@ -322,3 +327,5 @@ cd api
 npm run db:migrate    # applique les migrations manquantes sur DATABASE_URL
 npm test              # crée un schéma jetable, y joue les migrations, puis l'efface
 ```
+
+**Migration 004 et la préproduction (ELS-80).** L'API joue les migrations à son démarrage (ADR-0003). La base de préproduction contient déjà les six lieux de départ : la migration ajoute les deux colonnes, puis remplit leur position par des `UPDATE … WHERE country_code = … AND name = …`. Sur une base vide (tests, nouvelle installation), ces `UPDATE` ne touchent rien, et c'est l'importation des stations qui écrit la position, lue dans `api/src/config/starting-places.js`. Un test vérifie que les deux sources donnent les mêmes valeurs.

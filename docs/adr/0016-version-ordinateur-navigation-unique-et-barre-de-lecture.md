@@ -1,6 +1,6 @@
 # ADR-0016 : sur ordinateur, les mêmes composants changent de forme par le CSS, au-delà de 1024 px : menu latéral, deux colonnes et barre de lecture en bas
 
-Date : 29 novembre 2026 (ELS-79). Statut : accepté.
+Date : 29 novembre 2026 (ELS-79). Statut : accepté. La page des lieux sur ordinateur a changé de forme avec l'[ADR-0017](0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) (ELS-80) : la carte n'est plus décorative (une antenne par lieu), et la liste laisse place aux menus « Lieu » et « Radio » et à « Surprends-moi ». La ligne « Lieux » du tableau du point 4 est remplacée par cette décision.
 
 ## Contexte
 
