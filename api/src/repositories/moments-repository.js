@@ -22,7 +22,7 @@
 // la convertirait en Date JavaScript dans le fuseau du serveur, ce qui la
 // fausserait : on la renvoie donc en texte, au format ISO sans fuseau
 // (2026-11-28T21:30:00), tel qu'on l'affichera.
-const PUBLIC_COLUMNS = `
+export const PUBLIC_COLUMNS = `
   id,
   station_id AS "stationId",
   theme_id AS "themeId",

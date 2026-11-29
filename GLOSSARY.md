@@ -28,7 +28,7 @@ Le vocabulaire du projet. Les termes sont en français ; la colonne « Dans le c
 | Consentement | `consent` (envoi), `consent_at` (base) | Accord que le nouveau membre donne lui-même, en cochant une case jamais pré-cochée, à la conservation de son e-mail, de la date de cet accord, puis de ses moments et de ses listes (C2). Sa date est prise par le serveur. Aucune question sur l'origine. |
 | Session | `session` | Connexion ouverte d'un membre sur un appareil, valable 30 jours. Le navigateur garde un jeton secret dans un cookie, la base n'en garde que l'empreinte. Se déconnecter la supprime. |
 | Moment | `moment` | Souvenir gardé par un membre pendant une écoute : station, lieu, heure locale, titre s'il était lisible, thème d'entrée. Il garde une copie de ces informations. |
-| Passeport | — | Les moments d'un membre rangés par pays, du plus récent au plus ancien (F6). |
+| Passeport | `passport` | Les moments d'un membre rangés par pays, du pays le plus récemment visité au plus ancien, puis du moment le plus récent au plus ancien dans chaque pays (F6). Privé : seul le membre le voit. Il n'a pas de table : il est calculé à chaque lecture à partir des moments (ADR-0012). |
 | Liste | `list` | Sélection personnelle et privée de stations faite par un membre (« Réveil »). |
 | Signalement | `report` | Message d'un membre qui indique qu'une station ne marche pas, avec un motif choisi dans une liste courte. |
 | Migration | `migrations/NNN_*.sql` | Fichier SQL numéroté qui fait évoluer la structure de la base ; appliqué une seule fois, jamais modifié ensuite. |

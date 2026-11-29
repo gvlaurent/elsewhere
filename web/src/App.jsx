@@ -15,6 +15,9 @@ import { PlacesPage } from './pages/PlacesPage.jsx'
 import { RegisterPage } from './pages/RegisterPage.jsx'
 import { ThemePage } from './pages/ThemePage.jsx'
 import { ThemesPage } from './pages/ThemesPage.jsx'
+import { MomentsPage } from './pages/MomentsPage.jsx'
+import { PassportCountryPage } from './pages/PassportCountryPage.jsx'
+import { PassportPage } from './pages/PassportPage.jsx'
 
 // Ne reçoit rien ; renvoie l'écran de l'adresse actuelle.
 function App() {
@@ -31,6 +34,11 @@ function App() {
         <Route path="themes" element={<ThemesPage />} />
         <Route path="themes/:slug" element={<ThemePage />} />
         <Route path="lecteur" element={<PlayerPage />} />
+        {/* Écrans privés de l'historique (F6, ELS-20) : sans compte, ils
+            invitent à se connecter (MembersOnly). */}
+        <Route path="passeport" element={<PassportPage />} />
+        <Route path="passeport/:countryCode" element={<PassportCountryPage />} />
+        <Route path="moments" element={<MomentsPage />} />
         {/* « * » attrape toute adresse qui n'a pas d'écran. */}
         <Route path="*" element={<NotFoundPage />} />
       </Route>

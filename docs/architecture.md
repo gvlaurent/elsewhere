@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -33,11 +33,13 @@ flowchart LR
     P1["Découvrir : par lieu ou par thème"]:::decide
     P2["Écouter une station, passer à la suivante"]:::code
     P3["Garder un moment<br/>(compte demandé ici seulement)"]:::code
-    P4["Retrouver : passeport, listes"]:::decide
+    P4["Retrouver : passeport par pays,<br/>mes moments (ELS-20)"]:::code
+    P20c["Retrouver : listes personnalisées (F8)"]:::decide
     P5["Maîtriser ses données : export, suppression"]:::decide
     P6["Administrateur : entretenir le catalogue des stations"]:::decide
 
     P1 --> P2 --> P3 --> P4 --> P5
+    P3 --> P20c --> P5
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
     classDef decide fill:#d0ebff,stroke:#1c7ed6,color:#000
@@ -50,11 +52,11 @@ Les fonctions de l'application, regroupées par grand domaine (les « quartiers 
 | Découverte | Écoute | Mémoire du membre | Identité et données personnelles | Catalogue et administration |
 | --- | --- | --- | --- | --- |
 | Lieux et heure locale (F1) | Lecture du flux (F3) | Moments horodatés (F5) | Compte et connexion (F4) | Cache des stations (F9) |
-| Tableau du direct (F1) | Radio suivante (F3) | Passeport par pays (F6) | Session, mot de passe oublié (C1) | Synchro nocturne (C10) |
+| Tableau du direct (F1) | Radio suivante (F3) | Passeport par pays (F6, ELS-20) | Session, mot de passe oublié (C1) | Synchro nocturne (C10) |
 | Thèmes (F2, ELS-24) | Titre en cours : jamais de faux titre | Listes personnalisées (F8) | Consentement à l'inscription (C2) | Masquer / réactiver (F10) |
 | | Signaler une station en panne (C8) | Raccourcis (F11) | Export et suppression (F7) | Rôles vérifiés par l'API |
 
-Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les lieux avec leur heure locale et le tableau du direct (F1) sont codés (ELS-23) ; le tableau montre le titre d'une station seulement s'il a été relevé il y a moins de 5 minutes, sinon « titre indisponible ». L'API des moments horodatés (F5) est codée (ELS-19) : garder, lister du plus récent au plus ancien, supprimer, chacun réservé à son propriétaire ; leurs écrans et le passeport (F6) viendront avec ELS-26, ELS-21 et ELS-20. L'entrée par thème (F2) est codée (ELS-24) : la liste fermée de 11 thèmes avec leur nombre de stations actives, la page des stations d'un thème, et un thème voisin proposé quand un thème est vide ; l'importation rattache les stations aux thèmes d'après leurs étiquettes Radio Browser. Le relevé du titre en cours (« jamais de faux titre ») est codé côté API (ELS-71) : pendant l'écoute, le lecteur demande le titre toutes les 30 secondes et l'API relit le flux de la station au plus une fois toutes les 25 secondes, avec une classification stricte. La lecture du flux et la radio suivante (F3) sont codées (ELS-25, ELS-65) : un lecteur unique, le son lu en direct sans relais, la radio suivante prise dans le lieu ou le thème d'entrée, le flux en panne expliqué, Media Session sur l'écran verrouillé ; le titre en cours vient de la route d'ELS-71. « Garder ce moment » est codé à l'écran (ELS-26), y compris sans compte. Les autres fonctions sont décidées, pas encore codées.
+Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les lieux avec leur heure locale et le tableau du direct (F1) sont codés (ELS-23) ; le tableau montre le titre d'une station seulement s'il a été relevé il y a moins de 5 minutes, sinon « titre indisponible ». L'API des moments horodatés (F5) est codée (ELS-19) : garder, lister du plus récent au plus ancien, supprimer, chacun réservé à son propriétaire. Le passeport par pays (F6) est codé (ELS-20, ELS-21 partie 2) : une requête groupée par pays sur les moments du membre, l'écran Passeport, l'écran d'un pays et « Mes moments », avec la suppression confirmée d'un moment. L'entrée par thème (F2) est codée (ELS-24) : la liste fermée de 11 thèmes avec leur nombre de stations actives, la page des stations d'un thème, et un thème voisin proposé quand un thème est vide ; l'importation rattache les stations aux thèmes d'après leurs étiquettes Radio Browser. Le relevé du titre en cours (« jamais de faux titre ») est codé côté API (ELS-71) : pendant l'écoute, le lecteur demande le titre toutes les 30 secondes et l'API relit le flux de la station au plus une fois toutes les 25 secondes, avec une classification stricte. La lecture du flux et la radio suivante (F3) sont codées (ELS-25, ELS-65) : un lecteur unique, le son lu en direct sans relais, la radio suivante prise dans le lieu ou le thème d'entrée, le flux en panne expliqué, Media Session sur l'écran verrouillé ; le titre en cours vient de la route d'ELS-71. « Garder ce moment » est codé à l'écran (ELS-26), y compris sans compte. Les autres fonctions sont décidées, pas encore codées.
 
 ## 3. Vue applicative : composants et flux
 
@@ -68,7 +70,7 @@ flowchart LR
         N1["Écrans codés : inscription<br/>avec consentement, connexion, compte"]:::code
         N1b["Écrans codés : lieux avec heure locale,<br/>tableau du direct (ELS-23)"]:::code
         N1c["Écrans codés : thèmes, stations d'un thème,<br/>thème vide et son voisin (ELS-24)"]:::code
-        N2["Écran : passeport<br/>(maquettes ELS-7)"]:::decide
+        P20a["Écrans codés : passeport, un pays,<br/>mes moments, suppression confirmée ;<br/>privés (ELS-20)"]:::code
         L25a["Écrans codés : lecteur, mini-lecteur,<br/>flux en panne, garder ce moment,<br/>y compris sans compte (ELS-25, ELS-26)"]:::code
         N3["Lecteur audio unique (contexte React) :<br/>lit le flux de la station, sans relais ;<br/>titre demandé toutes les 30 s ;<br/>Media Session (ELS-25, ELS-65)"]:::code
     end
@@ -83,7 +85,8 @@ flowchart LR
         A3e["Service des moments : garder, lister,<br/>supprimer ; accès propriétaire (404) ;<br/>titre de moins de 5 min et égal<br/>au titre vu (ELS-19, ELS-26)"]:::code
         A3c["Service d'importation des stations :<br/>HTTPS seulement, hors ligne et doublons<br/>écartés, lieu et thèmes depuis les<br/>étiquettes (ELS-22, ELS-24)"]:::code
         A3f["Service des thèmes : liste, stations,<br/>voisin si thème vide (ELS-24)"]:::code
-        A4["Accès aux données : SQL paramétré<br/>(comptes, sessions, lieux, stations,<br/>thèmes, moments, titre en cours)"]:::code
+        P20b["Service du passeport : pays groupés<br/>en SQL (GROUP BY), moments d'un pays ;<br/>404 si aucun moment (ELS-20)"]:::code
+        A4["Accès aux données : SQL paramétré<br/>(comptes, sessions, lieux, stations,<br/>thèmes, moments, passeport,<br/>titre en cours)"]:::code
         A4b["Client Radio Browser : serveurs par DNS,<br/>délai maximal (ELS-22)"]:::code
         A10["Commande npm run stations:import<br/>(ELS-22)"]:::code
         A1 --> A2 --> A3 --> A4
@@ -91,6 +94,7 @@ flowchart LR
         A2 --> A3d --> A4
         A2 --> A3e --> A4
         A2 --> A3f --> A4
+        A2 --> P20b --> A4
         A10 --> A3c --> A4
         A3c --> A4b
         A5["Middleware de session requireAuth :<br/>qui es-tu ? (401) ; essais limités (429)"]:::code
@@ -188,12 +192,16 @@ flowchart LR
 | `/themes` | Liste fermée des thèmes et nombre de radios | 03 |
 | `/themes/:slug` | Radios du thème, ou thème vide et voisin proposé | 04, 05 |
 | `/lecteur` | Lecteur : station, lieu et heure locale, titre et son âge ou « Titre indisponible », pause, radio suivante, flux en panne, garder ce moment ; sans radio, un lien vers les lieux (F3, F5) | 06, 07, 08 |
+| `/passeport` | Passeport : pays du membre et nombre de moments, privé ; lien « Tous mes moments » (F6, ELS-20) | 10 |
+| `/passeport/:countryCode` | Un pays : moments du plus récent au plus ancien, suppression confirmée ; pays absent (F6) | 11 |
+| `/moments` | Mes moments : tous les moments, du plus récent au plus ancien, suppression confirmée (F6) | 10, 11 |
 | toute autre | Page introuvable | |
 
 - **Qui est connecté** : au chargement, `AuthProvider` appelle `GET /api/auth/me` (200 : le membre ; 401 : personne). Le cookie de session est `HttpOnly` : seule l'API sait s'il est valide. Les écrans de compte affichent « Chargement… » jusqu'à la réponse, puis redirigent si besoin. Une réponse de `/me` arrivée après une connexion ou une inscription réussie est ignorée. L'onglet « Compte » mène au compte ou à la connexion selon la réponse.
 - **Les erreurs de l'API** sont placées par `forms/form-errors.js` : un champ fautif (400, ou 409 pour l'e-mail déjà inscrit) a son message sous le champ, relié par `aria-describedby`, et reçoit le focus ; les autres (401, 429, 500, réseau coupé) s'affichent en tête du formulaire, dans une zone `role="alert"` lue par les lecteurs d'écran. Les erreurs sont vidées à chaque envoi (une erreur identique est ainsi annoncée de nouveau), et celle d'un champ disparaît dès qu'on le modifie.
-- **Les écrans qui lisent l'API** (lieux, tableau du direct) passent par le crochet `useApiData` : « Chargement… » annoncé (`role="status"`), puis l'erreur avec un bouton « Réessayer », ou les données. Une réponse qui arrive après un changement de lieu est ignorée. Un lieu inconnu (404) affiche « Lieu introuvable » ; une adresse qui ne contient pas que des chiffres (`/lieux/abc`, `/lieux/..`) l'affiche aussi, sans même appeler l'API. L'écran garde toujours un titre `<h1>`, y compris pendant le chargement, et lui donne le focus à l'ouverture d'un lieu : le lecteur d'écran annonce le nouvel écran.
+- **Les écrans qui lisent l'API** (lieux, tableau du direct, passeport, un pays du passeport, mes moments) passent par le crochet `useApiData` ; les trois écrans privés l'appellent à travers `useMemberData`, qui confie un 401 à la garde `MembersOnly` : « Chargement… » annoncé (`role="status"`), puis l'erreur avec un bouton « Réessayer », ou les données. Une réponse qui arrive après un changement de lieu est ignorée. Un lieu inconnu (404) affiche « Lieu introuvable » ; une adresse qui ne contient pas que des chiffres (`/lieux/abc`, `/lieux/..`) l'affiche aussi, sans même appeler l'API. L'écran garde toujours un titre `<h1>`, y compris pendant le chargement, et lui donne le focus à l'ouverture d'un lieu : le lecteur d'écran annonce le nouvel écran.
 - **L'heure locale** est calculée par le navigateur avec `Intl.DateTimeFormat` et le fuseau IANA du lieu ; elle avance au début de chaque minute, sans rappeler l'API ([ADR-0007](adr/0007-lieux-et-tableau-du-direct.md)).
+- **Les écrans privés** (passeport, un pays, mes moments) passent par `MembersOnly` : sans compte, ils ne montrent rien de privé et n'appellent pas l'API ; un message (`SignInRequired`) invite à se connecter ou à créer un compte. Une session expirée (401), à l'ouverture comme pendant une suppression, mène au même message : l'écran ou la ligne le signale par `useSessionExpired`, et la garde remplace l'écran. Le jour « dernier le … » d'un pays est celui vécu sur place (`lastLocalTime`), comme l'heure des moments. L'écran d'un pays donne le focus à son titre à l'ouverture. Une même ligne de moment (`MomentRow`) sert aux deux listes : station, lieu, heure sur place recopiée telle que le serveur l'a calculée, titre ou « Titre indisponible », thème d'entrée. La suppression se confirme dans la ligne même, sans fenêtre du navigateur ([ADR-0012](adr/0012-passeport-calcule-a-la-lecture-par-group-by.md)).
 - **Le lecteur** (ELS-25, ELS-65, [ADR-0011](adr/0011-lecteur-unique-son-direct-et-moment-en-attente.md)) : `PlayerProvider`, placé dans `Layout`, garde la station en cours, la liste d'entrée et l'état (arrêt, chargement, lecture, pause, panne, son bloqué), et possède le seul élément `<audio>` de l'application. Chaque ligne de station a un bouton « Écouter … » ; le son ne démarre que dans le gestionnaire du toucher, et l'élément lit directement le flux HTTPS de la station. Le mini-lecteur s'affiche au-dessus des onglets ; l'écran `/lecteur` montre tout en grand.
 - **La radio suivante** est prise dans la liste d'entrée (les stations du lieu ou du thème d'où l'on a lancé la radio), en boucle, jamais ailleurs. **Un flux en panne** (erreur de l'élément audio, ou aucun son au bout de 10 secondes) affiche sa cause en mots simples, « Réessayer » et la radio suivante du même lieu ou thème. Un son bloqué par le navigateur affiche un bouton « Relancer le son ».
 - **Le titre en cours** est demandé à `GET /api/stations/:id/now-playing` (contrat commun, route codée par ELS-71) pendant la lecture seulement : dès que le son arrive, puis toutes les 30 secondes ; arrêt à la pause, au changement de radio et au démontage. Un appel en échec affiche « Titre indisponible », jamais l'ancien titre. Media Session montre le nom de la station et le titre seulement s'il est transmis, avec lecture, pause et radio suivante.
@@ -213,9 +221,10 @@ web/src/
 │   ├── places-api.js         lieux et tableau du direct (ELS-23)
 │   ├── places-api.test.js
 │   ├── themes-api.js         liste des thèmes et stations d'un thème (ELS-24)
+│   ├── passport-api.js       passeport et moments d'un pays (ELS-20)
 │   ├── stations-api.js       titre en cours d'une station, route du contrat d'ELS-71 (ELS-25)
 │   ├── stations-api.test.js
-│   ├── moments-api.js        garder un moment : station, slug du thème, titre vu (ELS-26)
+│   ├── moments-api.js        garder un moment (ELS-26), tous les moments, supprimer un moment (ELS-20)
 │   └── moments-api.test.js
 ├── auth/
 │   ├── auth-context.js       le contexte et le crochet useAuth()
@@ -224,7 +233,7 @@ web/src/
 ├── components/
 │   ├── Layout.jsx            mise en page commune : écran + barre d'onglets
 │   ├── Layout.test.jsx       onglets selon qui est connecté, page introuvable
-│   ├── TabBar.jsx            onglets Lieux, Thèmes et Compte
+│   ├── TabBar.jsx            onglets Lieux, Thèmes, Passeport et Compte
 │   ├── StationRow.jsx        ligne de station : nom, titre ou « Titre indisponible », lieu s'il est fourni, bouton de lecture
 │   ├── StationRow.test.jsx
 │   ├── PlayStationButton.jsx bouton « Écouter … » : lance la station avec la liste d'entrée (ELS-25)
@@ -237,7 +246,11 @@ web/src/
 │   ├── BackLink.jsx          « ← Retour »
 │   ├── TextField.jsx         champ accessible : étiquette, aide, erreur
 │   ├── FormAlert.jsx         erreur en tête de formulaire (role="alert")
-│   └── Icon.jsx              icônes SVG décoratives
+│   ├── Icon.jsx              icônes SVG décoratives
+│   ├── MembersOnly.jsx       garde des écrans privés : rien sans compte ni après un 401 (ELS-20)
+│   ├── SignInRequired.jsx    message « connectez-vous », liens connexion et inscription (ELS-20)
+│   ├── MomentRow.jsx         ligne de moment partagée, suppression confirmée (ELS-20)
+│   └── EmptyMoments.jsx      historique vide : comment le remplir (ELS-20)
 ├── forms/
 │   ├── form-errors.js        place une erreur de l'API sous son champ ou en tête ; focus sur le premier fautif
 │   └── use-form-errors.js    état des erreurs d'un formulaire : vider, afficher, retirer celle d'un champ modifié
@@ -258,6 +271,14 @@ web/src/
 │   ├── ThemePage.test.jsx    dont le thème vide et son voisin, preuve du ticket
 │   ├── theme-text.js         textes des thèmes : « 3 radios », « d'afrobeats », « à Accra et à Lagos »
 │   ├── theme-text.test.js
+│   ├── PassportPage.jsx      pays du passeport et nombre de moments (ELS-20)
+│   ├── PassportPage.test.jsx
+│   ├── PassportCountryPage.jsx   moments d'un pays, suppression confirmée (ELS-20)
+│   ├── PassportCountryPage.test.jsx
+│   ├── MomentsPage.jsx       tous les moments du membre (ELS-21 partie 2)
+│   ├── MomentsPage.test.jsx
+│   ├── passport-text.js      textes du passeport : « 3 moments »
+│   ├── passport-text.test.js
 │   ├── place-text.js         nom d'un lieu « Accra, Ghana », commun à la ligne de station, au lecteur et à Media Session
 │   ├── place-text.test.js
 │   ├── PlayerPage.jsx        écran Lecteur : station, heure locale, titre, pause, suivante, panne (ELS-25)
@@ -275,14 +296,21 @@ web/src/
 │   └── *.test.js             tests à côté de player-context, entry-list, use-now-playing, media-session, title-age et pending-moment ; PlayerProvider et use-keep-moment sont testés par les écrans (PlayerPage.test.jsx, KeepMomentPanel.test.jsx)
 ├── hooks/
 │   ├── use-api-data.js       crochet : chargement, erreur avec nouvel essai, données ; réponse en retard ignorée
-│   └── use-api-data.test.js
+│   ├── use-api-data.test.js
+│   ├── use-member-data.js    useApiData des écrans privés : un 401 part à MembersOnly (ELS-20)
+│   ├── use-session-expired.js   signal « session expirée » fourni par MembersOnly (ELS-20)
+│   └── use-removable-moments.js moments retirés de la liste après suppression (ELS-20)
 ├── time/
 │   ├── local-time.js         heure d'un fuseau IANA, « 21 h 58 »
 │   ├── local-time.test.js
 │   ├── place-summary.js      « 21 h 58 · 7 radios en direct », commun aux deux écrans
 │   ├── place-summary.test.js
 │   ├── use-current-minute.js crochet : l'instant présent, renouvelé chaque minute
-│   └── use-current-minute.test.js
+│   ├── use-current-minute.test.js
+│   ├── moment-time.js        heure et jour sur place d'un moment, « 28 novembre 2026 à 21 h 30 », sans fuseau (ELS-20)
+│   ├── moment-time.test.js
+│   ├── long-date.js          la seule date longue, « 28 novembre 2026 » (compte, moments)
+│   └── long-date.test.js
 ├── test-setup.js             préparation de Vitest (jsdom, nettoyage)
 └── test-utils.jsx            outils des tests : fausse API, application en mémoire
 ```
@@ -324,6 +352,8 @@ api/src/
 │   ├── moments-routes.test.js   les moments de bout en bout : 401, 400, 404, un membre B face aux moments de A
 │   ├── themes-routes.js      /api/themes : liste et stations d'un thème, publiques (ELS-24)
 │   ├── themes-routes.test.js thème vide et voisin, chaîne de voisins, 404, 400
+│   ├── passport-routes.js    /api/passport : pays et moments d'un pays (session exigée, ELS-20)
+│   ├── passport-routes.test.js   401, 400, 404, ordre des pays, un membre B face au passeport de A
 │   ├── stations-routes.js    /api/stations/:id/now-playing : titre en cours, publique (ELS-71)
 │   └── stations-routes.test.js  flux simulé : titre écrit, cache de 25 s, faux titre effacé, 404, 400
 ├── middlewares/
@@ -350,6 +380,7 @@ api/src/
 │   ├── places-controller.js  lieux et tableau du direct
 │   ├── moments-controller.js lit req.user, répond 201, 200 ou 204
 │   ├── themes-controller.js  liste des thèmes et stations d'un thème (ELS-24)
+│   ├── passport-controller.js   lit req.user, répond 200 (ELS-20)
 │   └── stations-controller.js   titre en cours d'une station (ELS-71)
 ├── services/
 │   ├── health-service.js
@@ -373,6 +404,8 @@ api/src/
 │   ├── theme-rules.test.js
 │   ├── themes-service.js     liste, stations actives, titres frais, voisin (ELS-24)
 │   ├── themes-service.test.js   base simulée : le compte par thème n'est lu que pour un thème vide
+│   ├── passport-service.js   passeport du membre, moments d'un pays ; 404 si aucun (ELS-20)
+│   ├── passport-service.test.js   sur des repositories simulés, sans base
 │   ├── title-classifier.js   « jamais de faux titre » à l'écriture : texte ICY → « Artiste – Titre » ou null (module pur, ELS-71)
 │   ├── title-classifier.test.js   chaque texte réel relevé par ELS-5
 │   ├── now-playing-service.js   titre en cours : cache de 25 s, lecture partagée, 10 lectures au plus, écriture (ELS-71)
@@ -397,7 +430,9 @@ api/src/
 │   ├── themes-repository.js     thèmes : compte et stations actives avec le fuseau de leur lieu, liens station ↔ thème (ELS-24), lire un thème par son slug (ELS-19, ELS-26)
 │   ├── themes-repository.test.js
 │   ├── moments-repository.js moments : créer (heure locale par AT TIME ZONE), lister, supprimer, toujours filtrés par membre
-│   └── moments-repository.test.js   dont l'heure d'été, l'accès d'un autre membre et la clé étrangère nommée
+│   ├── moments-repository.test.js   dont l'heure d'été, l'accès d'un autre membre et la clé étrangère nommée
+│   ├── passport-repository.js   passeport : pays groupés (GROUP BY), moments d'un pays, toujours filtrés par membre (ELS-20)
+│   └── passport-repository.test.js   ordre, nom le plus récent, passeport vide, un membre B face à A
 ├── db/
 │   ├── pool.js               connexion à PostgreSQL (réserve de connexions, TLS vérifié)
 │   ├── pool.test.js
@@ -548,7 +583,7 @@ Deux routes publiques (sans `requireAuth` : on écoute sans compte) servent la l
 
 ### Moments (ELS-19)
 
-Les moments (F5) sont codés dans l'API ; « Garder ce moment » est codé à l'écran Lecteur (ELS-26) ; « Mes moments » et le passeport viendront avec ELS-21 et ELS-20. Les choix sont expliqués dans l'[ADR-0009](adr/0009-moments-acces-proprietaire-et-valeurs-calculees-par-le-serveur.md).
+Les moments (F5) sont codés dans l'API ; « Garder ce moment » est codé à l'écran Lecteur (ELS-26) ; « Mes moments » et le passeport les affichent (ELS-20, ELS-21 partie 2, voir plus bas). Les choix sont expliqués dans l'[ADR-0009](adr/0009-moments-acces-proprietaire-et-valeurs-calculees-par-le-serveur.md).
 
 | Route | Middlewares | Réponse |
 | --- | --- | --- |
@@ -563,6 +598,22 @@ Un moment renvoyé : `id`, `stationId`, `themeId`, `stationName`, `placeName`, `
 - **Une station ou un thème supprimés entre leur lecture et l'enregistrement** (course rare) : la clé étrangère refuse le moment (code PostgreSQL 23503) et le service répond le même 404 qu'un identifiant inconnu, au lieu d'une erreur 500.
 - **Le thème d'entrée est reçu par son slug** (ELS-26) : forme vérifiée par la route, appartenance à la liste fermée de `config/themes.js` vérifiée par le service.
 - **Le navigateur envoie la station, le thème et le titre vu ; le serveur calcule le reste.** Les copies, le titre et l'instant sont pris par le serveur. Le titre gardé est le titre frais (`freshTitle` : moins de 5 minutes) **seulement s'il est égal au titre vu** (`seenTitle`, ce que l'écran affichait) ; sinon `null`. Le navigateur ne peut donc ni imposer un titre, ni se voir attribuer un morceau arrivé entre l'affichage et le toucher ([ADR-0011](adr/0011-lecteur-unique-son-direct-et-moment-en-attente.md)). L'heure locale est calculée par PostgreSQL avec le fuseau du lieu (`AT TIME ZONE`), heure d'été comprise.
+
+### Passeport (ELS-20)
+
+Le passeport (F6) range les moments du membre par pays. Il n'a pas de table : il est **calculé à chaque lecture** par une requête groupée sur `moments` (`GROUP BY country_code`), sur les seuls moments du membre connecté. Les choix sont expliqués dans l'[ADR-0012](adr/0012-passeport-calcule-a-la-lecture-par-group-by.md).
+
+| Route | Middlewares | Réponse |
+| --- | --- | --- |
+| `GET /api/passport` | `requireAuth` | 200 `{ countries: [{ countryCode, countryName, momentCount, lastKeptAt, lastLocalTime }] }`, du pays le plus récemment visité au plus ancien ; liste vide sans moment |
+| `GET /api/passport/:countryCode` | `requireAuth`, `validate` | 200 `{ country: { countryCode, countryName }, moments }`, moments du plus récent au plus ancien, au format de `GET /api/moments` ; 400 si le code n'a pas deux lettres ; 404 si le membre n'a **aucun moment** dans ce pays |
+
+- **Les noms de pays viennent des copies du moment**, jamais d'une jointure vers `stations` : un moment survit à sa station. Si le nom copié a changé d'un moment à l'autre, le pays garde une seule ligne, avec le nom du moment le plus récent.
+- **Le même 404 pour un pays inconnu et pour le pays d'un autre membre**, comme pour les moments (ADR-0009). Le filtre `user_id` est dans la requête SQL.
+- **`lastLocalTime`** est l'heure sur place du dernier moment du pays (texte sans fuseau, comme `localTime`) : l'écran en tire le jour vécu là-bas.
+- **Les colonnes d'un moment** sont importées de `moments-repository.js` (`PUBLIC_COLUMNS`), pas recopiées : un moment du passeport a exactement le format de `GET /api/moments`, ce que le test HTTP compare.
+- **Aucun index de plus** : `moments_user_id_kept_at_idx` (migration 001) sert le filtre par membre.
+- **Supprimer un moment** reste `DELETE /api/moments/:id` : le passeport est en lecture seule.
 
 ### Importation des stations (ELS-22)
 
