@@ -9,6 +9,7 @@ import { startApp, sendRequest } from '../start-app-for-tests.js';
 import { startTestDatabase, requiresDatabase } from '../db/start-database-for-tests.js';
 import { upsertPlace } from '../repositories/places-repository.js';
 import { upsertStations } from '../repositories/stations-repository.js';
+import { replaceStationThemes } from '../repositories/themes-repository.js';
 
 // Station minimale ; n donne un identifiant Radio Browser et un flux uniques.
 function station(n, name) {
@@ -177,4 +178,91 @@ test('GET /api/places/random refuse un paramètre inattendu (400)', requiresData
 
   assert.equal(response.status, 400);
   assert.equal(response.json.error.details[0].location, 'query');
+});
+
+// --- Filtre par thème : ?theme=<slug> (ELS-86, ADR-0021) ---
+
+// Range Radio Teranga (Dakar) dans le thème Jazz, et ajoute à Mexico une
+// station Salsa : Dakar a une radio Jazz, Mexico n'en a aucune.
+async function addThemes(db, mexico) {
+  await upsertStations(db, mexico.id, [station(9, 'Radio Centro')]);
+  await replaceStationThemes(db, [
+    { externalId: station(1).externalId, themeSlugs: ['jazz'] },
+    { externalId: station(9).externalId, themeSlugs: ['salsa'] },
+  ]);
+}
+
+test('GET /api/places?theme=jazz ne garde que les lieux qui ont une radio de ce thème, et ne compte qu\'elles', requiresDatabase, async (t) => {
+  const { db, url, dakar, mexico } = await startPlacesApi(t);
+  await addThemes(db, mexico);
+
+  const response = await sendRequest(url('/api/places?theme=jazz'));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(
+    response.json.places.map(({ id, stationCount }) => ({ id, stationCount })),
+    [{ id: dakar.id, stationCount: 1 }],
+  );
+});
+
+test('GET /api/places/:id/stations?theme=jazz ne garde que les radios du thème', requiresDatabase, async (t) => {
+  const { db, url, dakar, mexico } = await startPlacesApi(t);
+  await addThemes(db, mexico);
+
+  const jazz = await sendRequest(url(`/api/places/${dakar.id}/stations?theme=jazz`));
+  const salsa = await sendRequest(url(`/api/places/${dakar.id}/stations?theme=salsa`));
+
+  assert.equal(jazz.status, 200);
+  assert.equal(jazz.json.place.id, dakar.id);
+  assert.deepEqual(jazz.json.stations.map((one) => one.name), ['Radio Teranga']);
+  // Un lieu sans radio du thème : tableau vide, pas une erreur.
+  assert.equal(salsa.status, 200);
+  assert.deepEqual(salsa.json.stations, []);
+});
+
+test('GET /api/places/random?theme=salsa tire seulement une radio de ce thème', requiresDatabase, async (t) => {
+  const { db, url, mexico } = await startPlacesApi(t);
+  await addThemes(db, mexico);
+
+  for (let draw = 0; draw < 5; draw += 1) {
+    const response = await sendRequest(url('/api/places/random?theme=salsa'));
+    assert.equal(response.status, 200);
+    assert.equal(response.json.place.id, mexico.id);
+    assert.deepEqual(response.json.stations.map((one) => one.name), ['Radio Centro']);
+    assert.equal(response.json.stationId, response.json.stations[0].id);
+  }
+});
+
+test('?theme d\'un thème de la liste sans radio : listes vides, et 404 pour le tirage', requiresDatabase, async (t) => {
+  const { url } = await startPlacesApi(t);
+
+  const places = await sendRequest(url('/api/places?theme=fado'));
+  const draw = await sendRequest(url('/api/places/random?theme=fado'));
+
+  assert.equal(places.status, 200);
+  assert.deepEqual(places.json.places, []);
+  assert.equal(draw.status, 404);
+  assert.equal(draw.json.error.message, 'Aucune radio en direct pour l’instant');
+});
+
+test('?theme hors de la liste fermée : 404 « Thème introuvable » sur les trois routes', requiresDatabase, async (t) => {
+  const { url, dakar } = await startPlacesApi(t);
+
+  for (const path of ['/api/places', `/api/places/${dakar.id}/stations`, '/api/places/random']) {
+    const response = await sendRequest(url(`${path}?theme=polka`));
+    assert.equal(response.status, 404, path);
+    assert.deepEqual(response.json, { error: { message: 'Thème introuvable', details: [] } });
+  }
+});
+
+test('?theme mal formé, ou un autre paramètre : 400 sur les trois routes', requiresDatabase, async (t) => {
+  const { url, dakar } = await startPlacesApi(t);
+
+  for (const path of ['/api/places', `/api/places/${dakar.id}/stations`, '/api/places/random']) {
+    for (const query of ['theme=Jazz', "theme=jazz'%20OR%201=1", 'theme=', 'place=1']) {
+      const response = await sendRequest(url(`${path}?${query}`));
+      assert.equal(response.status, 400, `${path}?${query}`);
+      assert.equal(response.json.error.details[0].location, 'query');
+    }
+  }
 });

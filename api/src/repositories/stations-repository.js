@@ -61,19 +61,27 @@ export async function upsertStations(db, placeId, stations) {
 }
 
 // Stations actives d'un lieu, triées par nom (tableau du direct, F1).
-// Reçoit db et l'identifiant du lieu. Renvoie [{ id, name, streamUrl,
-// homepageUrl, lastTitle, lastTitleReadAt }] : le titre brut et l'heure de
+// Reçoit db, l'identifiant du lieu et, en option, { themeSlug } : avec un
+// thème, seules les stations de ce thème (filtre par thème, ELS-86).
+// Renvoie [{ id, name, streamUrl, homepageUrl, lastTitle, lastTitleReadAt }] : le titre brut et l'heure de
 // sa lecture, que le service filtre avec freshTitle (fresh-title.js). La
 // règle des 5 minutes n'est pas écrite ici, en SQL : elle n'existe qu'à un
 // seul endroit. Une station masquée par un admin n'est jamais renvoyée.
-export async function findActiveStationsByPlace(db, placeId) {
+export async function findActiveStationsByPlace(db, placeId, { themeSlug = null } = {}) {
   const { rows } = await db.query(
-    `SELECT id, name, stream_url AS "streamUrl", homepage_url AS "homepageUrl",
-            last_title AS "lastTitle", last_title_read_at AS "lastTitleReadAt"
-     FROM stations
-     WHERE place_id = $1 AND status = 'active'
-     ORDER BY name, id`,
-    [placeId],
+    // $2 vaut NULL sans thème : toutes les stations actives passent. Avec un
+    // thème, EXISTS ne garde que celles liées à ce thème (station_themes).
+    // $2::text : PostgreSQL doit connaître le type de $2 pour « IS NULL ».
+    `SELECT s.id, s.name, s.stream_url AS "streamUrl", s.homepage_url AS "homepageUrl",
+            s.last_title AS "lastTitle", s.last_title_read_at AS "lastTitleReadAt"
+     FROM stations s
+     WHERE s.place_id = $1 AND s.status = 'active'
+       AND ($2::text IS NULL OR EXISTS (
+         SELECT 1 FROM station_themes st JOIN themes t ON t.id = st.theme_id
+         WHERE st.station_id = s.id AND t.slug = $2
+       ))
+     ORDER BY s.name, s.id`,
+    [placeId, themeSlug],
   );
   return rows;
 }
