@@ -59,6 +59,7 @@ flowchart LR
     W --- E78r["Pixel-art look of the prototype<br/>(ELS-78): CSS variables, pixel world map<br/>from Natural Earth, pixel flags of<br/>each station's country, entry<br/>screen once per session on a phone"]:::code
     W --- R79r["Desktop layout (ELS-79): from 1024 px,<br/>the same tab bar becomes a side menu,<br/>the mini-player a full-width play bar,<br/>screens go two-column"]:::code
     W --- E80r["Desktop places page (ELS-80): pixel<br/>world map, place and station menus,<br/>Listen, Surprise me; entry screen<br/>on every visit"]:::code
+    W --- E85r["Pixel flags of every country (ELS-85):<br/>made from flag-icons (MIT) by a script,<br/>static files loaded on demand"]:::code
     E80r --- E70r["Dense map (ELS-70): one dot per grid cell,<br/>antenna on the chosen place and on hover;<br/>Surprise me draws from GET /api/places/random"]:::code
     subgraph API["API Express, in layers"]
         direction TB
@@ -178,6 +179,7 @@ How a change goes live on Render, how to check the live version (`cd e2e && npm 
 - **Positions of the six hand-picked places**: [GeoNames](https://www.geonames.org/), licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Country names in French**: the CLDR data shipped with Node.js (`Intl.DisplayNames`).
 - **Stations**: the [Radio Browser](https://www.radio-browser.info/) community directory.
+- **Pixel flags**: six are hand-drawn for Elsewhere; all the others are made from [flag-icons](https://github.com/lipis/flag-icons) 7.6.0, Copyright (c) 2013 Panayiotis Lipiridis, under the [MIT License](https://opensource.org/license/mit) (full text in [`web/public/flags/LICENSE`](web/public/flags/LICENSE)). How they are made: [ADR-0020](docs/adr/0020-drapeaux-en-pixels-de-tous-les-pays-tires-de-flag-icons.md) (in French).
 
 How the capitals are chosen (one per country, the source's own rule) is in [ADR-0019](docs/adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md) and [`docs/donnees.md`](docs/donnees.md) (in French).
 
