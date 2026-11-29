@@ -8,6 +8,7 @@ import { createMomentsRoutes } from './moments-routes.js';
 import { createThemesRoutes } from './themes-routes.js';
 import { createPassportRoutes } from './passport-routes.js';
 import { createStationsRoutes } from './stations-routes.js';
+import { createDocsRoutes } from './docs-routes.js';
 
 // Fabrique le routeur de l'API. Ne reçoit rien ; renvoie un routeur Express
 // neuf à chaque appel (voir createAuthRoutes).
@@ -21,6 +22,8 @@ export function createRoutes() {
   router.use('/themes', createThemesRoutes());
   router.use('/passport', createPassportRoutes());
   router.use('/stations', createStationsRoutes());
+  // Documentation de l'API (ELS-29) : /api/openapi.json et /api/docs/.
+  router.use(createDocsRoutes());
 
   return router;
 }

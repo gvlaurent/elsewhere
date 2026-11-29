@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -56,7 +56,7 @@ Les fonctions de l'application, regroupées par grand domaine (les « quartiers 
 | Thèmes (F2, ELS-24) | Titre en cours : jamais de faux titre | Listes personnalisées (F8) | Consentement à l'inscription (C2) | Masquer / réactiver (F10) |
 | | Signaler une station en panne (C8) | Raccourcis (F11) | Export et suppression (F7) | Rôles vérifiés par l'API |
 
-Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les lieux avec leur heure locale et le tableau du direct (F1) sont codés (ELS-23) ; le tableau montre le titre d'une station seulement s'il a été relevé il y a moins de 5 minutes, sinon « titre indisponible ». L'API des moments horodatés (F5) est codée (ELS-19) : garder, lister du plus récent au plus ancien, supprimer, chacun réservé à son propriétaire. Le passeport par pays (F6) est codé (ELS-20, ELS-21 partie 2) : une requête groupée par pays sur les moments du membre, l'écran Passeport, l'écran d'un pays et « Mes moments », avec la suppression confirmée d'un moment. L'entrée par thème (F2) est codée (ELS-24) : la liste fermée de 11 thèmes avec leur nombre de stations actives, la page des stations d'un thème, et un thème voisin proposé quand un thème est vide ; l'importation rattache les stations aux thèmes d'après leurs étiquettes Radio Browser. Le relevé du titre en cours (« jamais de faux titre ») est codé côté API (ELS-71) : pendant l'écoute, le lecteur demande le titre toutes les 30 secondes et l'API relit le flux de la station au plus une fois toutes les 25 secondes, avec une classification stricte. La lecture du flux et la radio suivante (F3) sont codées (ELS-25, ELS-65) : un lecteur unique, le son lu en direct sans relais, la radio suivante prise dans le lieu ou le thème d'entrée, le flux en panne expliqué, Media Session sur l'écran verrouillé ; le titre en cours vient de la route d'ELS-71. « Garder ce moment » est codé à l'écran (ELS-26), y compris sans compte. Les autres fonctions sont décidées, pas encore codées.
+Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les lieux avec leur heure locale et le tableau du direct (F1) sont codés (ELS-23) ; le tableau montre le titre d'une station seulement s'il a été relevé il y a moins de 5 minutes, sinon « titre indisponible ». L'API des moments horodatés (F5) est codée (ELS-19) : garder, lister du plus récent au plus ancien, supprimer, chacun réservé à son propriétaire. Le passeport par pays (F6) est codé (ELS-20, ELS-21 partie 2) : une requête groupée par pays sur les moments du membre, l'écran Passeport, l'écran d'un pays et « Mes moments », avec la suppression confirmée d'un moment. L'entrée par thème (F2) est codée (ELS-24) : la liste fermée de 11 thèmes avec leur nombre de stations actives, la page des stations d'un thème, et un thème voisin proposé quand un thème est vide ; l'importation rattache les stations aux thèmes d'après leurs étiquettes Radio Browser. Le relevé du titre en cours (« jamais de faux titre ») est codé côté API (ELS-71) : pendant l'écoute, le lecteur demande le titre toutes les 30 secondes et l'API relit le flux de la station au plus une fois toutes les 25 secondes, avec une classification stricte. La lecture du flux et la radio suivante (F3) sont codées (ELS-25, ELS-65) : un lecteur unique, le son lu en direct sans relais, la radio suivante prise dans le lieu ou le thème d'entrée, le flux en panne expliqué, Media Session sur l'écran verrouillé ; le titre en cours vient de la route d'ELS-71. « Garder ce moment » est codé à l'écran (ELS-26), y compris sans compte. L'API documentée (C12) est codée (ELS-29) : chaque route est décrite dans `api/openapi.yaml` et lisible sur la page `/api/docs/`. Les autres fonctions sont décidées, pas encore codées.
 
 ## 3. Vue applicative : composants et flux
 
@@ -105,6 +105,8 @@ flowchart LR
         T71a --> A6
         A7["Tâche nocturne de synchro<br/>(ELS-37, réutilise l'importation)"]:::decide
         A8["GET /api/health<br/>codée en couches (ELS-12)"]:::code
+        O29a["Documentation (C12, ELS-29) :<br/>openapi.yaml, GET /api/openapi.json,<br/>page Swagger UI /api/docs/ en lecture seule,<br/>comparée aux routes par les tests"]:::code
+        A1 -- "sert la documentation" --> O29a
     end
 
     DB[("PostgreSQL chez Supabase<br/>9 tables + sessions,<br/>migrations 001, 002 et 003")]:::code
@@ -355,7 +357,8 @@ api/src/
 │   ├── passport-routes.js    /api/passport : pays et moments d'un pays (session exigée, ELS-20)
 │   ├── passport-routes.test.js   401, 400, 404, ordre des pays, un membre B face au passeport de A
 │   ├── stations-routes.js    /api/stations/:id/now-playing : titre en cours, publique (ELS-71)
-│   └── stations-routes.test.js  flux simulé : titre écrit, cache de 25 s, faux titre effacé, 404, 400
+│   ├── stations-routes.test.js  flux simulé : titre écrit, cache de 25 s, faux titre effacé, 404, 400
+│   └── docs-routes.js        /api/openapi.json et la page /api/docs/ (Swagger UI), publiques (ELS-29)
 ├── middlewares/
 │   ├── validate.js           vérifie params, query et body avec un schéma Zod (400)
 │   ├── validate.test.js
@@ -370,6 +373,7 @@ api/src/
 │   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici ; pathId, l'identifiant d'une adresse (lieux, stations)
 │   ├── user-agent.js         nom envoyé aux services extérieurs (Radio Browser, serveurs de flux)
 │   ├── session.js            durée de la session, nom et options du cookie
+│   ├── openapi-document.js   lit api/openapi.yaml, la documentation de l'API (ELS-29)
 │   ├── starting-places.js    les 6 lieux de départ, leur fuseau et leurs alias (ELS-22)
 │   ├── starting-places.test.js
 │   ├── themes.js             les 11 thèmes : nom, étiquettes Radio Browser, voisin (ELS-24), figés en profondeur
@@ -381,7 +385,8 @@ api/src/
 │   ├── moments-controller.js lit req.user, répond 201, 200 ou 204
 │   ├── themes-controller.js  liste des thèmes et stations d'un thème (ELS-24)
 │   ├── passport-controller.js   lit req.user, répond 200 (ELS-20)
-│   └── stations-controller.js   titre en cours d'une station (ELS-71)
+│   ├── stations-controller.js   titre en cours d'une station (ELS-71)
+│   └── docs-controller.js    renvoie le document OpenAPI en JSON (ELS-29)
 ├── services/
 │   ├── health-service.js
 │   ├── health-service.test.js   test du service seul, sans serveur
@@ -447,6 +452,7 @@ api/src/
 │   ├── schema.test.js        les 10 tables et les contraintes du modèle
 │   └── start-database-for-tests.js  schéma jetable pour chaque fichier de test
 ├── app.test.js               l'application assemblée : santé, 404, 400, 413, 415
+├── openapi.test.js           la documentation face aux routes réelles, à requireAuth, au schéma OpenAPI et à Zod (ELS-29)
 └── start-app-for-tests.js    outils des tests (port libre, envoi de JSON et de cookies)
 ```
 
@@ -589,7 +595,7 @@ Les moments (F5) sont codés dans l'API ; « Garder ce moment » est codé à l'
 | --- | --- | --- |
 | `POST /api/moments` `{ stationId, themeSlug?, seenTitle? }` | `requireAuth`, `validate` | 201 `{ moment }` ; 400 si un champ a une mauvaise forme ; 404 si la station n'existe pas ou est masquée, ou si le thème n'est pas dans la liste fermée |
 | `GET /api/moments` | `requireAuth` | 200 `{ moments }` : ceux du membre connecté, du plus récent au plus ancien |
-| `DELETE /api/moments/:id` | `requireAuth`, `validate` | 204 ; 404 si le moment n'existe pas **ou appartient à un autre membre** |
+| `DELETE /api/moments/:id` | `requireAuth`, `validate` (id : chiffres seulement, entier positif, `pathId` depuis ELS-29) | 204 ; 404 si le moment n'existe pas **ou appartient à un autre membre** |
 
 Un moment renvoyé : `id`, `stationId`, `themeId`, `stationName`, `placeName`, `countryCode`, `countryName`, `themeName`, `trackTitle` (`null` = « titre indisponible »), `keptAt` (instant en UTC) et `localTime` (heure sur place, sans fuseau : `2026-11-28T21:30:00`). Jamais `user_id`.
 
@@ -730,6 +736,19 @@ sequenceDiagram
 - **Le serveur ne lit que l'adresse enregistrée en base**, en HTTPS, redirections comprises ; le navigateur n'envoie que l'identifiant.
 - **Un texte refusé ou absent efface l'ancien titre** : il ne survit pas à un relevé qui n'en trouve plus.
 - **Limites connues** : les flux HLS et OGG n'ont jamais de titre ; un faux titre de forme parfaite (épisode de feuilleton) peut passer ; des vrais titres sont refusés exprès (mot d'antenne, tiret collé, « Titre / Artiste »).
+
+### Documentation de l'API (C12, ELS-29)
+
+Chaque route est décrite dans `api/openapi.yaml`, un document OpenAPI 3.1 écrit à la main : paramètres, corps attendu, réponses et leurs exemples, tirés du code et des tests. Les choix sont expliqués dans l'[ADR-0014](adr/0014-documentation-openapi-ecrite-a-la-main-et-verifiee-par-les-tests.md).
+
+| Route | Middlewares | Réponse |
+| --- | --- | --- |
+| `GET /api/openapi.json` | | 200 : le document OpenAPI brut, en JSON |
+| `GET /api/docs/` | | 200 : la page Swagger UI, dont tous les fichiers sont servis par l'API ; `/api/docs` redirige (301) vers `/api/docs/` |
+
+- **Publique et en lecture seule**, en local (<http://localhost:5173/api/docs/>) comme en préproduction (<https://elsewhere-web-ifej.onrender.com/api/docs/>), où Render transmet `/api/*` à l'API.
+- **La documentation ne peut pas vieillir en silence** : `openapi.test.js` liste les routes montées dans l'application (méthode et chemin) et les compare au document dans les deux sens ; il vérifie aussi que le cookie de session est exigé exactement là où `requireAuth` est branché, que le document est un OpenAPI valide, et que les exemples des comptes et des moments passent la validation Zod (le 400 décrit est celui que l'API renvoie).
+- **Règle de travail** : une route ajoutée ou changée met à jour `api/openapi.yaml` dans la même pull request (`CONTRIBUTING.md`).
 
 ### Exemple réel : la route de santé
 
