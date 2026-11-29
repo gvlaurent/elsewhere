@@ -9,12 +9,15 @@
 // Règle du son (RGAA 4.10, et les navigateurs) : changer d'option dans un
 // menu ne lance jamais la radio. Au clavier, les flèches parcourent les
 // options une à une : un son à chaque flèche serait pénible. Seuls deux
-// clics lancent l'écoute : « Écouter » et « Surprends-moi ».
+// clics lancent l'écoute : « Écouter » et « Surprends-moi ». Dans les deux
+// cas, player.play() est appelé pendant le clic lui-même, sans rien
+// attendre : Safari (Mac et iPhone) bloque un son lancé après une attente.
+// C'est pourquoi « Surprends-moi » lit d'avance les radios des lieux.
 //
 // Les radios du lieu choisi viennent de la même route que le tableau du
 // direct (GET /api/places/:id/stations) : un titre n'y figure que s'il a été
 // lu il y a moins de 5 minutes. Jamais de faux titre.
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { getPlaceBoard } from '../api/places-api.js'
@@ -36,10 +39,70 @@ function loadBoard(placeId) {
   return getPlaceBoard(String(placeId))
 }
 
-// Reçoit l'état de la liste des lieux, lue par PlacesPage avec useApiData :
-// { status, places, error, retry }. Renvoie la page.
-export function PlacesDesktop({ status, places, error, retry }) {
-  const loadedPlaces = status === 'success' ? places : []
+// Une liste vide, toujours la même : tant que les lieux ne sont pas
+// chargés, la lecture d'avance de « Surprends-moi » ne repart pas à chaque
+// affichage (un nouveau [] serait une nouvelle liste pour React).
+const NO_PLACES = []
+
+// Lance une radio d'un lieu dans le lecteur commun, avec la liste d'entrée
+// du lieu : « Radio suivante » restera dans ce lieu, comme depuis le
+// tableau du direct. Partagée par « Écouter » et « Surprends-moi ». À
+// appeler pendant le clic. Reçoit le lecteur (usePlayer), le tableau du
+// direct du lieu ({ place, stations }) et l'identifiant de la radio ; ne
+// renvoie rien (rien ne se passe si la radio n'est pas dans le lieu).
+function playFromBoard(player, board, stationId) {
+  const entry = placeEntry(board.place, board.stations)
+  const playable = entry.stations.find((station) => station.id === stationId)
+  if (playable) player.play(playable, entry)
+}
+
+// Lit d'avance les radios de chaque lieu candidat de « Surprends-moi »
+// (surprisePlaces), toutes en même temps, dès que les lieux sont chargés :
+// ainsi le clic n'a plus rien à attendre avant de lancer le son. Reçoit
+// les lieux ; renvoie { status, boards } : status vaut 'loading', 'ready'
+// (lecture finie, boards : les tableaux du direct lus) ou 'error' (aucun
+// tableau n'a pu être lu). Un lieu dont la lecture échoue est seulement
+// écarté du tirage.
+function useSurpriseBoards(places) {
+  const [result, setResult] = useState({ places: null, status: 'loading', boards: [] })
+
+  useEffect(() => {
+    const candidates = surprisePlaces(places)
+    // Asynchrone : si les lieux changent avant les réponses, celles-ci
+    // sont ignorées. allSettled attend toutes les lectures, réussies ou non.
+    let isCurrent = true
+    Promise.allSettled(candidates.map((place) => getPlaceBoard(String(place.id)))).then((outcomes) => {
+      if (!isCurrent) return
+      const boards = outcomes.filter((outcome) => outcome.status === 'fulfilled').map((outcome) => outcome.value)
+      const failed = candidates.length > 0 && boards.length === 0
+      setResult({ places, status: failed ? 'error' : 'ready', boards })
+    })
+    return () => {
+      isCurrent = false
+    }
+  }, [places])
+
+  // Aucun lieu candidat : rien à lire, le tirage est prêt (il dira qu'il
+  // n'y a aucune radio).
+  if (surprisePlaces(places).length === 0) return { status: 'ready', boards: [] }
+  // La réponse porte sur une autre liste de lieux : on est en chargement.
+  if (result.places !== places) return { status: 'loading', boards: [] }
+  return result
+}
+
+// Ce que dit le bouton « Surprends-moi » quand il attend, par état de la
+// lecture d'avance (lié au bouton par aria-describedby).
+const SURPRISE_WAIT = {
+  loading: 'Préparation du tirage…',
+  error: 'Impossible de lire les radios des lieux. Rechargez la page pour réessayer.',
+}
+
+// Reçoit l'état de la liste des lieux, lue par PlacesPage avec useApiData
+// ({ status, places, error, retry }), et random, la fonction de tirage de
+// « Surprends-moi » (un nombre de 0 compris à 1 exclu) : Math.random par
+// défaut, une fonction simulée dans les tests. Renvoie la page.
+export function PlacesDesktop({ status, places, error, retry, random = Math.random }) {
+  const loadedPlaces = status === 'success' ? places : NO_PLACES
   const [placeId, setPlaceId] = useState(null)
   // La radio choisie dans le menu, ou null : on prend alors la première
   // radio du lieu (voir chosenStation).
@@ -47,24 +110,19 @@ export function PlacesDesktop({ status, places, error, retry }) {
   // Le message de « Surprends-moi » quand il n'a rien pu lancer.
   const [surpriseMessage, setSurpriseMessage] = useState(null)
   const board = useApiData(loadBoard, placeId)
+  const surpriseBoards = useSurpriseBoards(loadedPlaces)
   const player = usePlayer()
   const stationMenuRef = useRef(null)
-  // Le numéro du dernier tirage de « Surprends-moi » : un tirage plus
-  // ancien, dont la réponse arrive en retard, est ignoré.
-  const surpriseRef = useRef(0)
 
   const place = loadedPlaces.find((candidate) => candidate.id === placeId) ?? null
   const boardData = board.status === 'success' ? board.data : null
   const stations = boardData?.stations ?? []
   const chosenStation = stations.find((station) => station.id === stationId) ?? stations[0] ?? null
-  // La liste d'entrée du lecteur : les radios de ce lieu, dans l'ordre du
-  // menu. « Radio suivante » restera dans ce lieu, comme depuis le tableau.
-  const entry = useMemo(() => (boardData ? placeEntry(boardData.place, boardData.stations) : null), [boardData])
+  const isSurpriseReady = surpriseBoards.status === 'ready'
 
   // Choisit un lieu (menu « Lieu » ou antenne). Reçoit son identifiant, ou
   // null pour « aucun lieu ». La radio revient à la première du lieu.
   function choosePlace(id) {
-    surpriseRef.current += 1 // un tirage en cours ne doit plus rien changer
     setPlaceId(id)
     setStationId(null)
     setSurpriseMessage(null)
@@ -82,50 +140,26 @@ export function PlacesDesktop({ status, places, error, retry }) {
   // « Écouter » : lance la radio choisie dans le lecteur commun. Le son
   // démarre ici, pendant le clic, et nulle part ailleurs.
   function listen() {
-    const playable = entry?.stations.find((station) => station.id === chosenStation?.id)
-    if (playable) player.play(playable, entry)
+    if (boardData && chosenStation) playFromBoard(player, boardData, chosenStation.id)
   }
 
-  // « Surprends-moi » : tire un lieu qui a des radios, puis une de ses
-  // radios ; met les deux menus à jour et lance l'écoute, car ce clic est
-  // le geste de l'auditeur. Le hasard vient de Math.random, simulé dans les
-  // tests (le tirage lui-même est dans surprise.js).
-  async function surprise() {
-    const target = pickAtRandom(surprisePlaces(loadedPlaces), Math.random)
+  // « Surprends-moi » : tire un lieu parmi ceux dont les radios ont été lues
+  // d'avance, puis une de ses radios, met les deux menus à jour et lance
+  // l'écoute, car ce clic est le geste de l'auditeur. Tout est synchrone :
+  // play() part pendant le clic. Le tirage lui-même est dans surprise.js.
+  function surprise() {
+    // aria-disabled n'empêche pas le clic : on l'ignore ici.
+    if (!isSurpriseReady) return
+    const withStations = surpriseBoards.boards.filter((candidate) => candidate.stations.length > 0)
+    const target = pickAtRandom(withStations, random)
     if (!target) {
       setSurpriseMessage('Aucune radio n’est en direct pour l’instant.')
       return
     }
-    choosePlace(target.id)
-    const draw = surpriseRef.current
-    let targetBoard
-    try {
-      // Asynchrone : on lit les radios du lieu tiré. La même demande part
-      // aussi pour le menu « Radio » (useApiData) : une seconde lecture,
-      // légère, plutôt qu'un cache de plus.
-      targetBoard = await getPlaceBoard(String(target.id))
-    } catch {
-      if (draw === surpriseRef.current) setSurpriseMessage('Impossible de lire les radios de ce lieu. Réessayez.')
-      return
-    }
-    // L'auditeur a choisi autre chose pendant la lecture : on n'impose rien.
-    if (draw !== surpriseRef.current) return
-    const station = pickAtRandom(targetBoard.stations, Math.random)
-    if (!station) {
-      setSurpriseMessage('Aucune radio n’est en direct ici pour l’instant.')
-      return
-    }
+    const station = pickAtRandom(target.stations, random)
+    choosePlace(target.place.id)
     setStationId(station.id)
-    const targetEntry = placeEntry(targetBoard.place, targetBoard.stations)
-    // Asynchrone : le son démarre après la lecture des radios, et non
-    // pendant le clic lui-même. Les navigateurs d'ordinateur l'autorisent
-    // d'ordinaire, l'auditeur venant de cliquer sur la page. S'ils le
-    // refusaient, le lecteur afficherait « Son bloqué » et son bouton pour
-    // relancer (PlayerProvider).
-    player.play(
-      targetEntry.stations.find((candidate) => candidate.id === station.id),
-      targetEntry,
-    )
+    playFromBoard(player, target, station.id)
   }
 
   return (
@@ -185,10 +219,24 @@ export function PlacesDesktop({ status, places, error, retry }) {
                 <Icon name="play" size={18} />
                 Écouter
               </button>
-              <button type="button" className="button-secondary place-picker__surprise" onClick={surprise}>
+              {/* aria-disabled plutôt que disabled : le bouton reste
+                  atteignable au clavier, et sa raison d'attendre est lue
+                  avec lui (aria-describedby). */}
+              <button
+                type="button"
+                className="button-secondary place-picker__surprise"
+                aria-disabled={isSurpriseReady ? undefined : 'true'}
+                aria-describedby={isSurpriseReady ? undefined : 'surprise-wait'}
+                onClick={surprise}
+              >
                 <PixelDice />
                 Surprends-moi
               </button>
+              {!isSurpriseReady && (
+                <span id="surprise-wait" className="place-picker__wait">
+                  {SURPRISE_WAIT[surpriseBoards.status]}
+                </span>
+              )}
               {place && (
                 <Link to={`/lieux/${place.id}`} className="place-picker__board-link">
                   Voir tout le direct de {place.name}

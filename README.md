@@ -34,8 +34,7 @@ In the product requirements ([`docs/prd.md`](docs/prd.md), in French), not built
 - Password reset by e-mail, changing your e-mail or password
 - Exporting all your data in one file, and deleting your account with all its data
 - Shortcuts to the places and themes you already explored, and a "search this title" link to YouTube or Spotify
-- A place search, drawn in the mockups
-- A place guide (a chatbot that answers questions about a place), planned for the December 14 presentation
+- A place guide (a chatbot that answers questions about a place), set aside until after the first version (ELS-27)
 
 ## One product rule: never a fake title
 
@@ -57,7 +56,7 @@ The browser only talks to Elsewhere's own API, and only the API talks to the dat
 ```mermaid
 flowchart LR
     W["Interface<br/>React + Vite<br/>(sign-up, log-in, places<br/>with local time, live board,<br/>themes, passport, my moments;<br/>other screens next)"]:::code
-    W --- E78r["Pixel-art look of the prototype<br/>(ELS-78): CSS variables, pixel world map<br/>from Natural Earth, pixel flags of<br/>each station's country, entry<br/>screen once per session"]:::code
+    W --- E78r["Pixel-art look of the prototype<br/>(ELS-78): CSS variables, pixel world map<br/>from Natural Earth, pixel flags of<br/>each station's country, entry<br/>screen once per session on a phone"]:::code
     W --- R79r["Desktop layout (ELS-79): from 1024 px,<br/>the same tab bar becomes a side menu,<br/>the mini-player a full-width play bar,<br/>screens go two-column"]:::code
     W --- E80r["Desktop places page (ELS-80): pixel<br/>world map with one antenna per place,<br/>place and station menus, Listen,<br/>Surprise me; entry screen on every visit"]:::code
     subgraph API["API Express, in layers"]

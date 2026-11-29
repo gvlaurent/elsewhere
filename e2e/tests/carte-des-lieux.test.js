@@ -35,6 +35,13 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses antennes, l
   const radioMenu = page.getByRole('combobox', { name: 'Radio' });
   const bar = page.getByRole('region', { name: 'Mini-lecteur' });
 
+  // Ce test ne lit aucun titre : on coupe la demande du titre en cours.
+  // Sinon l'API relèverait en base le titre de la radio jouée (et
+  // « Surprends-moi » peut tomber sur n'importe laquelle), et un test lancé
+  // après, qui attend « Titre indisponible » sur une radio encore jamais
+  // écoutée (parcours-principal.test.js), échouerait selon le tirage.
+  await page.route('**/api/stations/*/now-playing', (route) => route.abort());
+
   await test.step('l’écran d’entrée s’affiche à « / », puis à chaque nouvelle ouverture par « / »', async () => {
     await page.goto('/');
     await passEntryScreen(page);
@@ -103,7 +110,10 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses antennes, l
 
   await test.step('« Surprends-moi » choisit un lieu et une radio, et lance l’écoute', async () => {
     const before = (await playedSources(page)).length;
-    await page.getByRole('button', { name: 'Surprends-moi' }).click();
+    // Le bouton attend la lecture d'avance des radios des lieux.
+    const surprise = page.getByRole('button', { name: 'Surprends-moi' });
+    await expect(surprise).not.toHaveAttribute('aria-disabled', 'true');
+    await surprise.click();
     await expect.poll(async () => (await playedSources(page)).length).toBe(before + 1);
     // Les deux menus montrent ce qui a été tiré, et la barre le joue.
     await expect(placeMenu.locator('option:checked')).not.toHaveText('Choisir un lieu');

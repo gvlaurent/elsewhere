@@ -30,7 +30,7 @@ export function PlacesMap({ places, selectedId, onChoose }) {
 
   return (
     <div className="places-map">
-      <WorldMap className="world-map--places" />
+      <WorldMap />
       {markers.length > 0 && (
         <ul className="places-map__antennas" aria-label="Lieux sur la carte">
           {markers.map((marker) => (

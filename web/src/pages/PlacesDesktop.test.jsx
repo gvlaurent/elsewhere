@@ -4,10 +4,14 @@
 // lien vers le tableau du direct). Changer d'option ne lance jamais le son :
 // seuls « Écouter » et « Surprends-moi » le lancent, au clic.
 // Sur téléphone, la page ne change pas (voir aussi PlacesPage.test.jsx).
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MiniPlayer } from '../components/MiniPlayer.jsx'
+import { PlayerProvider } from '../player/PlayerProvider.jsx'
 import { renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
+import { PlacesDesktop } from './PlacesDesktop.jsx'
 
 const DAKAR = {
   id: 1, name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar',
@@ -209,34 +213,83 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
   })
 })
 
+// Affiche la page des lieux d'ordinateur seule, avec le lecteur commun et
+// sa barre de lecture, et une fonction de tirage choisie par le test (le
+// paramètre random du composant). Reçoit les lieux et les nombres que le
+// tirage doit renvoyer, dans l'ordre ; renvoie la fonction de tirage
+// simulée, pour vérifier ses appels.
+function renderPlacesDesktop(places, draws) {
+  const random = vi.fn()
+  draws.forEach((value) => random.mockReturnValueOnce(value))
+  render(
+    <MemoryRouter initialEntries={['/lieux']}>
+      <PlayerProvider>
+        <PlacesDesktop status="success" places={places} error={null} retry={() => {}} random={random} />
+        <MiniPlayer />
+      </PlayerProvider>
+    </MemoryRouter>,
+  )
+  return random
+}
+
+const surpriseButton = () => screen.getByRole('button', { name: 'Surprends-moi' })
+
 describe('Page des lieux sur ordinateur : « Surprends-moi »', () => {
-  it('tire un lieu qui a des radios, puis une radio : les deux menus suivent et l’écoute démarre', async () => {
+  it('lit d’avance les radios des lieux : le bouton attend, avec la raison écrite', async () => {
+    let answer
+    const pending = new Promise((resolve) => {
+      answer = resolve
+    })
+    stubApi({ ...API, 'GET /places/2/stations': () => pending })
+    renderPlacesDesktop([DAKAR, LAGOS], [])
+
+    expect(surpriseButton()).toHaveAttribute('aria-disabled', 'true')
+    expect(surpriseButton()).toHaveAccessibleDescription('Préparation du tirage…')
+
+    await act(async () => answer(API['GET /places/2/stations']))
+    expect(surpriseButton()).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('tire un lieu, puis une radio, et lance l’écoute pendant le clic même, sans attente', async () => {
     const { play } = stubAudio()
-    const user = userEvent.setup()
-    await openDesktopPlaces()
-    // Tirage simulé : 0,5 parmi [Dakar, Lagos, Mexico] donne Lagos (le
-    // deuxième), puis 0,9 parmi [Cool FM, Beat FM] donne Beat FM.
-    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0.9)
+    stubApi(API)
+    // Tirage simulé : 0,5 parmi [Dakar, Lagos] donne Lagos (le deuxième),
+    // puis 0,9 parmi [Cool FM, Beat FM] donne Beat FM.
+    const random = renderPlacesDesktop([DAKAR, LAGOS], [0.5, 0.9])
+    await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
 
-    await user.click(screen.getByRole('button', { name: 'Surprends-moi' }))
-
-    expect(await screen.findByRole('region', { name: 'Mini-lecteur' })).toHaveTextContent('Beat FM')
-    expect(placeMenu()).toHaveDisplayValue('Lagos, Nigeria')
-    expect(radioMenu()).toHaveDisplayValue('Beat FM')
+    // fireEvent est synchrone : aucune promesse ne se règle entre le clic
+    // et la vérification. Safari exige que play() parte dans le geste.
+    fireEvent.click(surpriseButton())
     expect(play).toHaveBeenCalledTimes(1)
     expect(theAudio()).toHaveAttribute('src', 'https://flux.example/beat')
+    expect(random).toHaveBeenCalledTimes(2)
+
+    expect(placeMenu()).toHaveDisplayValue('Lagos, Nigeria')
+    expect(await screen.findByRole('region', { name: 'Mini-lecteur' })).toHaveTextContent('Beat FM')
+    await within(radioMenu()).findByRole('option', { name: 'Beat FM' })
+    expect(radioMenu()).toHaveDisplayValue('Beat FM')
   })
 
   it('sans aucune radio en direct, le dit au lieu de lancer quoi que ce soit', async () => {
     const { play } = stubAudio()
-    const user = userEvent.setup()
-    stubMedia({ desktop: true, finePointer: true })
-    stubApi({ 'GET /places': { status: 200, body: { places: [] } } })
-    renderApp('/lieux')
+    stubApi(API)
+    renderPlacesDesktop([], [0.3])
 
-    await user.click(await screen.findByRole('button', { name: 'Surprends-moi' }))
+    fireEvent.click(surpriseButton())
 
     expect(screen.getByRole('status')).toHaveTextContent('Aucune radio n’est en direct pour l’instant.')
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('si les radios des lieux n’ont pas pu être lues, le bouton reste en attente et le dit', async () => {
+    const { play } = stubAudio()
+    stubApi({ ...API, 'GET /places/1/stations': SERVER_ERROR, 'GET /places/2/stations': SERVER_ERROR })
+    renderPlacesDesktop([DAKAR, LAGOS], [0.5, 0.5])
+
+    expect(await screen.findByText('Impossible de lire les radios des lieux. Rechargez la page pour réessayer.')).toBeInTheDocument()
+    expect(surpriseButton()).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(surpriseButton())
     expect(play).not.toHaveBeenCalled()
   })
 

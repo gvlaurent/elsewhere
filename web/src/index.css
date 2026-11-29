@@ -1151,8 +1151,10 @@ html:has(.entry--leaving) {
    colonnes. En dessous, le téléphone d'ELS-78 ne change pas d'un pixel :
    les éléments ajoutés pour l'ordinateur y sont cachés (display: none, donc
    tus aussi par le lecteur d'écran), et les enveloppes de colonnes
-   (places-layout, split, player-layout, page-narrow) sont de simples blocs
-   sans marge ni bordure.
+   (split, player-layout, page-narrow) sont de simples blocs sans marge ni
+   bordure. La page des lieux, elle, change de forme par JavaScript sur
+   ordinateur (ELS-80) : voir le bloc à la fin du fichier ; son enveloppe
+   places-layout ne sert plus qu'au téléphone.
    ========================================================================== */
 
 /* Éléments propres à l'ordinateur, cachés sur téléphone. */
@@ -1539,7 +1541,7 @@ html:has(.entry--leaving) {
   image-rendering: pixelated;
 }
 
-/* La lumière en haut du mât (6 px sous le haut du bouton), qui pulse comme
+/* La lumière en haut du mât (7 px sous le haut du bouton), qui pulse comme
    celle de l'écran d'entrée. */
 .map-antenna__beacon {
   position: absolute;
@@ -1689,6 +1691,18 @@ html:has(.entry--leaving) {
   gap: 4px;
   min-height: 44px;
   margin-left: auto;
+}
+
+.place-picker__surprise[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* La raison pour laquelle « Surprends-moi » attend (lecture d'avance des
+   radios des lieux), écrite à côté du bouton. */
+.place-picker__wait {
+  color: var(--texte-secondaire);
+  font-size: 14px;
 }
 
 .place-picker__message {
