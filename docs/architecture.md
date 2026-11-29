@@ -78,6 +78,7 @@ flowchart LR
         E86a["Page Lieux, écran unique sur ordinateur<br/>(ELS-86) : bandeau de lecture complet,<br/>filtre Thème ; /lecteur et /lieux/:id<br/>ramènent à /lieux"]:::code
         E87a["Plus de page Thèmes sur ordinateur<br/>(ELS-87) : pas d'onglet, /themes et<br/>/themes/:slug → /lieux (thème choisi) ;<br/>moment gardé avec le thème du filtre"]:::code
         N3["Lecteur audio unique (contexte React) :<br/>lit le flux de la station, sans relais ;<br/>titre demandé toutes les 30 s ;<br/>Media Session (ELS-25, ELS-65)"]:::code
+        E80a --- E86a --- E87a
     end
 
     subgraph API["API Express : en couches"]
@@ -102,6 +103,7 @@ flowchart LR
         A2 --> A3d --> A4
         A3d --- E70b
         A3d --- E86b
+        E86a -. "?theme=" .-> E86b
         A2 --> A3e --> A4
         A2 --> A3f --> A4
         A2 --> P20b --> A4
