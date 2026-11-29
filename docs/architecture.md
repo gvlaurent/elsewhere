@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -195,6 +195,8 @@ e2e/
     ├── carte-des-lieux.test.js      1280 × 800 : entrée à chaque ouverture par « / », carte pleine largeur sans défiler, point et antenne de Lagos, menus, « Écouter », « Surprends-moi » (ELS-80, ELS-70)
     ├── icone-onglet.test.js         l'onglet déclare /favicon.svg, le logo d'Elsewhere et non celui de Vite (ELS-84)
     ├── carte-dense.test.js          1280 × 800 et 1440 × 900 : les 196 vrais lieux, aucun point qui en chevauche un autre, menu complet, ondes du lieu choisi (ELS-70, ELS-83)
+    ├── planche-drapeaux.test.js     les 249 drapeaux se chargent depuis /flags/ ; capture de la planche jointe au rapport (docs/images/els-85-planche-drapeaux.png, ELS-85)
+    ├── drapeaux.test.js             les 196 vrais lieux : un drapeau chargé pour chacun sur téléphone, moins de la moitié demandés à l'ouverture, antenne sans drapeau ; devant le menu « Lieu » et dans la bulle sur ordinateur (ELS-85)
     ├── securite-xss.test.js         textes piégés affichés comme du texte, sur chaque écran
     ├── securite-acces.test.js       sans compte : rien de privé ; un membre B face aux moments de A
     ├── securite-session.test.js     cookie HttpOnly, SameSite=Lax, Secure ; inutilisable après déconnexion
@@ -218,6 +220,7 @@ flowchart LR
     P --- E78b["PixelArt.jsx : carte du monde,<br/>antenne, logo, drapeaux<br/>en pixels (assets/pixel/, ELS-78)"]
     L --- R79b["≥ 1024 px (ELS-79) : TabBar devient<br/>le menu latéral, MiniPlayer la barre<br/>de lecture, écrans en deux colonnes"]
     P --- E80b["≥ 1024 px (ELS-80, useDesktop) :<br/>PlacesDesktop, carte (PlacesMap),<br/>menus, Surprends-moi"]
+    E78b --- E85a["Drapeaux de 249 pays (ELS-85) :<br/>public/flags/&lt;code&gt;.svg, chargés à la demande ;<br/>flag-codes.js dit lesquels existent"]
     E80b --- E70d["Carte dense (ELS-70) : un point par case<br/>(placeDots), ondes sur le lieu choisi<br/>et au survol, sans mât (ELS-83) ; tirage lu d'avance<br/>(GET /api/places/random)"]
     PL -- "flux audio en direct, sans relais" --> FX["Flux HTTPS des stations"]
     P -- "useAuth()" --> AP
@@ -225,7 +228,7 @@ flowchart LR
     C -- "HTTPS · JSON + cookie" --> API["API Express"]
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
-    class M,BR,AP,APP,L,P,C,PL,E78a,E78b,R79b,E80b,E70d code
+    class M,BR,AP,APP,L,P,C,PL,E78a,E78b,R79b,E80b,E70d,E85a code
 ```
 
 | Adresse | Écran | Maquette |
@@ -254,6 +257,7 @@ flowchart LR
 - **Le titre en cours** est demandé à `GET /api/stations/:id/now-playing` (contrat commun, route codée par ELS-71) pendant la lecture seulement : dès que le son arrive, puis toutes les 30 secondes ; arrêt à la pause, au changement de radio et au démontage. Un appel en échec affiche « Titre indisponible », jamais l'ancien titre. Media Session montre le nom de la station et le titre seulement s'il est transmis, avec lecture, pause et radio suivante.
 - **Garder ce moment** (ELS-26) : connecté, l'écran envoie `POST /api/moments` et annonce « Moment gardé » (`role="status"`). Sans compte, le moment attend dans `sessionStorage` et l'écran propose de créer un compte ou de se connecter ; après la réussite, l'interface ouvre le lecteur, qui envoie le moment sans ressaisie, l'efface et le confirme.
 - **L'habillage** (ELS-78, [ADR-0015](adr/0015-habillage-pixel-art-et-ecran-d-entree.md)) reprend le prototype en pixel art : ses couleurs, rayons, ombres et lueurs sont les variables CSS de `index.css` ; le bleu lumineux `--primaire-vif` est réservé aux formes, le texte bleu est `--primaire` (contrastes dans `docs/els-7-maquettes.md`). Les illustrations, toutes décoratives (`alt=""`), sont des composants de `components/PixelArt.jsx` : la carte du monde en pixels (lieux, lecteur), le drapeau en pixels du pays (`PixelFlag`, vignette des lieux, des stations, des moments et des pays du passeport ; la petite antenne pour un pays sans drapeau dessiné, jamais une image inventée d'un lieu), le logo en onde, et l'antenne sur son île recadrée du prototype. Le même logo en onde, sur un carré bleu nuit, est l'icône de l'onglet du navigateur (`web/public/favicon.svg`, ELS-84 ; elle remplace l'éclair de Vite laissé par le modèle de départ). Les SVG sont fabriqués par `web/scripts/build-pixel-art.js` à partir de Natural Earth (domaine public), versionnés, et le script n'est pas lancé au build.
+- **Les drapeaux de tous les pays** (ELS-85, [ADR-0020](adr/0020-drapeaux-en-pixels-de-tous-les-pays-tires-de-flag-icons.md), exception au gel) : 249 drapeaux en pixels (18 × 12), six dessinés à la main et les autres tirés de flag-icons 7.6.0 (licence MIT) par `web/scripts/build-pixel-flags.js` (rendu sans anticrénelage par `@resvg/resvg-js`, dépendance de développement, puis dans chaque case la couleur la plus fréquente, les couleurs rares d'un emblème pesant plus ; coins transparents du Népal gardés). Ce ne sont pas des imports : ce sont des fichiers statiques de `web/public/flags/`, servis à `/flags/<code>.svg` (`img-src 'self'`), avec leur `LICENSE`. `PixelFlag` lit la liste produite `components/flag-codes.js` pour savoir, sans requête, si un code a un drapeau ; seul un code de la liste devient une adresse, tout autre garde l'antenne. `loading="lazy"` : le navigateur ne demande que les drapeaux proches de l'écran. Sur ordinateur, le drapeau du lieu choisi est devant le menu « Lieu » (un `<select>` ne montre pas d'image) et la bulle d'un point de la carte montre le drapeau de chaque lieu.
 - **L'écran d'entrée** (ELS-78) : à `/`, `EntryRoute` le montre seulement si c'est la première adresse de l'application (clé `default` de React Router) et, sur téléphone, s'il n'a pas déjà été vu dans l'onglet (`sessionStorage`, `pages/entry-session.js`) ; sur ordinateur, il revient à chaque ouverture par `/` (ELS-80, la largeur étant lue à l'arrivée) ; sinon il redirige vers `/lieux`. Toute l'antenne est un bouton ; la sortie joue le zoom du prototype (un fondu si `prefers-reduced-motion`) et, à sa fin (`animationend`, repli de 1,5 s), ouvre `/lieux` en remplaçant `/` dans l'historique ; `Layout` joue l'arrivée puis efface l'état `fromEntry` de l'historique, pour qu'un rechargement ne la rejoue pas. Aucun son ne démarre.
 - **La mise en page responsive** (ELS-79, [ADR-0016](adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md)) : mobile d'abord, avec un seul point de rupture, `@media (min-width: 64rem)` (1024 px, en rem pour suivre le zoom : à 200 %, un écran de 1280 px reçoit la version téléphone). Au-delà, **les mêmes composants changent de forme par le CSS seulement** : `TabBar` devient le menu latéral, avec le logo et le nom en tête (une seule navigation dans la page) ; `MiniPlayer` devient la barre de lecture fixe en bas, sur toute la largeur, avec en plus le lieu de la station et « Radio suivante » (cachés sur téléphone) ; elle se cache sur l'écran Lecteur, comme le mini-lecteur. Le contenu est limité à 76 rem, les textes à 40 rem, et les écrans passent en deux colonnes grâce à des enveloppes sans effet sur téléphone : `places-layout` (remplacée sur ordinateur par la page de la carte d'ELS-80, ci-dessous), `split` (en-tête à gauche, stations à droite : tableau du direct, thème), `player-layout` (station à gauche ; titre, commandes et « Garder ce moment » à droite), grilles de cartes du passeport et des moments, colonne de 30 rem des formulaires (`page-narrow`). `Layout` place le menu avant le contenu, précédé d'un lien d'évitement « Aller au contenu » (RGAA 12.7) ; le téléphone est resté identique au pixel près. La consigne de l'écran d'entrée suit le pointeur (`hooks/use-fine-pointer.js`, `matchMedia`) : « Cliquez sur l'antenne » à la souris, « Touchez l'antenne » au doigt.
 - **La page des lieux sur ordinateur** (ELS-80, [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md)) : `PlacesPage` demande au crochet `useDesktop` (la même requête `(min-width: 64rem)` que le CSS, par `hooks/use-media-query.js`) s'il est sur ordinateur, et affiche alors `PlacesDesktop` ; le téléphone garde exactement sa page (comparé pixel par pixel). La carte du monde prend toute la largeur ; avec environ 200 lieux (ELS-70, [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)), `PlacesMap` y pose **un point-bouton par case de la grille** qui a des lieux (« Choisir Lagos, Nigeria », ou « … (et 1 autre lieu ici) »), au centre de la case, d'une case de large : deux points ne se chevauchent jamais (`map/map-markers.js`, `placeDots`, sur la grille partagée avec le script des dessins, `map/world-map-grid.js`). Le point du lieu choisi et celui du point survolé se remplissent et émettent des ondes animées, sans mât d'antenne depuis ELS-83 (elles laissent passer la souris vers les points voisins) ; la bulle (nom, heure locale de chaque lieu du point) s'ouvre au survol et se ferme avec Échap. Les points sont hors de l'ordre de tabulation : le menu « Lieu » est le chemin clavier (exception « équivalent » de WCAG 2.5.8). Sous la carte, « Lieux en direct » : deux `<select>`, « Lieu » (« Nigeria — Abuja », dans l'ordre de l'API : par pays en français) et « Radio » (les radios du lieu, lues sur `GET /api/places/:id/stations`, avec le titre seulement s'il est récent), « Écouter » (le seul, avec « Surprends-moi », à lancer le son : changer d'option ne le lance jamais), « Surprends-moi » (un tirage lu d'avance sur `GET /api/places/random` et renouvelé après chaque clic, pour que le son parte pendant le clic) et « Voir tout le direct de Lagos ». Un point choisit son premier lieu dans le menu et donne le focus au menu « Radio ».
@@ -264,7 +268,7 @@ web/src/
 ├── main.jsx                  point d'entrée : routeur, état de connexion, App
 ├── App.jsx                   la carte des écrans (adresse → écran)
 ├── index.css                 styles communs : variables (couleurs, rayons, ombres, lueurs) du prototype pixel art (ELS-78) ; bloc « Version ordinateur » au-delà de 64rem (ELS-79)
-├── assets/pixel/             illustrations versionnées (ELS-78) : world-map.svg, antenna.svg, wave-logo.svg et dice.svg (ELS-80 ; map-antenna.svg retiré par ELS-83), flags/co|gh|ng|pt|sn|tr.svg (faits par web/scripts/build-pixel-art.js) et antenna-island.webp (recadrée du prototype)
+├── assets/pixel/             illustrations versionnées (ELS-78) : world-map.svg, antenna.svg, wave-logo.svg et dice.svg (ELS-80 ; map-antenna.svg retiré par ELS-83), flags/co|gh|ng|pt|sn|tr.svg (faits par web/scripts/build-pixel-art.js, recopiés dans web/public/flags/ par build-pixel-flags.js, ELS-85) et antenna-island.webp (recadrée du prototype)
 ├── api/
 │   ├── api-client.js         le seul appel à fetch : /api, JSON, cookie, ApiError
 │   ├── api-client.test.js
@@ -301,9 +305,11 @@ web/src/
 │   ├── TextField.jsx         champ accessible : étiquette, aide, erreur
 │   ├── FormAlert.jsx         erreur en tête de formulaire (role="alert")
 │   ├── Icon.jsx              icônes SVG décoratives
-│   ├── PixelArt.jsx          illustrations en pixel art, décoratives : carte du monde, antenne, logo, drapeau d'un pays ou antenne de repli (ELS-78)
-│   ├── PixelArt.test.jsx     un drapeau pour chacun des six pays, l'antenne pour un code inconnu ou absent
-│   ├── PlacesMap.jsx         carte des lieux sur ordinateur : un point-bouton par case, ondes sur le lieu choisi et au survol (sans mât, ELS-83), bulle au survol (ELS-80, ELS-70)
+│   ├── PixelArt.jsx          illustrations en pixel art, décoratives : carte du monde, antenne, logo, drapeau d'un pays (/flags/<code>.svg, ELS-85) ou antenne de repli (ELS-78)
+│   ├── PixelArt.test.jsx     un code connu donne /flags/<code>.svg, chargé à la demande ; un code inconnu, mal formé ou absent donne l'antenne
+│   ├── flag-codes.js         FICHIER PRODUIT : les 249 codes pays qui ont un drapeau (web/scripts/build-pixel-flags.js, ELS-85)
+│   ├── flag-codes.test.js    chaque pays des lieux a son drapeau ; chaque code a son fichier, et la licence est à côté
+│   ├── PlacesMap.jsx         carte des lieux sur ordinateur : un point-bouton par case, ondes sur le lieu choisi et au survol (sans mât, ELS-83), bulle au survol avec le drapeau de chaque lieu (ELS-80, ELS-70, ELS-85)
 │   ├── MembersOnly.jsx       garde des écrans privés : rien sans compte ni après un 401 (ELS-20)
 │   ├── SessionLoadError.jsx  « Serveur injoignable » et « Réessayer » quand /me n'a pas répondu, sur LoadError (ELS-69)
 │   ├── SignInRequired.jsx    message « connectez-vous », liens connexion et inscription (ELS-20)
@@ -318,7 +324,7 @@ web/src/
 │   ├── entry-session.js      règle d'affichage de l'écran d'entrée (sessionStorage ; ordinateur à chaque fois, ELS-80)
 │   ├── PlacesPage.jsx        lieux en direct, heure locale (ELS-23) ; sur ordinateur, PlacesDesktop (ELS-80)
 │   ├── PlacesPage.test.jsx
-│   ├── PlacesDesktop.jsx     page des lieux sur ordinateur : carte, menus « Lieu » et « Radio », « Écouter », « Surprends-moi » (ELS-80)
+│   ├── PlacesDesktop.jsx     page des lieux sur ordinateur : carte, menus « Lieu » (drapeau du lieu choisi devant, ELS-85) et « Radio », « Écouter », « Surprends-moi » (ELS-80)
 │   ├── PlacesDesktop.test.jsx  points, ondes sans mât, bulle, menus et leurs états, 200 lieux, son seulement au clic, tirage lu d'avance et renouvelé, téléphone inchangé
 │   ├── PlaceBoardPage.jsx    tableau du direct d'un lieu (ELS-23)
 │   ├── PlaceBoardPage.test.jsx
@@ -387,6 +393,17 @@ web/src/
 │   └── long-date.test.js
 ├── test-setup.js             préparation de Vitest (jsdom, nettoyage)
 └── test-utils.jsx            outils des tests : fausse API (réponses lentes comprises), application en mémoire, matchMedia simulé (stubMedia, ELS-80)
+```
+
+Hors de `web/src/`, les dessins et leurs scripts (ELS-78, ELS-85) :
+
+```text
+web/
+├── public/flags/             249 drapeaux en pixels <code>.svg et LICENSE (flag-icons, MIT), servis tels quels à /flags/ (ELS-85, ADR-0020)
+└── scripts/
+    ├── build-pixel-art.js        carte du monde, antennes, logo, dé et six drapeaux dessinés à la main (ELS-78), lancé à la main
+    ├── build-pixel-flags.js      drapeaux de tous les pays tirés de flag-icons, liste des codes, licence (ELS-85), lancé à la main
+    └── build-pixel-flags.test.js sur un petit extrait : 18 × 12, une couleur par pixel, petit emblème gardé, coins transparents, six dessins jamais remplacés, régions écartées
 ```
 
 ## Les couches de l'API

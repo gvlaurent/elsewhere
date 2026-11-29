@@ -10,11 +10,15 @@
 //   logo en onde sur un carré bleu nuit (ELS-84) ;
 // - flags/<code>.svg : les drapeaux des six pays des lieux de départ
 //   (api/src/config/starting-places.js), en pixels, nommés par leur code
-//   ISO 3166-1 en minuscules (co, gh, ng, pt, sn, tr).
+//   ISO 3166-1 en minuscules (co, gh, ng, pt, sn, tr). L'interface ne les
+//   importe pas : web/scripts/build-pixel-flags.js les recopie tels quels
+//   dans web/public/flags/, avec les drapeaux des autres pays (ELS-85,
+//   ADR-0020). Après avoir changé un de ces six dessins, relancer
+//   build-pixel-flags.js, sinon l'interface garde l'ancien.
 //
 // Ce script n'est PAS lancé par « npm run build » : les SVG produits sont
-// versionnés dans le dépôt, et l'interface les importe comme des images.
-// On ne le relance que pour changer le dessin.
+// versionnés dans le dépôt, et l'interface importe les autres comme des
+// images. On ne le relance que pour changer le dessin.
 //
 // Source de la carte : le contour des terres « ne_110m_land » de Natural
 // Earth (https://www.naturalearthdata.com/), dans le domaine public.

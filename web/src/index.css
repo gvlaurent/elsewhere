@@ -1745,3 +1745,31 @@ html:has(.entry--leaving) {
     opacity: 0.35;
   }
 }
+
+/* ELS-85 (ADR-0020) : le drapeau du lieu choisi, posé juste devant le menu
+   « Lieu » (un <select> ne peut pas montrer d'image), et le petit drapeau
+   devant le nom de chaque lieu dans la bulle d'un point de la carte. */
+.place-picker__place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.place-picker__place .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.place-picker__place img {
+  flex: none;
+}
+
+.map-dot__tip-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-dot__tip-name img {
+  flex: none;
+}

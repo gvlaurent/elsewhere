@@ -66,9 +66,10 @@ const placeMenu = () => screen.getByRole('combobox', { name: 'Lieu' })
 const radioMenu = () => screen.getByRole('combobox', { name: 'Radio' })
 // Les animations de point affichées sur la carte (ondes autour du point
 // choisi ou survolé, décoratives, sans rôle). Depuis ELS-83, plus de mât :
-// aucune image dans les points.
+// aucune image dans le bouton d'un point (la bulle, elle, montre les
+// drapeaux, ELS-85).
 const signals = () => document.querySelectorAll('.map-dot__signal')
-const dotImages = () => document.querySelectorAll('.places-map__dots img')
+const dotImages = () => document.querySelectorAll('.map-dot__button img')
 
 afterEach(() => {
   vi.useRealTimers()
@@ -445,5 +446,60 @@ describe('Page des lieux sur ordinateur : « Surprends-moi »', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Choisir/ })).not.toBeInTheDocument()
     expect(drawRequests(fetchMock)).toHaveLength(0)
+  })
+})
+
+// ELS-85 (ADR-0020) : le drapeau en pixels devant les lieux, sur
+// ordinateur. Un <select> ne peut pas montrer d'image : le drapeau du lieu
+// choisi est posé juste devant le menu « Lieu ». La bulle d'un point montre
+// un petit drapeau devant le nom de chaque lieu. Tous décoratifs (alt="") :
+// le nom du pays est écrit à côté.
+describe('Page des lieux sur ordinateur : les drapeaux', () => {
+  // L'image posée devant le menu « Lieu ».
+  const placeMenuFlag = () => placeMenu().closest('.place-picker__place').querySelector('img')
+
+  it('le drapeau devant le menu « Lieu » suit le lieu choisi, et garde l’antenne tant qu’aucun n’est choisi', async () => {
+    const user = userEvent.setup()
+    await openDesktopPlaces()
+
+    expect(placeMenuFlag()).toHaveClass('pixel-antenna')
+
+    await user.selectOptions(placeMenu(), 'Nigeria — Lagos')
+    expect(placeMenuFlag()).toHaveAttribute('data-country-code', 'NG')
+    expect(placeMenuFlag()).toHaveAttribute('src', '/flags/ng.svg')
+    expect(placeMenuFlag()).toHaveAttribute('alt', '')
+
+    await user.selectOptions(placeMenu(), 'Mexique — Mexico')
+    expect(placeMenuFlag()).toHaveAttribute('data-country-code', 'MX')
+
+    // Le menu « Lieu » reste en texte, sans émoji.
+    expect(within(placeMenu()).getByRole('option', { name: 'Sénégal — Dakar' })).toBeInTheDocument()
+
+    // Un clic sur un point de la carte le met à jour aussi.
+    await user.click(screen.getByRole('button', { name: 'Choisir Dakar, Sénégal' }))
+    expect(placeMenuFlag()).toHaveAttribute('data-country-code', 'SN')
+  })
+
+  it('la bulle d’un point montre le drapeau de chaque lieu devant son nom', async () => {
+    const ikeja = { ...LAGOS, id: 4, name: 'Ikeja', latitude: 6.6, longitude: 3.35, stationCount: 1 }
+    const accra = {
+      ...LAGOS, id: 5, name: 'Accra', countryCode: 'GH', countryName: 'Ghana', latitude: 6.5, longitude: 3.4,
+    }
+    const user = userEvent.setup()
+    await openDesktopPlaces({ 'GET /places': { status: 200, body: { places: [DAKAR, LAGOS, ikeja, accra] } } })
+
+    await user.hover(screen.getByRole('button', { name: /^Choisir Lagos, Nigeria/ }))
+    const places = screen.getByRole('tooltip').querySelectorAll('.map-dot__tip-place')
+    expect([...places].map((place) => place.querySelector('.map-dot__tip-name').textContent)).toEqual([
+      'Lagos, Nigeria',
+      'Ikeja, Nigeria',
+      'Accra, Ghana',
+    ])
+    expect([...places].map((place) => place.querySelector('img').getAttribute('data-country-code'))).toEqual([
+      'NG',
+      'NG',
+      'GH',
+    ])
+    for (const flag of screen.getByRole('tooltip').querySelectorAll('img')) expect(flag).toHaveAttribute('alt', '')
   })
 })

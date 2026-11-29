@@ -26,7 +26,7 @@ import { Link } from 'react-router'
 import { getPlaceBoard, getRandomStation } from '../api/places-api.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
-import { PixelDice } from '../components/PixelArt.jsx'
+import { PixelDice, PixelFlag } from '../components/PixelArt.jsx'
 import { PlacesMap } from '../components/PlacesMap.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { placeEntry } from '../player/entry-list.js'
@@ -211,22 +211,30 @@ export function PlacesDesktop({ status, places, error, retry }) {
                 <label className="field-label" htmlFor="place-menu">
                   Lieu
                 </label>
-                <select
-                  id="place-menu"
-                  className="field-input"
-                  value={placeId ?? ''}
-                  onChange={(event) => choosePlace(event.target.value === '' ? null : Number(event.target.value))}
-                >
-                  <option value="">Choisir un lieu</option>
-                  {menuPlaces.map((candidate) => (
-                    // Le pays d'abord : la liste est triée par pays, et une
-                    // lettre tapée au clavier saute au premier pays qui
-                    // commence par elle.
-                    <option key={candidate.id} value={candidate.id}>
-                      {candidate.countryName} — {candidate.name}
-                    </option>
-                  ))}
-                </select>
+                {/* ELS-85 (ADR-0020) : un <select> ne peut pas montrer
+                    d'image, donc le drapeau du lieu choisi est posé juste
+                    devant le menu, qui reste en texte. Sans lieu choisi, la
+                    petite antenne. Décoratif : le pays est écrit dans le
+                    menu. */}
+                <div className="place-picker__place">
+                  <PixelFlag countryCode={place?.countryCode} size={36} />
+                  <select
+                    id="place-menu"
+                    className="field-input"
+                    value={placeId ?? ''}
+                    onChange={(event) => choosePlace(event.target.value === '' ? null : Number(event.target.value))}
+                  >
+                    <option value="">Choisir un lieu</option>
+                    {menuPlaces.map((candidate) => (
+                      // Le pays d'abord : la liste est triée par pays, et une
+                      // lettre tapée au clavier saute au premier pays qui
+                      // commence par elle.
+                      <option key={candidate.id} value={candidate.id}>
+                        {candidate.countryName} — {candidate.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div className="field">
                 <label className="field-label" htmlFor="station-menu">

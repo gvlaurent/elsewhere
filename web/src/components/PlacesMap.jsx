@@ -24,7 +24,7 @@ import { memo, useEffect, useMemo, useState } from 'react'
 import { placeDots } from '../map/map-markers.js'
 import { placeSummary } from '../time/place-summary.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
-import { WorldMap } from './PixelArt.jsx'
+import { PixelFlag, WorldMap } from './PixelArt.jsx'
 
 // Reçoit :
 // - places : les lieux de GET /api/places (avec latitude et longitude, ou
@@ -150,8 +150,9 @@ function MapSignal() {
   )
 }
 
-// La bulle d'un point : le nom de chaque lieu, son heure locale et son
-// nombre de radios. Reçoit les lieux du point ; renvoie la bulle.
+// La bulle d'un point : le drapeau et le nom de chaque lieu (drapeau
+// depuis ELS-85, décoratif), son heure locale et son nombre de radios.
+// Reçoit les lieux du point ; renvoie la bulle.
 // Elle n'existe que pendant le survol : l'heure de 200 lieux n'est pas
 // recalculée chaque minute pour rien.
 function DotTip({ places }) {
@@ -160,7 +161,10 @@ function DotTip({ places }) {
     <span role="tooltip" className="map-dot__tip">
       {places.map((place) => (
         <span key={place.id} className="map-dot__tip-place">
-          <span className="map-dot__tip-name">{placeLabel(place)}</span>
+          <span className="map-dot__tip-name">
+            <PixelFlag countryCode={place.countryCode} size={18} />
+            {placeLabel(place)}
+          </span>
           <span>{placeSummary(place, now)}</span>
         </span>
       ))}

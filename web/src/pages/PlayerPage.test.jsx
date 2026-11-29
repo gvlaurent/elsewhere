@@ -3,7 +3,7 @@
 // un thème, mini-lecteur, écran Lecteur, titre en cours, radio suivante,
 // flux en panne, son bloqué, Media Session, pause qui garde la source
 // (ELS-76). La route du titre en cours (ELS-71) est simulée.
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { STALL_TIMEOUT_MS } from '../player/PlayerProvider.jsx'
@@ -331,8 +331,14 @@ describe('Lecteur', () => {
     expect(session.metadata).toMatchObject({ title: 'Radio Teranga', artist: '', album: 'Dakar, Sénégal' })
 
     soundArrives()
-    await screen.findByText("Youssou N'Dour – Birima")
-    expect(session.metadata).toMatchObject({ title: 'Radio Teranga', artist: "Youssou N'Dour – Birima" })
+    // On attend la Media Session elle-même, pas le texte : le titre s'écrit
+    // au rendu, mais l'écran verrouillé est mis à jour dans un effet React
+    // (useEffect de PlayerProvider), qui passe juste après. Attendre le texte
+    // laissait parfois lire l'ancienne valeur (test instable en CI le
+    // 29/11/2026).
+    await waitFor(() =>
+      expect(session.metadata).toMatchObject({ title: 'Radio Teranga', artist: "Youssou N'Dour – Birima" }),
+    )
     expect(session.playbackState).toBe('playing')
 
     act(() => handlers.pause())
