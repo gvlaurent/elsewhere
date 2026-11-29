@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { Icon } from '../components/Icon.jsx'
 import { AntennaIsland } from '../components/PixelArt.jsx'
+import { useDesktop } from '../hooks/use-desktop.js'
 import { useFinePointer } from '../hooks/use-fine-pointer.js'
 import { markEntrySeen, shouldShowEntry } from './entry-session.js'
 
@@ -25,14 +26,17 @@ const EXIT_ANIMATIONS = ['entry-zoom-out', 'entry-fade-out']
 // Plus long que la plus longue sortie (0,9 s).
 const EXIT_FALLBACK_MS = 1500
 
-// L'élément d'adresse « / ». Ne reçoit rien ; renvoie l'écran d'entrée au
-// premier passage par « / » de la séance, sinon une redirection vers les
-// lieux (la règle est dans entry-session.js).
+// L'élément d'adresse « / ». Ne reçoit rien ; renvoie l'écran d'entrée à
+// l'ouverture d'Elsewhere par « / » (à chaque fois sur ordinateur, une fois
+// par séance sur téléphone), sinon une redirection vers les lieux (la règle
+// est dans entry-session.js).
 export function EntryRoute() {
   const location = useLocation()
-  // La décision est prise une seule fois, à l'arrivée sur « / » : l'écran
-  // ne disparaît pas tout seul quand markEntrySeen() l'a noté vu.
-  const [showEntry] = useState(() => shouldShowEntry(location.key))
+  const isDesktop = useDesktop()
+  // La décision est prise une seule fois, à l'arrivée sur « / », avec la
+  // largeur de ce moment-là : l'écran ne disparaît pas tout seul quand
+  // markEntrySeen() l'a noté vu, ni quand on redimensionne la fenêtre.
+  const [showEntry] = useState(() => shouldShowEntry(location.key, { isDesktop }))
   if (!showEntry) return <Navigate to="/lieux" replace />
   return <EntryPage />
 }

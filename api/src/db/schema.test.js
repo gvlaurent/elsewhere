@@ -1,6 +1,7 @@
 // Rôle : vérifie le schéma créé par les migrations (src/db/migrations/) :
 // les 10 tables existent, une migration n'est jamais appliquée deux fois, et
 // la base refuse elle-même les données qui violent les règles du modèle.
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runMigrations } from './migrate.js';
@@ -207,4 +208,77 @@ test('un moment survit à la disparition de sa station, grâce à ses copies', r
   assert.deepEqual(rows, [
     { station_id: null, station_name: 'Cool FM', track_title: 'Fela Kuti - Zombie' },
   ]);
+});
+
+// --- Position des lieux (migration 004, ELS-80, ADR-0017) ---
+
+// Les six lieux de départ, tels que l'import les a créés en préproduction
+// avant la migration 004 : sans position.
+const STARTING_PLACES_ROWS = `
+  ('Dakar', 'SN', 'Sénégal', 'Africa/Dakar'),
+  ('Lagos', 'NG', 'Nigeria', 'Africa/Lagos'),
+  ('Accra', 'GH', 'Ghana', 'Africa/Accra'),
+  ('Bogotá', 'CO', 'Colombie', 'America/Bogota'),
+  ('Istanbul', 'TR', 'Turquie', 'Europe/Istanbul'),
+  ('Lisbonne', 'PT', 'Portugal', 'Europe/Lisbon')`;
+
+test('la migration 004 remplit la position des six lieux déjà en base, et laisse les autres sans position', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  // On remet la base dans l'état d'avant 004 (les colonnes n'existent
+  // pas), avec les six lieux de la préproduction et un lieu inconnu de la
+  // migration, puis on rejoue son fichier tel quel.
+  await db.query('ALTER TABLE places DROP COLUMN latitude, DROP COLUMN longitude');
+  await db.query(`INSERT INTO places (name, country_code, country_name, timezone) VALUES ${STARTING_PLACES_ROWS},
+    ('Mexico', 'MX', 'Mexique', 'America/Mexico_City')`);
+  const sql = await readFile(new URL('./migrations/004_place_positions.sql', import.meta.url), 'utf8');
+
+  await db.query(sql);
+
+  // ::float8 : pg renvoie un numeric en texte, on le veut en nombre.
+  const { rows } = await db.query(
+    'SELECT name, latitude::float8 AS latitude, longitude::float8 AS longitude FROM places ORDER BY id',
+  );
+  assert.deepEqual(rows, [
+    { name: 'Dakar', latitude: 14.69, longitude: -17.44 },
+    { name: 'Lagos', latitude: 6.45, longitude: 3.39 },
+    { name: 'Accra', latitude: 5.56, longitude: -0.2 },
+    { name: 'Bogotá', latitude: 4.61, longitude: -74.08 },
+    { name: 'Istanbul', latitude: 41.01, longitude: 28.95 },
+    { name: 'Lisbonne', latitude: 38.73, longitude: -9.15 },
+    { name: 'Mexico', latitude: null, longitude: null },
+  ]);
+});
+
+test('un lieu peut être créé sans position (colonnes facultatives)', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  const { placeId } = await insertPlaceStationAndMember(db);
+
+  const { rows } = await db.query('SELECT latitude, longitude FROM places WHERE id = $1', [placeId]);
+
+  assert.deepEqual(rows, [{ latitude: null, longitude: null }]);
+});
+
+test('une latitude hors de -90 à 90, ou une longitude hors de -180 à 180, est refusée', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  const { placeId } = await insertPlaceStationAndMember(db);
+
+  for (const [latitude, longitude] of [[91, 3], [-90.01, 3], [6, 180.01], [6, -181]]) {
+    await assert.rejects(
+      db.query('UPDATE places SET latitude = $1, longitude = $2 WHERE id = $3', [latitude, longitude, placeId]),
+      { code: PG_ERROR.CHECK_VIOLATION },
+      `${latitude}, ${longitude}`,
+    );
+  }
+  // Les bornes elles-mêmes sont permises.
+  await db.query('UPDATE places SET latitude = -90, longitude = 180 WHERE id = $1', [placeId]);
+});
+
+test('une latitude sans longitude (ou l\'inverse) est refusée : une position est entière ou absente', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  const { placeId } = await insertPlaceStationAndMember(db);
+
+  await assert.rejects(
+    db.query('UPDATE places SET latitude = 6.45 WHERE id = $1', [placeId]),
+    { code: PG_ERROR.CHECK_VIOLATION },
+  );
 });

@@ -68,8 +68,14 @@ test('findPlacesWithActiveStations compte les stations actives, trie par nom et 
   const places = await findPlacesWithActiveStations(db);
 
   assert.deepEqual(places, [
-    { id: accra.id, name: 'Accra', countryCode: 'GH', countryName: 'Ghana', timezone: 'Africa/Accra', stationCount: 1 },
-    { id: lagosPlace.id, name: 'Lagos', countryCode: 'NG', countryName: 'Nigeria', timezone: 'Africa/Lagos', stationCount: 2 },
+    {
+      id: accra.id, name: 'Accra', countryCode: 'GH', countryName: 'Ghana', timezone: 'Africa/Accra',
+      latitude: null, longitude: null, stationCount: 1,
+    },
+    {
+      id: lagosPlace.id, name: 'Lagos', countryCode: 'NG', countryName: 'Nigeria', timezone: 'Africa/Lagos',
+      latitude: null, longitude: null, stationCount: 2,
+    },
   ]);
 });
 
@@ -79,4 +85,39 @@ test('findPlaceById renvoie le lieu, ou null s\'il n\'existe pas', requiresDatab
 
   assert.deepEqual(await findPlaceById(db, saved.id), { id: saved.id, ...lagos });
   assert.equal(await findPlaceById(db, saved.id + 1000), null);
+});
+
+// --- Position des lieux (ELS-80, ADR-0017) ---
+
+test('upsertPlace écrit la position du lieu, et la met à jour au passage suivant', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  const saved = await upsertPlace(db, { ...lagos, latitude: 6.4, longitude: 3.3 });
+
+  await upsertPlace(db, { ...lagos, latitude: 6.45, longitude: 3.39 });
+
+  const { rows } = await db.query(
+    'SELECT latitude::float8 AS latitude, longitude::float8 AS longitude FROM places WHERE id = $1',
+    [saved.id],
+  );
+  assert.deepEqual(rows, [{ latitude: 6.45, longitude: 3.39 }]);
+});
+
+test('findPlacesWithActiveStations renvoie la position en nombres, ou null pour un lieu sans position', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  const lagosPlace = await upsertPlace(db, { ...lagos, latitude: 6.45, longitude: 3.39 });
+  const mexico = await upsertPlace(db, {
+    name: 'Mexico', countryCode: 'MX', countryName: 'Mexique', timezone: 'America/Mexico_City',
+  });
+  await upsertStations(db, lagosPlace.id, [station(1, 'Cool FM')]);
+  await upsertStations(db, mexico.id, [station(2, 'Radio Centro')]);
+
+  const places = await findPlacesWithActiveStations(db);
+
+  assert.deepEqual(
+    places.map(({ name, latitude, longitude }) => ({ name, latitude, longitude })),
+    [
+      { name: 'Lagos', latitude: 6.45, longitude: 3.39 },
+      { name: 'Mexico', latitude: null, longitude: null },
+    ],
+  );
 });

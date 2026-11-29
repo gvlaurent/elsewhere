@@ -12,36 +12,46 @@ const COLUMNS = `
 
 // Crée un lieu, ou met à jour celui qui a déjà ce nom dans ce pays.
 // Reçoit db (le pool ou un client de transaction) et
-// { name, countryCode, countryName, timezone }.
+// { name, countryCode, countryName, timezone, latitude?, longitude? } :
+// la position est facultative (ELS-80) ; absente, elle est enregistrée vide
+// (NULL) et le lieu n'a pas d'antenne sur la carte.
 // Renvoie le lieu enregistré, avec son identifiant.
-export async function upsertPlace(db, { name, countryCode, countryName, timezone }) {
+export async function upsertPlace(db, { name, countryCode, countryName, timezone, latitude = null, longitude = null }) {
   const { rows } = await db.query(
     // ON CONFLICT (country_code, name) : s'appuie sur la contrainte UNIQUE
     // de la table (migration 001). Si le lieu existe, on met à jour son
-    // pays et son fuseau au lieu d'échouer. DO UPDATE (et non DO NOTHING)
-    // pour que RETURNING renvoie la ligne existante.
-    `INSERT INTO places (name, country_code, country_name, timezone)
-     VALUES ($1, $2, $3, $4)
+    // pays, son fuseau et sa position au lieu d'échouer. DO UPDATE (et non
+    // DO NOTHING) pour que RETURNING renvoie la ligne existante.
+    `INSERT INTO places (name, country_code, country_name, timezone, latitude, longitude)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (country_code, name) DO UPDATE
        SET country_name = EXCLUDED.country_name,
-           timezone = EXCLUDED.timezone
+           timezone = EXCLUDED.timezone,
+           latitude = EXCLUDED.latitude,
+           longitude = EXCLUDED.longitude
      RETURNING ${COLUMNS}`,
-    [name, countryCode, countryName, timezone],
+    [name, countryCode, countryName, timezone, latitude, longitude],
   );
   return rows[0];
 }
 
 // Liste les lieux qui ont au moins une station active, avec le nombre de
 // ces stations, triés par nom (écran des lieux, F1). Reçoit db. Renvoie
-// [{ id, name, countryCode, countryName, timezone, stationCount }].
+// [{ id, name, countryCode, countryName, timezone, latitude, longitude,
+// stationCount }] ; latitude et longitude valent null pour un lieu sans
+// position (ELS-80).
 export async function findPlacesWithActiveStations(db) {
   const { rows } = await db.query(
     // JOIN (et non LEFT JOIN) + filtre sur le statut : un lieu sans station
     // active n'a aucune ligne à joindre, il disparaît de lui-même.
     // count(*) renvoie un bigint, que pg transmet en texte : ::int le
     // ramène à un nombre JavaScript (il n'y a jamais 2 milliards de stations).
+    // De même, pg transmet un numeric en texte (« 6.45 ») pour ne rien
+    // perdre de sa précision : ::float8 le ramène à un nombre, sans perte
+    // pour deux décimales. NULL reste NULL (lieu sans position).
     `SELECT p.id, p.name, p.country_code AS "countryCode", p.country_name AS "countryName",
-            p.timezone, count(*)::int AS "stationCount"
+            p.timezone, p.latitude::float8 AS latitude, p.longitude::float8 AS longitude,
+            count(*)::int AS "stationCount"
      FROM places p
      JOIN stations s ON s.place_id = p.id AND s.status = 'active'
      GROUP BY p.id

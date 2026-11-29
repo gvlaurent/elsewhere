@@ -31,12 +31,17 @@ export const XSS = {
 //   transmet aucun titre lisible ;
 // - themes : les slugs de la liste fermée (config/themes.js de l'API)
 //   auxquels la station est rattachée.
+// latitude et longitude : la position du lieu (ELS-80), qui place son
+// antenne sur la carte de la version ordinateur ; absentes, pas d'antenne
+// (c'est le cas du lieu piégé, qui reste dans le menu « Lieu »).
 export const PLACES = [
   {
     name: 'Lagos',
     countryCode: 'NG',
     countryName: 'Nigeria',
     timezone: 'Africa/Lagos',
+    latitude: 6.45,
+    longitude: 3.39,
     stations: [
       {
         name: 'Lagos Groove',
@@ -63,6 +68,8 @@ export const PLACES = [
     countryCode: 'PT',
     countryName: 'Portugal',
     timezone: 'Europe/Lisbon',
+    latitude: 38.73,
+    longitude: -9.15,
     stations: [
       {
         name: 'Fado Alfama',

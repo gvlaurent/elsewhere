@@ -7,13 +7,17 @@
 //
 // Toutes ces images sont décoratives : elles ne portent aucune
 // information, donc alt="" (le lecteur d'écran les ignore). La carte du
-// monde, en particulier, ne montre pas où sont les radios.
+// monde elle-même ne dit pas où sont les radios : sur ordinateur, ce sont
+// les antennes posées dessus, de vrais boutons nommés (PlacesMap.jsx,
+// ELS-80), qui le disent.
 //
 // Vite transforme chaque import d'image en adresse : un fichier servi par
 // Elsewhere, ou une adresse « data: » pour un tout petit fichier. Les deux
 // sont permis par la politique de contenu (img-src 'self' data:).
 import antennaIslandUrl from '../assets/pixel/antenna-island.webp'
 import antennaUrl from '../assets/pixel/antenna.svg'
+import diceUrl from '../assets/pixel/dice.svg'
+import mapAntennaUrl from '../assets/pixel/map-antenna.svg'
 import waveLogoUrl from '../assets/pixel/wave-logo.svg'
 import worldMapUrl from '../assets/pixel/world-map.svg'
 import flagCoUrl from '../assets/pixel/flags/co.svg'
@@ -84,4 +88,19 @@ export function PixelFlag({ countryCode, size }) {
 // renvoie l'image.
 export function WaveLogo() {
   return <img src={waveLogoUrl} alt="" className="wave-logo" width="25" height="11" />
+}
+
+// Le mât en pixels d'une antenne posée sur la carte des lieux, sur
+// ordinateur (ELS-80, ADR-0017). Ne reçoit rien ; renvoie l'image (10 × 14
+// pixels, affichée au double). Décorative : le bouton qui l'entoure porte
+// le nom du lieu.
+export function MapAntennaMast() {
+  return <img src={mapAntennaUrl} alt="" className="map-antenna__mast" width="20" height="28" />
+}
+
+// Le dé en pixels du bouton « Surprends-moi » (ELS-80), comme sur le
+// prototype. Ne reçoit rien ; renvoie l'image (12 × 12 pixels, affichée au
+// double). Décorative : le texte du bouton suit.
+export function PixelDice() {
+  return <img src={diceUrl} alt="" className="pixel-dice" width="24" height="24" />
 }

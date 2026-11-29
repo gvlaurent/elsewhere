@@ -5,25 +5,32 @@
 //
 // La recherche d'un lieu de la maquette n'est pas codée : avec six lieux
 // de départ, la liste se lit d'un coup d'œil.
+//
+// Sur ordinateur (64rem de large et plus, ELS-80, ADR-0017), la page prend
+// une autre forme, dans PlacesDesktop.jsx : la carte du monde avec une
+// antenne par lieu, et des menus « Lieu » et « Radio » à la place de la
+// liste. Sur téléphone, rien ne change.
 import { Link } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { PixelFlag, WaveLogo, WorldMap } from '../components/PixelArt.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
+import { useDesktop } from '../hooks/use-desktop.js'
 import { placeSummary } from '../time/place-summary.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
+import { PlacesDesktop } from './PlacesDesktop.jsx'
 
-// Ne reçoit rien. Renvoie l'en-tête (logo en onde et carte du monde en
-// pixels, décoratifs, ELS-78), puis la liste des lieux, ou l'état du
-// chargement ou de l'erreur. Sur ordinateur (ELS-79), les deux passent en
-// colonnes (places-layout, index.css) : la carte en grand à gauche, la
-// liste à droite. Sur téléphone, l'enveloppe ne change rien. Sur
-// ordinateur, le titre « Elsewhere » n'est plus dessiné, car le menu
-// latéral le montre déjà, mais il reste le <h1> lu par les lecteurs
-// d'écran ; « Lieux en direct » prend la taille d'un titre de page.
+// Ne reçoit rien. Sur ordinateur, renvoie la page de PlacesDesktop.jsx,
+// avec la même liste des lieux. Sinon, renvoie l'en-tête (logo en onde et
+// carte du monde en pixels, décoratifs, ELS-78), puis la liste des lieux,
+// ou l'état du chargement ou de l'erreur.
 export function PlacesPage() {
   const { status, data: places, error, retry } = useApiData(getPlaces)
+  // La largeur est suivie : agrandir la fenêtre passe d'une forme à l'autre.
+  const isDesktop = useDesktop()
+
+  if (isDesktop) return <PlacesDesktop status={status} places={places} error={error} retry={retry} />
 
   return (
     <div className="places-layout">

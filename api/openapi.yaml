@@ -301,7 +301,11 @@ paths:
       tags: [Lieux]
       operationId: listPlaces
       summary: Lister les lieux
-      description: Les lieux qui ont au moins une station active, triés par nom.
+      description: >-
+        Les lieux qui ont au moins une station active, triés par nom, avec leur
+        position (latitude, longitude du centre-ville), ou null pour un lieu
+        sans position : sur ordinateur, elle place l'antenne du lieu sur la
+        carte du monde (ELS-80, ADR-0017).
       responses:
         '200':
           description: La liste des lieux.
@@ -322,6 +326,8 @@ paths:
                     countryCode: SN
                     countryName: Sénégal
                     timezone: Africa/Dakar
+                    latitude: 14.69
+                    longitude: -17.44
                     stationCount: 2
 
   /api/places/{id}/stations:
@@ -1003,8 +1009,18 @@ components:
       allOf:
         - $ref: '#/components/schemas/Place'
         - type: object
-          required: [stationCount]
+          required: [latitude, longitude, stationCount]
           properties:
+            latitude:
+              type: [number, 'null']
+              minimum: -90
+              maximum: 90
+              description: Latitude du centre-ville, à deux décimales (ELS-80). null si le lieu n'a pas de position.
+            longitude:
+              type: [number, 'null']
+              minimum: -180
+              maximum: 180
+              description: Longitude du centre-ville, à deux décimales. null si le lieu n'a pas de position.
             stationCount:
               type: integer
               minimum: 1

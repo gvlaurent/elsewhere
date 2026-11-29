@@ -32,9 +32,10 @@ import { PLACES } from '../support/test-data.js';
 async function seed(db) {
   for (const place of PLACES) {
     const { rows } = await db.query(
-      `INSERT INTO places (name, country_code, country_name, timezone)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
-      [place.name, place.countryCode, place.countryName, place.timezone],
+      `INSERT INTO places (name, country_code, country_name, timezone, latitude, longitude)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      // ?? null : un lieu sans position (le lieu piégé) n'a pas d'antenne.
+      [place.name, place.countryCode, place.countryName, place.timezone, place.latitude ?? null, place.longitude ?? null],
     );
     const placeId = rows[0].id;
     for (const station of place.stations) {

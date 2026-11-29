@@ -12,6 +12,7 @@
 > 6. ~~**Questions ouvertes (section 11)**~~ : **tranché le 11 novembre 2026** (ELS-66). L'annuaire est choisi (Radio Browser, ELS-6). Le projet est présenté en solo au jury RNCP ; seule la présentation Jedha de 5 minutes du 14 décembre se fait en équipe (voir la section 1). Les dates du jury et la question de l'agent restent ouvertes en section 11.
 > 7. ~~**Modèle de données (section 7)**~~ : **tranché le 11 novembre 2026** (ELS-63). 9 tables, `track_plays` remplacé par deux colonnes de `stations`. La section 7 est à jour.
 > 8. ~~**Écrans visés**~~ : **tranché le 11 novembre 2026** (ELS-64). Le PRD ne disait pas sur quels écrans tourne Elsewhere : c'est une application web responsive, pour mobile et desktop, avec une seule base de code. Voir les sections 4 et 7. Les contraintes de l'audio sur mobile sont traitées dans ELS-65.
+> 9. **« Surprends-moi » et la carte des lieux sur ordinateur** : **décidé par Gabriel le 29 novembre 2026** (ELS-80, [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md)). Sur ordinateur, chaque lieu est une antenne cliquable sur la carte du monde, on choisit le lieu et la radio dans deux menus, et **« Surprends-moi »** lance une radio au hasard (un lieu qui a des radios en direct, puis une de ses radios). C'est une fonction de la version ordinateur (F13, section 5) ; le téléphone garde la liste des lieux. Le modèle de données gagne la position des lieux (section 7).
 
 Auteur : Gabriel. Version 1, 30 octobre 2026. Statut : brouillon à valider.
 
@@ -87,6 +88,7 @@ Les identifiants J et A renvoient aux user stories de l'équipe (page Notion « 
 | F10 | **Rôles et espace administrateur** | Les utilisateurs signalent une station morte ; l'admin masque ou réactive. L'API vérifie le rôle à chaque action. |
 | F11 | Raccourcis vers les lieux et thèmes déjà explorés | J7, A8 |
 | F12 | Lien « Chercher ce titre » vers YouTube ou Spotify | J5. Bouton absent si le titre est illisible. |
+| F13 | **Carte des lieux et « Surprends-moi » sur ordinateur** (décidé par Gabriel le 29/11/2026, ELS-80) | Chaque lieu est une antenne cliquable sur la carte du monde (position du lieu en base). Menus « Lieu » et « Radio », « Écouter » séparé du choix. « Surprends-moi » tire un lieu qui a des radios en direct, puis une radio, et lance l'écoute ; message clair s'il n'y a rien. Version ordinateur seulement. |
 
 ### User stories complémentaires (version solo)
 
@@ -134,7 +136,7 @@ L'historique des titres repose sur une hypothèse non vérifiée : les flux radi
 ### Modèle de données envisagé
 
 - **users** : compte, e-mail, mot de passe haché, rôle (utilisateur ou admin).
-- **places** : lieux, pays, fuseau horaire.
+- **places** : lieux, pays, fuseau horaire, position facultative (latitude, longitude : l'antenne du lieu sur la carte, ELS-80).
 - **stations** : stations en cache, lieu, URL du flux, statut (active, masquée), dernier titre lu et heure de cette lecture.
 - **themes** et **station\_themes** : thèmes et liaison avec les stations.
 - **moments** : moments gardés par un utilisateur.

@@ -116,9 +116,26 @@ test('render.yaml donne à l’interface une politique de contenu stricte et les
 // bas). La version ordinateur ne doit, elle non plus, rien demander que la
 // politique de contenu interdise.
 const SCREENS = [
-  { label: 'sur téléphone', use: {} },
-  { label: 'en grand écran (1280 × 800)', use: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false } },
+  { label: 'sur téléphone', use: {}, desktop: false },
+  {
+    label: 'en grand écran (1280 × 800)',
+    use: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false },
+    desktop: true,
+  },
 ];
+
+// Ouvre le tableau du direct de Lagos depuis la page des lieux. Reçoit la
+// page et desktop : sur téléphone, par la liste des lieux ; sur ordinateur
+// (ELS-80), par l'antenne de la carte, dont la place est posée par le code
+// (element.style), puis le lien « Voir tout le direct ». Ne renvoie rien.
+async function openLagosBoard(page, desktop) {
+  if (desktop) {
+    await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
+    await page.getByRole('link', { name: 'Voir tout le direct de Lagos' }).click();
+  } else {
+    await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
+  }
+}
 
 for (const screen of SCREENS) {
   test.describe(screen.label, () => {
@@ -134,7 +151,7 @@ for (const screen of SCREENS) {
       await recordCspViolations(page);
 
       await page.goto('/lieux');
-      await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
+      await openLagosBoard(page, screen.desktop);
       await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
       await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
       // Le vrai son est arrivé : l'élément audio a envoyé « playing ».
@@ -173,8 +190,15 @@ for (const screen of SCREENS) {
       await expect(antenna).toBeVisible();
       await expect.poll(() => antenna.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
       await passEntryScreen(page);
+      // Sur ordinateur, l'antenne de la carte et le dé de « Surprends-moi »
+      // sont bien chargés eux aussi (ELS-80).
+      if (screen.desktop) {
+        for (const image of await page.locator('img.map-antenna__mast, img.pixel-dice').all()) {
+          await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
+        }
+      }
 
-      await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
+      await openLagosBoard(page, screen.desktop);
       await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
       await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
       await expect(page.getByText('En direct', { exact: true })).toBeVisible();

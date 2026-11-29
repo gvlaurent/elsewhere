@@ -18,6 +18,8 @@ export const MEMBER = {
 const NOT_CONNECTED = { status: 401, body: { error: { message: 'Connexion requise', details: [] } } }
 
 // Installe une fausse API. Reçoit un objet { 'POST /auth/login': { status, body } }.
+// Une réponse peut aussi être une fonction qui renvoie (plus tard) { status,
+// body } : le test imite ainsi une API lente, et voit l'état de chargement.
 // Une route absente répond comme l'API quand personne n'est connecté : 401
 // sur /auth/me. Renvoie le faux fetch, pour vérifier les appels reçus.
 export function stubApi(routes = {}) {
@@ -41,8 +43,9 @@ export function stubApiWithPendingMe(routes = {}) {
 function installFakeFetch(routes, meAnswer) {
   const fetchMock = vi.fn(async (url, options = {}) => {
     const key = `${options.method ?? 'GET'} ${url.replace(/^\/api/, '')}`
-    const answer = key === 'GET /auth/me' ? await meAnswer() : routes[key]
-    if (!answer) throw new Error(`Route non prévue par le test : ${key}`)
+    const route = key === 'GET /auth/me' ? await meAnswer() : routes[key]
+    if (!route) throw new Error(`Route non prévue par le test : ${key}`)
+    const answer = typeof route === 'function' ? await route() : route
     if (answer.status === 204) return new Response(null, { status: 204 })
     return Response.json(answer.body, { status: answer.status })
   })
@@ -93,4 +96,29 @@ export function callsTo(fetchMock, method, path) {
   return fetchMock.mock.calls.filter(
     ([url, options = {}]) => url === `/api${path}` && (options.method ?? 'GET') === method,
   )
+}
+
+// Simule window.matchMedia (absent de jsdom), qui répond aux requêtes CSS
+// des crochets useDesktop et useFinePointer (ELS-79, ELS-80). Reçoit
+// { desktop, finePointer } : true pour la version ordinateur (64rem de
+// large et plus) et pour une souris. Toute autre requête répond false.
+// Renvoie set({ desktop?, finePointer? }), qui change une réponse comme le
+// navigateur (événement « change ») : fenêtre agrandie, souris branchée…
+// Retiré après chaque test (vi.unstubAllGlobals, test-setup.js).
+export function stubMedia({ desktop = false, finePointer = false } = {}) {
+  const answers = { '(min-width: 64rem)': desktop, '(hover: hover) and (pointer: fine)': finePointer }
+  const listeners = new Set()
+  vi.stubGlobal('matchMedia', (media) => ({
+    media,
+    get matches() {
+      return answers[media] ?? false
+    },
+    addEventListener: (type, listener) => listeners.add(listener),
+    removeEventListener: (type, listener) => listeners.delete(listener),
+  }))
+  return function set(changes) {
+    if ('desktop' in changes) answers['(min-width: 64rem)'] = changes.desktop
+    if ('finePointer' in changes) answers['(hover: hover) and (pointer: fine)'] = changes.finePointer
+    listeners.forEach((listener) => listener())
+  }
 }
