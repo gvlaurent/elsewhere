@@ -24,7 +24,9 @@ const SIMULATED_STREAMS = 'https://flux.e2e.invalid/**';
 // remplace donc la méthode play() de tous les éléments <audio> de la page :
 // elle note l'adresse du flux demandée (window.__e2eAudio.sources, que le
 // test peut vérifier), répond « lecture acceptée » et envoie l'événement
-// « playing », celui qu'envoie un vrai flux quand le son arrive. Tout le
+// « playing », celui qu'envoie un vrai flux quand le son arrive. load() est
+// remplacé aussi : le lecteur l'appelle pour recharger le direct (ELS-76),
+// et Chromium télécharge alors le flux même avec preload="none". Tout le
 // reste du lecteur (états, boutons, titre en cours, radio suivante) tourne
 // sans changement. Le vrai élément audio, lui, est testé avec un vrai son
 // dans securite-en-tetes.test.js.
@@ -39,6 +41,9 @@ async function simulateAudio(page) {
       setTimeout(() => this.dispatchEvent(new Event('playing')), 50);
       return Promise.resolve();
     };
+    // Rien à charger : sans cela, le faux flux serait demandé, coupé par
+    // page.route() plus bas, et l'élément déclarerait une panne.
+    HTMLMediaElement.prototype.load = function simulatedLoad() {};
   });
   // Sécurité : si le navigateur essayait quand même de télécharger un flux
   // simulé, la requête serait coupée ici, sans jamais sortir de la machine.
