@@ -2,6 +2,8 @@
 // asynchrones lancées en même temps ; les suivantes attendent leur tour,
 // comme une file à un guichet. Il sert au hachage des mots de passe
 // (password-hashing.js), qui réserve beaucoup de mémoire à chaque calcul.
+// Une variante sans file, limitConcurrencyOrSkip, refuse tout de suite la
+// tâche de trop : elle borne les lectures de flux du titre en cours (ELS-71).
 
 // Fabrique un limiteur. Reçoit le nombre maximal de tâches simultanées.
 // Renvoie une fonction run(task) : task est une fonction asynchrone ; run
@@ -25,6 +27,29 @@ export function limitConcurrency(max) {
       // Même si la tâche a échoué, sa place est rendue et la suivante part.
       running -= 1;
       waiting.shift()?.();
+    }
+  };
+}
+
+// Fabrique un limiteur sans file d'attente. Reçoit le nombre maximal de
+// tâches simultanées. Renvoie une fonction tryRun(task) : si une place est
+// libre, elle lance task et renvoie (promesse) { skipped: false, value },
+// value étant le résultat de la tâche, ou rejette avec son erreur ; si
+// toutes les places sont prises, elle renvoie tout de suite
+// { skipped: true }, sans lancer la tâche. Sert quand attendre serait pire
+// que renoncer : l'appelant a une réponse de repli (ADR-0010).
+export function limitConcurrencyOrSkip(max) {
+  let running = 0;
+
+  return async function tryRun(task) {
+    // Pas d'await avant ce test et l'incrément : JavaScript n'exécute qu'un
+    // bout de code à la fois, deux appels ne peuvent pas prendre la même place.
+    if (running >= max) return { skipped: true };
+    running += 1;
+    try {
+      return { skipped: false, value: await task() };
+    } finally {
+      running -= 1;
     }
   };
 }

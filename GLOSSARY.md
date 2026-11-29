@@ -32,3 +32,7 @@ Le vocabulaire du projet. Les termes sont en français ; la colonne « Dans le c
 | Liste | `list` | Sélection personnelle et privée de stations faite par un membre (« Réveil »). |
 | Signalement | `report` | Message d'un membre qui indique qu'une station ne marche pas, avec un motif choisi dans une liste courte. |
 | Migration | `migrations/NNN_*.sql` | Fichier SQL numéroté qui fait évoluer la structure de la base ; appliqué une seule fois, jamais modifié ensuite. |
+| Métadonnées ICY | `icy-client` | Petits textes qu'un serveur de flux glisse dans le son à intervalle régulier, quand on les lui demande (en-tête `Icy-MetaData: 1`). Les flux HLS et OGG n'en ont pas. |
+| StreamTitle | `readStreamTitle` | Le champ des métadonnées ICY qui annonce ce qui passe, souvent « Artiste - Titre », parfois un slogan, un nom d'émission ou un numéro interne. Texte brut, jamais montré tel quel : il passe d'abord par la classification. |
+| Classification du titre | `classifyTitle` | Règle qui décide si un StreamTitle est vraiment « Artiste – Titre ». Stricte : dans le doute, elle refuse, et la station reste « titre indisponible ». |
+| Relevé du titre | `getNowPlaying`, `/api/stations/:id/now-playing` | Lecture du StreamTitle d'une station pendant qu'on l'écoute : le lecteur le demande toutes les 30 secondes, l'API relit le flux au plus une fois toutes les 25 secondes. |

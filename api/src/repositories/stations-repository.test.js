@@ -1,9 +1,16 @@
 // Rôle : vérifie l'accès aux données des stations (stations-repository.js)
 // sur une vraie base PostgreSQL, dans un schéma jetable : insertion ou mise
-// à jour sans doublon, statut d'admin respecté, requêtes paramétrées.
+// à jour sans doublon, statut d'admin respecté, requêtes paramétrées,
+// lecture et écriture du titre en cours (ELS-71).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findActiveStationsByPlace, findStationWithPlace, upsertStations } from './stations-repository.js';
+import {
+  findActiveStationsByPlace,
+  findStationForNowPlaying,
+  findStationWithPlace,
+  saveStationTitle,
+  upsertStations,
+} from './stations-repository.js';
 import { upsertPlace } from './places-repository.js';
 import { startTestDatabase, requiresDatabase } from '../db/start-database-for-tests.js';
 
@@ -165,4 +172,38 @@ test('findStationWithPlace renvoie null pour une station inconnue', requiresData
   const { db } = await setup(t);
 
   assert.equal(await findStationWithPlace(db, 999_999), null);
+});
+
+// --- Titre en cours (ELS-71) ---
+
+test('findStationForNowPlaying renvoie l\'adresse du flux, le statut et le dernier titre', requiresDatabase, async (t) => {
+  const { db, placeId } = await setup(t);
+  await upsertStations(db, placeId, [coolFm]);
+  const { rows: [{ id }] } = await db.query('SELECT id FROM stations');
+
+  const station = await findStationForNowPlaying(db, id);
+
+  assert.deepEqual(station, {
+    id, name: 'Cool FM', status: 'active', streamUrl: coolFm.streamUrl, lastTitle: null, lastTitleReadAt: null,
+  });
+  assert.equal(await findStationForNowPlaying(db, id + 1000), null);
+});
+
+test('saveStationTitle écrit le titre et son heure, puis les efface ensemble', requiresDatabase, async (t) => {
+  const { db, placeId } = await setup(t);
+  await upsertStations(db, placeId, [coolFm]);
+  const { rows: [{ id }] } = await db.query('SELECT id FROM stations');
+  const readAt = new Date('2026-11-29T10:15:00.000Z');
+
+  await saveStationTitle(db, id, "Burna Boy – Last Last'); DROP TABLE stations; --", readAt);
+  let station = await findStationForNowPlaying(db, id);
+  // Le texte ressemble à du SQL : il est enregistré tel quel (paramètres).
+  assert.equal(station.lastTitle, "Burna Boy – Last Last'); DROP TABLE stations; --");
+  assert.equal(station.lastTitleReadAt.toISOString(), '2026-11-29T10:15:00.000Z');
+
+  await saveStationTitle(db, id, null, readAt);
+  station = await findStationForNowPlaying(db, id);
+  // L'heure est effacée avec le titre (contrainte « un titre a toujours son heure »).
+  assert.equal(station.lastTitle, null);
+  assert.equal(station.lastTitleReadAt, null);
 });
