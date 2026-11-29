@@ -11,7 +11,7 @@ import { Link } from 'react-router'
 import { Icon } from '../components/Icon.jsx'
 import { KeepMomentPanel } from '../components/KeepMomentPanel.jsx'
 import { NowPlayingTitle } from '../components/NowPlayingTitle.jsx'
-import { PixelAntenna, WorldMap } from '../components/PixelArt.jsx'
+import { PixelFlag, WorldMap } from '../components/PixelArt.jsx'
 import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
 import { useKeepMoment } from '../player/use-keep-moment.js'
 import { formatLocalTime } from '../time/local-time.js'
@@ -60,12 +60,13 @@ export function PlayerPage() {
         </Link>
       )}
       {/* Habillage du prototype (ecran_2, ELS-78) : la carte du monde en
-          pixels, puis la carte blanche de la station. Sa vignette est
-          l'antenne en pixels, jamais une image inventée du lieu. */}
+          pixels, puis la carte blanche de la station. Sa vignette est le
+          drapeau en pixels de son pays (l'antenne si le pays n'a pas de
+          drapeau dessiné), jamais une image inventée du lieu. */}
       <WorldMap className="world-map--player" />
       <div className="station-card">
         <div className="station-card__art">
-          <PixelAntenna size={72} />
+          <PixelFlag countryCode={station.countryCode} size={72} />
         </div>
         <header className="screen-header station-card__text">
           <h1>{station.name}</h1>

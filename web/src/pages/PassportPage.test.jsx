@@ -4,7 +4,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { MEMBER, callsTo, renderApp, stubApi } from '../test-utils.jsx'
+import { MEMBER, callsTo, renderApp, stubApi, flagOf } from '../test-utils.jsx'
 
 const CONNECTED = { 'GET /auth/me': { status: 200, body: { user: MEMBER } } }
 
@@ -36,6 +36,8 @@ describe('Écran Passeport', () => {
     expect(links[0]).toHaveTextContent('Nigeria')
     expect(links[0]).toHaveTextContent('2 moments · dernier le 26 novembre 2026')
     expect(links[1]).toHaveTextContent('1 moment')
+    // Chaque pays a son drapeau en pixels, à la place de l'icône livre (ELS-78).
+    expect(links.map(flagOf)).toEqual(['NG', 'SN'])
     expect(screen.getByRole('link', { name: 'Tous mes moments' })).toHaveAttribute('href', '/moments')
     // L'onglet Passeport est actif.
     const tabs = screen.getByRole('navigation', { name: 'Navigation principale' })

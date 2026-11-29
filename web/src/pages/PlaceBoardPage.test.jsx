@@ -3,7 +3,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { callsTo, renderApp, stubApi } from '../test-utils.jsx'
+import { callsTo, renderApp, stubApi, flagOf } from '../test-utils.jsx'
 
 const DAKAR = { id: 1, name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar' }
 const BOARD = {
@@ -30,6 +30,8 @@ describe('Tableau du direct', () => {
     const [teranga, sabar] = within(list).getAllByRole('listitem')
     expect(teranga).toHaveTextContent("Radio TerangaYoussou N'Dour – Birima")
     expect(sabar).toHaveTextContent('Sabar FMTitre indisponible')
+    // Chaque radio porte le drapeau en pixels de son pays (ELS-78).
+    expect([flagOf(teranga), flagOf(sabar)]).toEqual(['SN', 'SN'])
     // L'onglet Lieux reste actif dans un lieu, comme sur la maquette.
     const tabs = screen.getByRole('navigation', { name: 'Navigation principale' })
     expect(within(tabs).getByRole('link', { name: 'Lieux' })).toHaveAttribute('aria-current', 'page')

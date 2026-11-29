@@ -198,7 +198,7 @@ flowchart LR
     P -- "usePlayer()" --> PL
     APP -- "« / », premier passage<br/>de la séance" --> E78a["EntryRoute : écran d'entrée<br/>du prototype, hors Layout<br/>(ELS-78)"]
     E78a -- "toucher l'antenne" --> L
-    P --- E78b["PixelArt.jsx : carte du monde,<br/>antenne, logo en pixels<br/>(assets/pixel/, ELS-78)"]
+    P --- E78b["PixelArt.jsx : carte du monde,<br/>antenne, logo, drapeaux<br/>en pixels (assets/pixel/, ELS-78)"]
     PL -- "flux audio en direct, sans relais" --> FX["Flux HTTPS des stations"]
     P -- "useAuth()" --> AP
     AP -- "auth-api.js" --> C["api-client.js<br/>fetch /api, erreurs communes"]
@@ -233,7 +233,7 @@ flowchart LR
 - **La radio suivante** est prise dans la liste d'entrée (les stations du lieu ou du thème d'où l'on a lancé la radio), en boucle, jamais ailleurs. **Un flux en panne** (erreur de l'élément audio, ou aucun son au bout de 10 secondes) affiche sa cause en mots simples, « Réessayer » et la radio suivante du même lieu ou thème. Un son bloqué par le navigateur affiche un bouton « Relancer le son ».
 - **Le titre en cours** est demandé à `GET /api/stations/:id/now-playing` (contrat commun, route codée par ELS-71) pendant la lecture seulement : dès que le son arrive, puis toutes les 30 secondes ; arrêt à la pause, au changement de radio et au démontage. Un appel en échec affiche « Titre indisponible », jamais l'ancien titre. Media Session montre le nom de la station et le titre seulement s'il est transmis, avec lecture, pause et radio suivante.
 - **Garder ce moment** (ELS-26) : connecté, l'écran envoie `POST /api/moments` et annonce « Moment gardé » (`role="status"`). Sans compte, le moment attend dans `sessionStorage` et l'écran propose de créer un compte ou de se connecter ; après la réussite, l'interface ouvre le lecteur, qui envoie le moment sans ressaisie, l'efface et le confirme.
-- **L'habillage** (ELS-78, [ADR-0015](adr/0015-habillage-pixel-art-et-ecran-d-entree.md)) reprend le prototype en pixel art : ses couleurs, rayons, ombres et lueurs sont les variables CSS de `index.css` ; le bleu lumineux `--primaire-vif` est réservé aux formes, le texte bleu est `--primaire` (contrastes dans `docs/els-7-maquettes.md`). Les illustrations, toutes décoratives (`alt=""`), sont des composants de `components/PixelArt.jsx` : la carte du monde en pixels (lieux, lecteur), la petite antenne (vignette des stations, jamais une image inventée d'un lieu), le logo en onde, et l'antenne sur son île recadrée du prototype. Les SVG sont fabriqués par `web/scripts/build-pixel-art.js` à partir de Natural Earth (domaine public), versionnés, et le script n'est pas lancé au build.
+- **L'habillage** (ELS-78, [ADR-0015](adr/0015-habillage-pixel-art-et-ecran-d-entree.md)) reprend le prototype en pixel art : ses couleurs, rayons, ombres et lueurs sont les variables CSS de `index.css` ; le bleu lumineux `--primaire-vif` est réservé aux formes, le texte bleu est `--primaire` (contrastes dans `docs/els-7-maquettes.md`). Les illustrations, toutes décoratives (`alt=""`), sont des composants de `components/PixelArt.jsx` : la carte du monde en pixels (lieux, lecteur), le drapeau en pixels du pays (`PixelFlag`, vignette des stations, des moments et des pays du passeport ; la petite antenne pour un pays sans drapeau dessiné, jamais une image inventée d'un lieu), le logo en onde, et l'antenne sur son île recadrée du prototype. Les SVG sont fabriqués par `web/scripts/build-pixel-art.js` à partir de Natural Earth (domaine public), versionnés, et le script n'est pas lancé au build.
 - **L'écran d'entrée** (ELS-78) : à `/`, `EntryRoute` le montre seulement si c'est la première adresse de l'application (clé `default` de React Router) et s'il n'a pas déjà été vu dans l'onglet (`sessionStorage`, `pages/entry-session.js`) ; sinon il redirige vers `/lieux`. Toute l'antenne est un bouton ; la sortie joue le zoom du prototype (un fondu si `prefers-reduced-motion`) et, à sa fin (`animationend`, repli de 1,5 s), ouvre `/lieux` en remplaçant `/` dans l'historique ; `Layout` joue l'arrivée puis efface l'état `fromEntry` de l'historique, pour qu'un rechargement ne la rejoue pas. Aucun son ne démarre.
 - **Le consentement** est vérifié deux fois : l'écran bloque l'envoi tant que la case n'est pas cochée, et l'API exige `consent: true` et enregistre la date, prise sur le serveur. Son texte dit seulement ce qui est gardé (l'e-mail, la date de l'accord, puis les moments et les listes) ; il parlera de l'export et de la suppression quand ELS-40 les aura codés.
 
@@ -242,7 +242,7 @@ web/src/
 ├── main.jsx                  point d'entrée : routeur, état de connexion, App
 ├── App.jsx                   la carte des écrans (adresse → écran)
 ├── index.css                 styles communs : variables (couleurs, rayons, ombres, lueurs) du prototype pixel art (ELS-78)
-├── assets/pixel/             illustrations versionnées (ELS-78) : world-map.svg, antenna.svg, wave-logo.svg (faits par web/scripts/build-pixel-art.js) et antenna-island.webp (recadrée du prototype)
+├── assets/pixel/             illustrations versionnées (ELS-78) : world-map.svg, antenna.svg, wave-logo.svg, flags/co|gh|ng|pt|sn|tr.svg (faits par web/scripts/build-pixel-art.js) et antenna-island.webp (recadrée du prototype)
 ├── api/
 │   ├── api-client.js         le seul appel à fetch : /api, JSON, cookie, ApiError
 │   ├── api-client.test.js
@@ -277,7 +277,8 @@ web/src/
 │   ├── TextField.jsx         champ accessible : étiquette, aide, erreur
 │   ├── FormAlert.jsx         erreur en tête de formulaire (role="alert")
 │   ├── Icon.jsx              icônes SVG décoratives
-│   ├── PixelArt.jsx          illustrations en pixel art, décoratives : carte du monde, antennes, logo (ELS-78)
+│   ├── PixelArt.jsx          illustrations en pixel art, décoratives : carte du monde, antennes, logo, drapeau d'un pays ou antenne de repli (ELS-78)
+│   ├── PixelArt.test.jsx     un drapeau pour chacun des six pays, l'antenne pour un code inconnu ou absent
 │   ├── MembersOnly.jsx       garde des écrans privés : rien sans compte ni après un 401 (ELS-20)
 │   ├── SignInRequired.jsx    message « connectez-vous », liens connexion et inscription (ELS-20)
 │   ├── MomentRow.jsx         ligne de moment partagée, suppression confirmée (ELS-20)
@@ -616,7 +617,7 @@ Deux routes publiques (sans `requireAuth` : on écoute sans compte) servent la l
 | Route | Middlewares | Réponse |
 | --- | --- | --- |
 | `GET /api/themes` | | 200 `{ themes: [{ slug, name, stationCount }] }`, dans l'ordre de la liste, thèmes vides compris |
-| `GET /api/themes/:slug/stations` | `validate` (forme du slug) | 200 `{ theme, stations, neighbor }`, chaque station avec son lieu et son fuseau (`timezone`, pour l'heure locale du lecteur) ; 400 si le slug est mal formé ; 404 s'il n'est pas dans la liste |
+| `GET /api/themes/:slug/stations` | `validate` (forme du slug) | 200 `{ theme, stations, neighbor }`, chaque station avec son lieu, le code de son pays (`countryCode`, pour le drapeau, ELS-78) et son fuseau (`timezone`, pour l'heure locale du lecteur) ; 400 si le slug est mal formé ; 404 s'il n'est pas dans la liste |
 
 - **La liste vit dans `config/themes.js`** (nom, étiquettes Radio Browser, voisin) ; la migration 003 n'écrit en base que le slug et le nom. Un test vérifie que les deux restent identiques.
 - **Seules les stations actives** sont comptées et montrées, avec leur lieu. Le titre passe par `freshTitle` : lu il y a moins de 5 minutes, sinon `null` (« titre indisponible »).

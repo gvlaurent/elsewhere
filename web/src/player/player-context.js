@@ -7,7 +7,7 @@ export const PlayerContext = createContext(null)
 
 // Lit l'état du lecteur. Ne reçoit rien ; renvoie :
 // - station : la station en cours ({ id, name, streamUrl, placeName,
-//   countryName, timezone }), ou null ;
+//   countryCode, countryName, timezone }), ou null ;
 // - entry : la liste d'entrée (voir entry-list.js), ou null ;
 // - status : 'idle' (rien), 'loading' (le flux arrive), 'playing',
 //   'paused', 'error' (flux en panne) ou 'blocked' (son bloqué par le

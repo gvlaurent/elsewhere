@@ -4,7 +4,10 @@
 //   aux couleurs du prototype (prototype/assets/ecran_2.webp) ;
 // - antenna.svg : la petite antenne et ses ondes, vignette neutre de la
 //   carte de la station (elle ne représente aucun lieu réel) ;
-// - wave-logo.svg : le logo en forme d'onde, à côté du nom Elsewhere.
+// - wave-logo.svg : le logo en forme d'onde, à côté du nom Elsewhere ;
+// - flags/<code>.svg : les drapeaux des six pays des lieux de départ
+//   (api/src/config/starting-places.js), en pixels, nommés par leur code
+//   ISO 3166-1 en minuscules (co, gh, ng, pt, sn, tr).
 //
 // Ce script n'est PAS lancé par « npm run build » : les SVG produits sont
 // versionnés dans le dépôt, et l'interface les importe comme des images.
@@ -82,6 +85,86 @@ const ANTENNA_LEFT_HALF = [
 // centrées verticalement sur 11 pixels de haut ; une hauteur impaire
 // garde chaque barre centrée sur un pixel entier).
 const WAVE_BARS = [1, 3, 1, 5, 9, 11, 7, 3, 5, 9, 5, 3, 1]
+
+// Les drapeaux, 18 × 12 pixels (proportion 3:2, assez pour des bandes
+// égales : tiers de 6 colonnes ou de 4 lignes). Chaque drapeau a sa
+// palette (couleurs officielles) et son dessin, ligne par ligne, sans
+// pixel vide. Les emblèmes sont simplifiés en quelques pixels : étoile
+// noire du Ghana, étoile verte du Sénégal, croissant et étoile de la
+// Turquie, sphère armillaire et écu du Portugal.
+const FLAGS = {
+  // Colombie : jaune sur la moitié, puis bleu et rouge.
+  co: {
+    palette: { Y: '#fcd116', B: '#003893', R: '#ce1126' },
+    rows: [...repeat('Y'.repeat(18), 6), ...repeat('B'.repeat(18), 3), ...repeat('R'.repeat(18), 3)],
+  },
+  // Ghana : rouge, or et vert, étoile noire au centre de la bande d'or.
+  gh: {
+    palette: { R: '#ce1126', Y: '#fcd116', V: '#006b3f', K: '#000000' },
+    rows: [
+      ...repeat('R'.repeat(18), 4),
+      'YYYYYYYYKKYYYYYYYY',
+      'YYYYYYKKKKKKYYYYYY',
+      'YYYYYYYKKKKYYYYYYY',
+      'YYYYYYYKYYKYYYYYYY',
+      ...repeat('V'.repeat(18), 4),
+    ],
+  },
+  // Nigeria : vert, blanc, vert, en bandes verticales.
+  ng: {
+    palette: { V: '#008751', W: '#ffffff' },
+    rows: repeat('VVVVVVWWWWWWVVVVVV', 12),
+  },
+  // Portugal : vert (2/5) et rouge (3/5) ; sur la limite, la sphère
+  // armillaire jaune entoure l'écu (rouge, blanc, quinas bleues).
+  pt: {
+    palette: { V: '#046a38', R: '#da291c', Y: '#ffe000', W: '#ffffff', B: '#003399' },
+    rows: [
+      ...repeat('VVVVVVVRRRRRRRRRRR', 3),
+      'VVVVVYYYYRRRRRRRRR',
+      'VVVVYRRRRYRRRRRRRR',
+      'VVVVYRBWRYRRRRRRRR',
+      'VVVVYRWBRYRRRRRRRR',
+      'VVVVYYRRYYRRRRRRRR',
+      'VVVVVYYYYRRRRRRRRR',
+      ...repeat('VVVVVVVRRRRRRRRRRR', 3),
+    ],
+  },
+  // Sénégal : vert, jaune, rouge, étoile verte au centre.
+  sn: {
+    palette: { V: '#00853f', Y: '#fdef42', R: '#e31b23' },
+    rows: [
+      ...repeat('VVVVVVYYYYYYRRRRRR', 4),
+      'VVVVVVYYVVYYRRRRRR',
+      'VVVVVVYVVVVYRRRRRR',
+      'VVVVVVYYVVYYRRRRRR',
+      'VVVVVVYVYYVYRRRRRR',
+      ...repeat('VVVVVVYYYYYYRRRRRR', 4),
+    ],
+  },
+  // Turquie : croissant et étoile blancs sur fond rouge.
+  tr: {
+    palette: { R: '#e30a17', W: '#ffffff' },
+    rows: [
+      ...repeat('R'.repeat(18), 2),
+      'RRRRRWWWWRRRRRRRRR',
+      'RRRWWWWRRRRRRRRRRR',
+      'RRWWWRRRRRRWWRRRRR',
+      'RRWWWRRRRWWWWWWRRR',
+      'RRWWWRRRRRWWWWRRRR',
+      'RRWWWRRRRRWRRWRRRR',
+      'RRRWWWWRRRRRRRRRRR',
+      'RRRRRWWWWRRRRRRRRR',
+      ...repeat('R'.repeat(18), 2),
+    ],
+  },
+}
+
+// Répète une ligne de dessin. Reçoit la ligne et le nombre de fois ;
+// renvoie la liste des lignes.
+function repeat(line, times) {
+  return Array.from({ length: times }, () => line)
+}
 
 // Petit générateur pseudo-aléatoire déterministe : le même pixel reçoit
 // toujours la même nuance, donc le SVG ne change pas d'un lancement à
@@ -178,16 +261,17 @@ function mirrorRows(halves) {
   return halves.map((half) => half + [...half].reverse().join(''))
 }
 
-// Transforme un dessin en caractères en pixels. Reçoit les lignes ;
-// renvoie le SVG. Un caractère absent de la palette arrête le script.
-function buildSprite(rows) {
+// Transforme un dessin en caractères en pixels. Reçoit les lignes et la
+// palette (par défaut celle des petits dessins) ; renvoie le SVG. Un
+// caractère absent de la palette arrête le script.
+function buildSprite(rows, palette = SPRITE_COLORS) {
   const width = rows[0].length
   const pixels = []
   rows.forEach((line, y) => {
     if (line.length !== width) throw new Error(`Ligne ${y} : ${line.length} pixels au lieu de ${width}`)
     ;[...line].forEach((char, x) => {
       if (char === '.') return
-      const color = SPRITE_COLORS[char]
+      const color = palette[char]
       if (!color) throw new Error(`Couleur inconnue « ${char} » (ligne ${y})`)
       pixels.push({ x, y, color })
     })
@@ -223,6 +307,11 @@ async function main() {
   await writeFile(new URL('world-map.svg', OUTPUT_DIR), buildWorldMap(polygons))
   await writeFile(new URL('antenna.svg', OUTPUT_DIR), buildSprite(mirrorRows(ANTENNA_LEFT_HALF)))
   await writeFile(new URL('wave-logo.svg', OUTPUT_DIR), buildWaveLogo())
+  const flagsDir = new URL('flags/', OUTPUT_DIR)
+  await mkdir(flagsDir, { recursive: true })
+  for (const [code, { palette, rows }] of Object.entries(FLAGS)) {
+    await writeFile(new URL(`${code}.svg`, flagsDir), buildSprite(rows, palette))
+  }
   console.log('SVG écrits dans web/src/assets/pixel/')
 }
 

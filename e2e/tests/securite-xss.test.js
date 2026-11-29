@@ -19,7 +19,7 @@ import { XSS } from '../support/test-data.js';
 // illustrations en pixel art (ELS-78, components/PixelArt.jsx), chacune
 // avec sa classe : toute autre image dans la page viendrait d'une
 // injection. Le seul <script> légitime est celui de l'application, dans <head>.
-const OWN_IMAGES = ['world-map', 'pixel-antenna', 'wave-logo', 'antenna-island'];
+const OWN_IMAGES = ['world-map', 'pixel-antenna', 'pixel-flag', 'wave-logo', 'antenna-island'];
 const FOREIGN_IMAGES = `img${OWN_IMAGES.map((name) => `:not(.${name})`).join('')}`;
 
 async function expectNothingInjected(page, dialogs) {

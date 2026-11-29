@@ -82,6 +82,12 @@ export function theAudio() {
   return document.querySelector('audio')
 }
 
+// Le code pays du drapeau en pixels affiché dans un élément (ELS-78), ou
+// null s'il n'y en a pas (petite antenne, ou rien). Reçoit l'élément.
+export function flagOf(element) {
+  return element.querySelector('img.pixel-flag')?.dataset.countryCode ?? null
+}
+
 // Raccourci : les appels reçus par la fausse API pour une route donnée.
 export function callsTo(fetchMock, method, path) {
   return fetchMock.mock.calls.filter(

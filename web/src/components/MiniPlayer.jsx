@@ -6,7 +6,7 @@
 import { Link, useLocation } from 'react-router'
 import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
 import { Icon } from './Icon.jsx'
-import { PixelAntenna } from './PixelArt.jsx'
+import { PixelFlag } from './PixelArt.jsx'
 
 // Ne reçoit rien. Renvoie le mini-lecteur, ou rien s'il n'y a pas de radio.
 export function MiniPlayer() {
@@ -18,7 +18,7 @@ export function MiniPlayer() {
   return (
     <section className="mini-player" aria-label="Mini-lecteur">
       <span className="station-row__badge">
-        <PixelAntenna size={32} />
+        <PixelFlag countryCode={station.countryCode} size={30} />
       </span>
       <Link to="/lecteur" className="mini-player__link">
         <span className="mini-player__name">{station.name}</span>

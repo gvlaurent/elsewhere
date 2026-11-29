@@ -165,7 +165,7 @@ test('avec les en-têtes de render.yaml, l’écran d’entrée et le lecteur s�
   await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
   await expect(page.getByText('En direct', { exact: true })).toBeVisible();
   // Les dessins du lecteur (carte du monde, vignette de la station) aussi.
-  for (const image of await page.locator('img.world-map, img.pixel-antenna').all()) {
+  for (const image of await page.locator('img.world-map, img.pixel-antenna, img.pixel-flag').all()) {
     await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
   }
 

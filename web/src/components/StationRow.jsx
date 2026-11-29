@@ -5,7 +5,7 @@
 // thèmes (ELS-24).
 import { formatPlace } from '../pages/place-text.js'
 import { Icon } from './Icon.jsx'
-import { PixelAntenna } from './PixelArt.jsx'
+import { PixelFlag } from './PixelArt.jsx'
 import { PlayStationButton } from './PlayStationButton.jsx'
 
 // Reçoit :
@@ -23,7 +23,7 @@ export function StationRow({ station, entry }) {
   return (
     <li className={title ? 'station-row' : 'station-row station-row--no-title'}>
       <span className="station-row__badge">
-        <PixelAntenna size={32} />
+        <PixelFlag countryCode={station.countryCode} size={30} />
       </span>
       <div className="station-row__text">
         <p className="station-row__name">{name}</p>

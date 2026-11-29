@@ -86,7 +86,10 @@ test('GET /api/themes/:slug/stations : le thème et ses stations de tous les lie
   assert.deepEqual(response.json.theme, { slug: 'jazz', name: 'Jazz', stationCount: 2 });
   assert.equal(response.json.neighbor, null);
   const [first, second] = response.json.stations;
-  assert.deepEqual(Object.keys(first).sort(), ['countryName', 'homepageUrl', 'id', 'name', 'placeName', 'streamUrl', 'timezone', 'title']);
+  assert.deepEqual(Object.keys(first).sort(), ['countryCode', 'countryName', 'homepageUrl', 'id', 'name', 'placeName', 'streamUrl', 'timezone', 'title']);
+  // Deux lettres majuscules (ISO 3166-1), pour le drapeau de la station (ELS-78).
+  assert.match(first.countryCode, /^[A-Z]{2}$/);
+  assert.equal(first.countryCode, 'GH');
   // Le fuseau du lieu sert au lecteur, qui affiche l'heure locale (ELS-25).
   assert.deepEqual(
     { name: first.name, placeName: first.placeName, countryName: first.countryName, timezone: first.timezone, title: first.title },

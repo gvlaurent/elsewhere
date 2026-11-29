@@ -20,6 +20,7 @@
   --bordure: #5d6b7d; /* contour des champs : 5,2:1, au-delà des 3:1 demandés */
   --bordure-douce: #ebe8e1; /* contour décoratif des cartes */
   --gris-eteint: #efeeea; /* vignette d'une station sans titre */
+  --contour-drapeau: rgb(15 39 71 / 18%); /* liseré des drapeaux : le blanc du Nigeria reste visible sur fond clair */
   --sur-primaire: #ffffff; /* texte et icônes posés sur un bouton bleu ou rouge */
 
   /* Formes, ombres et lueurs. */
@@ -69,6 +70,7 @@ body {
 /* Les dessins en pixels restent nets, sans flou, s'ils sont agrandis. */
 .world-map,
 .pixel-antenna,
+.pixel-flag,
 .wave-logo {
   image-rendering: pixelated;
 }
@@ -325,7 +327,16 @@ a {
   font-size: 20px;
 }
 
-/* Le nom Elsewhere précédé du logo en onde (ELS-78). */
+/* Le drapeau en pixels du pays d'une radio, d'un moment ou d'un pays du
+   passeport (ELS-78), avec un liseré fin, sans arrondi : un rectangle de
+   pixels, comme les autres dessins. */
+.pixel-flag {
+  display: block;
+  box-shadow: 0 0 0 1px var(--contour-drapeau);
+}
+
+/* Le nom Elsewhere précédé du logo en onde (ELS-78), ou le nom d'un pays
+   précédé de son drapeau. */
 .brand-title {
   display: flex;
   align-items: center;
@@ -422,7 +433,9 @@ a {
 }
 
 /* Sans titre : le texte est écrit en italique, avec une icône d'information,
-   et la vignette passe au gris. Jamais seulement une couleur (RGAA 3.1). */
+   et le fond de la vignette passe au gris (l'antenne aussi). Le drapeau
+   garde ses couleurs : il dit le pays, pas l'état du titre. Jamais
+   seulement une couleur (RGAA 3.1). */
 .station-row__title--missing {
   font-style: italic;
 }

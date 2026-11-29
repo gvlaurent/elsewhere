@@ -459,6 +459,7 @@ paths:
                         streamUrl: https://stream.example/3
                         homepageUrl: null
                         placeName: Accra
+                        countryCode: GH
                         countryName: Ghana
                         timezone: Africa/Accra
                         title: null
@@ -1038,14 +1039,16 @@ components:
         - $ref: '#/components/schemas/Station'
 
     ThemeStation:
-      description: Une station d'un thème, avec son lieu et son fuseau (pour l'heure locale du lecteur).
+      description: Une station d'un thème, avec son lieu, le code de son pays (pour le drapeau en pixels de l'interface) et son fuseau (pour l'heure locale du lecteur).
       allOf:
         - $ref: '#/components/schemas/Station'
         - type: object
-          required: [placeName, countryName, timezone]
+          required: [placeName, countryCode, countryName, timezone]
           properties:
             placeName:
               type: string
+            countryCode:
+              $ref: '#/components/schemas/CountryCode'
             countryName:
               type: string
             timezone:

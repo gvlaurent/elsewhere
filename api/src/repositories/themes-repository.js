@@ -30,14 +30,14 @@ export async function countActiveStationsByTheme(db) {
 
 // Liste les stations actives d'un thème, de tous les lieux.
 // Reçoit db et le slug du thème. Renvoie une liste de { id, name,
-// streamUrl, homepageUrl, placeName, countryName, timezone, lastTitle,
+// streamUrl, homepageUrl, placeName, countryCode, countryName, timezone, lastTitle,
 // lastTitleReadAt }, rangée par lieu puis par nom ; [] si le thème n'a
 // aucune station ou n'existe pas. Le titre est renvoyé brut : c'est le
 // service qui applique la règle des 5 minutes (fresh-title.js).
 export async function findActiveStationsByTheme(db, slug) {
   const { rows } = await db.query(
     `SELECT s.id, s.name, s.stream_url AS "streamUrl", s.homepage_url AS "homepageUrl",
-            p.name AS "placeName", p.country_name AS "countryName", p.timezone,
+            p.name AS "placeName", p.country_code AS "countryCode", p.country_name AS "countryName", p.timezone,
             s.last_title AS "lastTitle", s.last_title_read_at AS "lastTitleReadAt"
      FROM themes t
      JOIN station_themes st ON st.theme_id = t.id

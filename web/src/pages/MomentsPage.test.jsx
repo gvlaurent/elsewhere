@@ -4,7 +4,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { MEMBER, callsTo, renderApp, stubApi } from '../test-utils.jsx'
+import { MEMBER, callsTo, renderApp, stubApi, flagOf } from '../test-utils.jsx'
 
 const CONNECTED = { 'GET /auth/me': { status: 200, body: { user: MEMBER } } }
 
@@ -35,6 +35,8 @@ describe('Écran « Mes moments »', () => {
     expect(within(coolFm).getByText('Lagos, Nigeria')).toBeInTheDocument()
     expect(within(coolFm).getByText('Titre indisponible')).toBeInTheDocument()
     expect(within(coolFm).getByText('Thème d’entrée : Afrobeats')).toBeInTheDocument()
+    // Le drapeau en pixels du pays de chaque moment (ELS-78).
+    expect([flagOf(teranga), flagOf(coolFm)]).toEqual(['SN', 'NG'])
     expect(screen.getByText('Privé : vous seul le voyez.')).toBeInTheDocument()
   })
 
