@@ -370,6 +370,9 @@ web/src/
 │   ├── world-map-grid.test.js  chaque lieu de départ dans son pays, sur une case de terre
 │   ├── map-markers.js        points des lieux : un par case de la grille, lieux d'une même case réunis (ELS-70)
 │   └── map-markers.test.js
+├── text/
+│   ├── elision.js            « de Lagos », « d’Abuja » devant un nom de lieu (ELS-70)
+│   └── elision.test.js
 ├── time/
 │   ├── local-time.js         heure d'un fuseau IANA, « 21 h 58 »
 │   ├── local-time.test.js
@@ -437,6 +440,9 @@ api/src/
 │   └── error-handler.test.js
 ├── errors/
 │   └── http-error.js         erreur prévue, qui porte son code HTTP
+├── lib/
+│   ├── normalize-text.js     comparer deux textes sans accents ni majuscules ; module neutre, partagé par services/, config/ et scripts/ (ELS-70)
+│   └── normalize-text.test.js
 ├── config/
 │   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici ; pathId, l'identifiant d'une adresse (lieux, stations)
 │   ├── user-agent.js         nom envoyé aux services extérieurs (Radio Browser, serveurs de flux)
@@ -527,8 +533,8 @@ api/src/
 └── start-app-for-tests.js    outils des tests (port libre, envoi de JSON et de cookies)
 
 api/scripts/
-├── build-capitals.js         lancé à la main : Natural Earth + zone.tab → src/config/capitals.js (ELS-70, ADR-0019)
-├── build-capitals.test.js    sur un extrait des sources : règle de capitale, territoires écartés, noms, fuseau, alias
+├── build-capitals.js         lancé à la main : Natural Earth + zone.tab → src/config/capitals.js, avec une table de corrections écrites (Astana) (ELS-70, ADR-0019)
+├── build-capitals.test.js    sur un extrait des sources : règle de capitale, pays écartés et comptés (Palestine, Nauru), corrections, noms, fuseau, alias
 └── fixtures/                 l'extrait : 16 lieux de Natural Earth, 12 lignes de zone.tab
 ```
 
