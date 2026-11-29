@@ -122,9 +122,17 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
   });
 
   await test.step('/lecteur ramène à la page Lieux, où le bandeau garde la radio en cours', async () => {
-    await page.goto('/lecteur');
+    // Navigation interne, sans recharger la page (page.goto rechargerait
+    // tout, et la radio avec) : on change l'adresse comme le ferait un lien,
+    // puis on prévient React Router par l'événement popstate.
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/lecteur');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
     await expect(page).toHaveURL(/\/lieux$/);
     await expect(page.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeVisible();
+    await expect(bar).toContainText('Lagos Jazz Club');
+    await expect(bar.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
   });
 });
 

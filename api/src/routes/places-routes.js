@@ -2,8 +2,8 @@
 // chaque adresse sous /api/places à son contrôleur, avec la validation des
 // entrées (400). Les trois routes acceptent un seul paramètre de requête,
 // facultatif : ?theme=<slug>, le filtre par thème de la page des lieux sur
-// ordinateur (ELS-86, ADR-0021). Routes publiques : pas de requireAuth, on écoute sans
-// compte (PRD, principe n° 1).
+// ordinateur (ELS-86, ADR-0021). Routes publiques : pas de requireAuth, on
+// écoute sans compte (PRD, principe n° 1).
 import { Router } from 'express';
 import { z, pathId } from '../config/zod.js';
 import { themeSlugSchema } from '../config/themes.js';

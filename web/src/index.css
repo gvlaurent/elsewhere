@@ -1306,7 +1306,8 @@ html:has(.entry--leaving) {
     transform: translateY(-50%);
   }
 
-  /* Barre de lecture : le mini-lecteur, fixé en bas sur toute la largeur. */
+  /* Bandeau de lecture (PlayerBar, ELS-86, qui garde la classe
+     mini-player) : fixé en bas sur toute la largeur. */
   .mini-player {
     right: 0;
     bottom: 0;
@@ -1323,39 +1324,11 @@ html:has(.entry--leaving) {
     box-shadow: var(--ombre-barre);
   }
 
-  .mini-player .station-row__badge {
-    width: 56px;
-    height: 56px;
-  }
-
-  /* Le nom et le lieu sur la première ligne, le titre (ou l'état) dessous. */
-  .mini-player__link {
-    display: grid;
-    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-    column-gap: 12px;
-    align-content: center;
-  }
-
-  .mini-player__name {
-    font-size: 17px;
-  }
-
-  .mini-player__place {
-    display: block;
-    overflow: hidden;
-    color: var(--texte-secondaire);
-    font-weight: 400;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .mini-player__detail {
-    grid-column: 1 / -1;
-    font-size: 15px;
-  }
-
-  /* « Radio suivante » : le bouton rond blanc de l'écran Lecteur, en petit.
-     Son nom accessible est écrit dans aria-label (MiniPlayer.jsx). */
+  /* « Radio suivante » : le bouton rond blanc de l'écran Lecteur, en petit,
+     dans le bandeau de lecture. Son nom accessible est écrit dans
+     aria-label (PlayerBar.jsx). Le mini-lecteur du téléphone n'est jamais
+     affiché sur ordinateur (ELS-86) : ses règles d'ordinateur (lien, nom,
+     lieu, titre, vignette) ont été retirées. */
   .mini-player__next {
     display: grid;
     flex: none;
@@ -1676,9 +1649,11 @@ html:has(.entry--leaving) {
   font-size: 22px;
 }
 
+/* Trois menus côte à côte : Thème, Lieu, Radio (ELS-86). Le thème est
+   plus court. */
 .place-picker__menus {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px 20px;
 }
 
@@ -1688,10 +1663,13 @@ html:has(.entry--leaving) {
   cursor: not-allowed;
 }
 
+/* « Écouter » et « Surprends-moi », seuls sur leur ligne, au centre
+   (ELS-86). */
 .place-picker__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 12px 16px;
   margin-top: 18px;
 }
@@ -1765,16 +1743,6 @@ html:has(.entry--leaving) {
    Ces éléments n'existent que sur ordinateur (PlacesDesktop et PlayerBar
    ne s'affichent qu'au-delà de 64rem) : pas besoin de requête média.
    ========================================================================== */
-
-/* Trois menus côte à côte : Thème, Lieu, Radio. Le thème est plus court. */
-.place-picker__menus {
-  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
-}
-
-/* « Écouter » et « Surprends-moi », seuls sur leur ligne, au centre. */
-.place-picker__actions {
-  justify-content: center;
-}
 
 /* Le bandeau de lecture : il garde la classe mini-player (la place qui lui
    est réservée en bas de l'écran, du menu et de la carte), mais range ses
@@ -1921,7 +1889,9 @@ html:has(.entry--leaving) {
   right: 32px;
 }
 
-/* Dans la bulle, l'invitation garde son fond bleu clair. */
+/* Dans la bulle, l'invitation garde son fond bleu clair (celui de
+   .empty-card) et reçoit une bordure douce, qui la détache de la page
+   qu'elle recouvre. */
 .player-bar .keep-moment .empty-card {
   border: 1px solid var(--bordure-douce);
 }

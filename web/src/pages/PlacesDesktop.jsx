@@ -203,7 +203,10 @@ export function PlacesDesktop({ status, places, error, retry }) {
   if (themeList !== null && themeList !== checkedThemeList) {
     setCheckedThemeList(themeList)
     const isMissing = placeId !== null && !themeList.some((candidate) => candidate.id === placeId)
-    // Le lieu d'un tirage reste : il joue, et le menu le montre déjà.
+    // Seule exception : le lieu d'un tirage absent de la liste chargée,
+    // que la page a ajouté elle-même au menu (drawnPlace). Un lieu tiré
+    // qui est dans la liste est remis à vide comme les autres, même si sa
+    // radio joue encore dans le bandeau (ADR-0021).
     if (isMissing && drawnPlace?.id !== placeId) {
       const name = placeName(placeId)
       setPlaceId(null)

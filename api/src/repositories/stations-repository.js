@@ -63,10 +63,11 @@ export async function upsertStations(db, placeId, stations) {
 // Stations actives d'un lieu, triées par nom (tableau du direct, F1).
 // Reçoit db, l'identifiant du lieu et, en option, { themeSlug } : avec un
 // thème, seules les stations de ce thème (filtre par thème, ELS-86).
-// Renvoie [{ id, name, streamUrl, homepageUrl, lastTitle, lastTitleReadAt }] : le titre brut et l'heure de
-// sa lecture, que le service filtre avec freshTitle (fresh-title.js). La
-// règle des 5 minutes n'est pas écrite ici, en SQL : elle n'existe qu'à un
-// seul endroit. Une station masquée par un admin n'est jamais renvoyée.
+// Renvoie [{ id, name, streamUrl, homepageUrl, lastTitle,
+// lastTitleReadAt }] : le titre brut et l'heure de sa lecture, que le
+// service filtre avec freshTitle (fresh-title.js). La règle des 5 minutes
+// n'est pas écrite ici, en SQL : elle n'existe qu'à un seul endroit. Une
+// station masquée par un admin n'est jamais renvoyée.
 export async function findActiveStationsByPlace(db, placeId, { themeSlug = null } = {}) {
   const { rows } = await db.query(
     // $2 vaut NULL sans thème : toutes les stations actives passent. Avec un

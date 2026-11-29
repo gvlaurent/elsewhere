@@ -139,6 +139,9 @@ describe('Bandeau de lecture sur ordinateur : tout le lecteur', () => {
 
     const alert = await within(bar()).findByRole('alert')
     expect(within(alert).getByText('Cette radio ne répond pas')).toBeInTheDocument()
+    // Pas de « Fermer » sur un problème du flux (ADR-0021) : la bulle s'en
+    // va d'elle-même quand le son revient.
+    expect(within(alert).queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
     expect(within(bar()).getByText('Radio en panne')).toBeInTheDocument()
     await user.click(within(alert).getByRole('button', { name: 'Réessayer' }))
     expect(play).toHaveBeenCalledTimes(2)
@@ -158,6 +161,7 @@ describe('Bandeau de lecture sur ordinateur : tout le lecteur', () => {
 
     const alert = await within(bar()).findByRole('alert')
     expect(within(alert).getByText('Votre navigateur a bloqué le son')).toBeInTheDocument()
+    expect(within(alert).queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
     play.mockImplementation(() => Promise.resolve())
     await user.click(within(alert).getByRole('button', { name: 'Relancer le son' }))
 
@@ -205,6 +209,27 @@ describe('Bandeau de lecture sur ordinateur : « Garder ce moment »', () => {
     expect(within(bar()).queryByRole('region', { name: 'Créez un compte pour garder ce moment' })).not.toBeInTheDocument()
     expect(within(bar()).getByRole('button', { name: 'Garder ce moment' })).toHaveFocus()
     expect(JSON.parse(sessionStorage.getItem('elsewhere.pendingMoment'))).toMatchObject({ stationId: 21 })
+  })
+
+  it('erreur d’enregistrement : la bulle d’erreur, « Réessayer », puis « Fermer » qui rend le focus', async () => {
+    stubAudio()
+    const fetchMock = openDesktop('/lieux', {
+      'GET /auth/me': { status: 200, body: { user: MEMBER } },
+      'POST /moments': { status: 503, body: { error: { message: 'Service indisponible', details: [] } } },
+    })
+    const user = userEvent.setup()
+    await listenToCoolFm(user)
+
+    await user.click(within(bar()).getByRole('button', { name: 'Garder ce moment' }))
+    const alert = await within(bar()).findByText(/Le moment n’a pas pu être gardé : Service indisponible/)
+    const bubble = alert.closest('[role="alert"]')
+    expect(within(bubble).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+
+    await user.click(within(bubble).getByRole('button', { name: 'Fermer' }))
+    expect(within(bar()).queryByText(/Le moment n’a pas pu être gardé/)).not.toBeInTheDocument()
+    expect(within(bar()).getByRole('button', { name: 'Garder ce moment' })).toHaveFocus()
+    // Fermer n'envoie rien de plus.
+    expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(1)
   })
 
   it('visiteur → connexion → retour sur la page Lieux, le moment est gardé sans ressaisie', async () => {
