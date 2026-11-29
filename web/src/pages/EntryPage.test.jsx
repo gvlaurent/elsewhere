@@ -1,11 +1,12 @@
 // Tests de l'écran d'entrée (ELS-78, ADR-0015), repris du prototype : il
 // s'affiche une seule fois par séance, seulement quand on ouvre Elsewhere
 // par « / », et son bouton (l'antenne) mène aux lieux, au doigt comme au
-// clavier, sans lancer de son.
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+// clavier, sans lancer de son. Sa consigne suit le pointeur (ELS-79) :
+// « Touchez » au doigt, « Cliquez sur » à la souris.
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import App from '../App.jsx'
 import { AuthProvider } from '../auth/AuthProvider.jsx'
 import { renderApp, stubApi, stubAudio } from '../test-utils.jsx'
@@ -20,6 +21,26 @@ const PLACES = {
 }
 
 const ENTRY_BUTTON = { name: 'Touchez l’antenne pour commencer' }
+
+// Simule window.matchMedia (absent de jsdom) : la requête du pointeur fin
+// répond « fine ». Reçoit la valeur de départ ; renvoie setFine(valeur),
+// qui la change comme le navigateur (événement « change »), par exemple
+// quand on branche une souris sur une tablette. Retiré après chaque test
+// (vi.unstubAllGlobals, test-setup.js).
+function stubPointer(fine) {
+  const listeners = new Set()
+  const query = {
+    matches: fine,
+    media: '(hover: hover) and (pointer: fine)',
+    addEventListener: (type, listener) => listeners.add(listener),
+    removeEventListener: (type, listener) => listeners.delete(listener),
+  }
+  vi.stubGlobal('matchMedia', () => query)
+  return function setFine(value) {
+    query.matches = value
+    listeners.forEach((listener) => listener())
+  }
+}
 
 // La sortie joue une courte animation avant d'ouvrir les lieux. jsdom ne
 // joue pas les animations CSS : l'écran part alors par son repli (1,5 s).
@@ -153,5 +174,27 @@ describe("Écran d'entrée", () => {
     // Et la classe s'en va à la fin de l'animation.
     endAnimation(document.querySelector('main'), 'screen-arrive')
     expect(document.querySelector('main')).not.toHaveClass('screen--arrive')
+  })
+
+  it('à la souris, la consigne et le nom du bouton disent « Cliquez sur l’antenne » (ELS-79)', async () => {
+    stubPointer(true)
+    stubApi(PLACES)
+    renderApp('/')
+
+    expect(await screen.findByRole('button', { name: 'Cliquez sur l’antenne pour commencer' })).toBeInTheDocument()
+    expect(screen.getByText('Cliquez sur l’antenne pour commencer')).toBeInTheDocument()
+    expect(screen.queryByText(/Touchez/)).not.toBeInTheDocument()
+  })
+
+  it('au doigt, « Touchez l’antenne » ; la consigne suit un changement de pointeur (ELS-79)', async () => {
+    const setFine = stubPointer(false)
+    stubApi(PLACES)
+    renderApp('/')
+
+    expect(await screen.findByRole('button', ENTRY_BUTTON)).toBeInTheDocument()
+    expect(screen.queryByText(/Cliquez/)).not.toBeInTheDocument()
+
+    act(() => setFine(true))
+    expect(screen.getByRole('button', { name: 'Cliquez sur l’antenne pour commencer' })).toBeInTheDocument()
   })
 })

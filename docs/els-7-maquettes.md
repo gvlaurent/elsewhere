@@ -62,7 +62,7 @@ Les choix sont aussi notés dans le cadre « Accessibilité (RGAA) » du fichier
   Tout texte dépasse 4,5:1, toute forme utile dépasse 3:1. Le bleu lumineux du prototype `#2D8AFF` n'est jamais utilisé pour du texte (3,3:1) : le texte bleu passe au bleu foncé `#126CC5`. Le gris clair des étiquettes du prototype (`#8A96A6`, 2,9:1) n'est pas repris.
 - **Illustrations décoratives** : la carte du monde en pixels, l'antenne et le logo en onde n'ont aucune information ; elles ont un texte de remplacement vide (`alt=""`) et le lecteur d'écran les ignore. La carte ne montre pas où sont les radios.
 - **Animations** (critère 13.8) : la lumière de l'antenne de l'écran d'entrée et la lueur du bouton lecture cessent de pulser si le système demande moins d'animations (`prefers-reduced-motion`) ; la sortie de l'écran d'entrée devient alors un simple fondu, et les lieux arrivent sans zoom. La forme d'onde du lecteur est toujours immobile : elle ne fait pas croire à un niveau sonore. Aucune ne clignote plus de trois fois par seconde.
-- **Écran d'entrée** : toute l'antenne est un vrai bouton, nommé par la consigne visible « Touchez l'antenne pour commencer », utilisable au clavier (Entrée, Espace), avec un focus visible ; il ne lance aucun son.
+- **Écran d'entrée** : toute l'antenne est un vrai bouton, nommé par la consigne visible « Touchez l'antenne pour commencer » (« Cliquez sur l'antenne pour commencer » à la souris, ELS-79), utilisable au clavier (Entrée, Espace), avec un focus visible ; il ne lance aucun son.
 - **Pas d'information par la couleur seule** (critère 3.1) : « Titre indisponible » est écrit, avec une icône, en plus du gris.
 - **Zones tactiles** d'au moins 44 × 44 px : boutons, onglets, lecture, retour, case de consentement.
 - **Icônes accompagnées d'un libellé visible** ; dans le code, les boutons-icônes auront un nom accessible (`aria-label`).
@@ -74,4 +74,4 @@ Les choix sont aussi notés dans le cadre « Accessibilité (RGAA) » du fichier
 
 - Les stations, titres et chiffres sont des **exemples** : ce ne sont pas des relevés réels.
 - Les contrastes ont été recalculés sur l'interface codée avec l'habillage du prototype (ELS-78).
-- Version mobile seulement. La version large (ordinateur) sera traitée avec l'interface React.
+- Les maquettes Figma sont en version mobile seulement. La version large (ordinateur) a été traitée directement dans l'interface React (ELS-79, [ADR-0016](adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md)) : au-delà de 1024 px, la barre d'onglets devient un menu à gauche, le mini-lecteur une barre de lecture en bas, et les écrans passent en deux colonnes, avec les mêmes composants, couleurs et contrastes. Captures : `docs/images/els-79-*.png`.

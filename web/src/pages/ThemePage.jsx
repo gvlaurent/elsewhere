@@ -10,6 +10,7 @@ import { getThemeStations } from '../api/themes-api.js'
 import { useApiData } from '../hooks/use-api-data.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
+import { WorldMap } from '../components/PixelArt.jsx'
 import { StationRow } from '../components/StationRow.jsx'
 import { themeEntry } from '../player/entry-list.js'
 import { describePlaces, formatRadioCount, ofTheme } from './theme-text.js'
@@ -43,7 +44,9 @@ export function ThemePage() {
 
 // Le contenu d'un thème chargé. Reçoit { theme, stations, neighbor } tels
 // que les renvoie l'API. Renvoie l'en-tête et la liste des stations, ou le
-// message du thème vide.
+// message du thème vide. Sur ordinateur (ELS-79), l'en-tête passe à
+// gauche et les stations à droite (split, index.css) ; sur téléphone, les
+// enveloppes ne changent rien.
 function ThemeContent({ theme, stations, neighbor }) {
   // La liste d'entrée du lecteur : les stations de ce thème, dans l'ordre
   // de l'écran, avec le slug du thème (thème d'entrée d'un moment).
@@ -51,24 +54,28 @@ function ThemeContent({ theme, stations, neighbor }) {
   if (stations.length === 0) return <EmptyTheme theme={theme} neighbor={neighbor} />
 
   return (
-    <>
-      <header className="screen-header">
+    <div className="split">
+      <header className="screen-header split__aside">
         <h1>{theme.name}</h1>
         <p className="lead">
           {formatRadioCount(stations.length)}, {describePlaces(stations)}
         </p>
+        {/* Seulement sur ordinateur (caché sur téléphone, index.css). */}
+        <WorldMap className="world-map--aside" />
       </header>
-      <p className="note">
-        <Icon name="info" size={16} />
-        Titres relevés il y a moins de 5 minutes. Sinon : « titre indisponible ».
-      </p>
-      {/* StationRow rend lui-même son élément de liste (<li>). */}
-      <ul className="card-list" aria-label={`Radios du thème ${theme.name}`}>
-        {stations.map((station) => (
-          <StationRow key={station.id} station={station} entry={entry} />
-        ))}
-      </ul>
-    </>
+      <div className="split__main">
+        <p className="note">
+          <Icon name="info" size={16} />
+          Titres relevés il y a moins de 5 minutes. Sinon : « titre indisponible ».
+        </p>
+        {/* StationRow rend lui-même son élément de liste (<li>). */}
+        <ul className="card-list" aria-label={`Radios du thème ${theme.name}`}>
+          {stations.map((station) => (
+            <StationRow key={station.id} station={station} entry={entry} />
+          ))}
+        </ul>
+      </div>
+    </div>
   )
 }
 

@@ -1,9 +1,12 @@
 // Rôle : la barre d'onglets en bas de l'écran (composant « Barre d'onglets »
 // des maquettes). Lieux, Thèmes, Passeport et Compte, dans l'ordre des
-// maquettes.
+// maquettes. Sur ordinateur (ELS-79, ADR-0016), la même barre devient le
+// menu latéral, par le CSS seulement : mêmes liens, mêmes icônes, même
+// ordre, précédés du logo et du nom Elsewhere.
 import { NavLink } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { Icon } from './Icon.jsx'
+import { WaveLogo } from './PixelArt.jsx'
 
 // Ne reçoit rien. Renvoie la navigation principale. L'onglet Compte mène au
 // compte du membre connecté, ou à la connexion s'il n'y a personne.
@@ -23,6 +26,13 @@ export function TabBar() {
 
   return (
     <nav className="tab-bar" aria-label="Navigation principale">
+      {/* Le logo et le nom, en tête du menu latéral de l'ordinateur. Sur
+          téléphone, ils sont cachés (display: none, donc tus aussi par le
+          lecteur d'écran) : l'écran des lieux les montre déjà. */}
+      <p className="tab-bar__brand">
+        <WaveLogo />
+        Elsewhere
+      </p>
       <ul>
         {tabs.map((tab) => (
           <li key={tab.label}>

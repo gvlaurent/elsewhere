@@ -1,7 +1,7 @@
 // Rôle : l'écran d'entrée d'Elsewhere (ELS-78, ADR-0015), repris du
 // prototype de Gabriel : l'antenne en pixel art sur son île, ses ondes
 // animées, le nom et le sous-titre, et « Touchez l'antenne pour
-// commencer ». Toucher l'antenne ouvre l'écran des lieux, avec la
+// commencer » (« Cliquez sur l'antenne » à la souris, ELS-79). Toucher l'antenne ouvre l'écran des lieux, avec la
 // transition en zoom du prototype.
 //
 // Il est placé hors de la mise en page commune (App.jsx) : ni barre
@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { Icon } from '../components/Icon.jsx'
 import { AntennaIsland } from '../components/PixelArt.jsx'
+import { useFinePointer } from '../hooks/use-fine-pointer.js'
 import { markEntrySeen, shouldShowEntry } from './entry-session.js'
 
 // Les animations de sortie (index.css, .entry--leaving) : le zoom du
@@ -41,6 +42,8 @@ function EntryPage() {
   const navigate = useNavigate()
   const [isLeaving, setIsLeaving] = useState(false)
   const exitTimer = useRef(null)
+  // Souris ou pavé tactile : on clique ; au doigt, on touche (ELS-79).
+  const hint = useFinePointer() ? 'Cliquez sur l’antenne pour commencer' : 'Touchez l’antenne pour commencer'
 
   // Dès qu'il est affiché, l'écran est noté « vu » pour la séance : un
   // rechargement de la page ne le remontre pas.
@@ -91,10 +94,11 @@ function EntryPage() {
       <h1 className="entry__title">Elsewhere</h1>
       <p className="entry__subtitle">Écoutez ce qui passe ailleurs, maintenant. Sans compte.</p>
       {/* Une étiquette (label) reliée au bouton : toucher la consigne
-          touche aussi l'antenne. */}
+          touche aussi l'antenne. Son texte, qui nomme aussi le bouton,
+          suit le pointeur (useFinePointer). */}
       <label id="entry-hint" htmlFor="entry-button" className="entry__hint">
         <Icon name="tap" size={32} />
-        Touchez l’antenne pour commencer
+        {hint}
       </label>
     </main>
   )

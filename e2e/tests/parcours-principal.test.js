@@ -13,6 +13,8 @@ test('un auditeur écoute sans compte, garde un moment, crée son compte, le ret
 
   await test.step('ouvrir l’application : l’écran d’entrée, puis les lieux', async () => {
     await page.goto('/');
+    // Au doigt, la consigne dit « Touchez » (« Cliquez sur » à la souris, ELS-79).
+    await expect(page.getByRole('button', { name: 'Touchez l’antenne pour commencer' })).toBeVisible();
     await passEntryScreen(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Elsewhere' })).toBeVisible();
   });

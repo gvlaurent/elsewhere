@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -72,6 +72,7 @@ flowchart LR
         N1c["Écrans codés : thèmes, stations d'un thème,<br/>thème vide et son voisin (ELS-24)"]:::code
         P20a["Écrans codés : passeport, un pays,<br/>mes moments, suppression confirmée ;<br/>privés (ELS-20)"]:::code
         L25a["Écrans codés : lecteur, mini-lecteur,<br/>flux en panne, garder ce moment,<br/>y compris sans compte (ELS-25, ELS-26)"]:::code
+        R79a["Mise en page responsive (ELS-79) :<br/>au-delà de 1024 px, menu latéral,<br/>deux colonnes, barre de lecture en bas ;<br/>mêmes composants, changés par le CSS"]:::code
         N3["Lecteur audio unique (contexte React) :<br/>lit le flux de la station, sans relais ;<br/>titre demandé toutes les 30 s ;<br/>Media Session (ELS-25, ELS-65)"]:::code
     end
 
@@ -164,7 +165,7 @@ Le détail des outils et de leurs versions est dans `docs/els-11-environnement.m
 
 **L'hébergement** est décrit dans `render.yaml` ([ADR-0003](adr/0003-hebergement-sur-render.md)) : l'API (`elsewhere-api`, Node 24, Francfort) et l'interface (`elsewhere-web`, site statique) sont chez Render. Le navigateur ne connaît qu'une adresse, celle de l'interface : Render y transmet `/api/*` à l'API, comme Vite le fait en développement. Les deux services ne se déploient qu'après une CI verte sur `main` ; l'API lance la migration de la base à son démarrage. Adresse de préproduction : <https://elsewhere-web-ifej.onrender.com>. Le site statique de l'interface reçoit de Render ses en-têtes de sécurité (`headers` dans `render.yaml`, ELS-28) : une politique de contenu (CSP) qui n'autorise que les scripts et les appels d'Elsewhere, et le son des radios en HTTPS, plus la protection contre l'affichage dans un cadre.
 
-**Les tests de bout en bout** (ELS-28, [ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md)) vivent dans leur propre dossier. Playwright y démarre la vraie API sur un schéma jetable, avec un jeu de données de test et un faux client ICY, puis l'interface construite, et pilote Chromium en écran de téléphone :
+**Les tests de bout en bout** (ELS-28, [ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md)) vivent dans leur propre dossier. Playwright y démarre la vraie API sur un schéma jetable, avec un jeu de données de test et un faux client ICY, puis l'interface construite, et pilote Chromium en écran de téléphone, et en grand écran pour la version ordinateur (ELS-79) :
 
 ```text
 e2e/
@@ -179,11 +180,12 @@ e2e/
 └── tests/
     ├── parcours-principal.test.js   écouter, garder un moment sans compte, s'inscrire, passeport, supprimer, se déconnecter
     ├── entree-par-theme.test.js     un thème, ses stations, la radio suivante reste dans le thème
+    ├── version-ordinateur.test.js   1280 × 800 : menu latéral seul, deux colonnes, barre de lecture (pause, suivante, clavier), retour au téléphone sous 1024 px et à 200 % (ELS-79)
     ├── securite-xss.test.js         textes piégés affichés comme du texte, sur chaque écran
     ├── securite-acces.test.js       sans compte : rien de privé ; un membre B face aux moments de A
     ├── securite-session.test.js     cookie HttpOnly, SameSite=Lax, Secure ; inutilisable après déconnexion
     ├── securite-entrees.test.js     400 propres, sans trace technique ; identifiant piégé refusé avant la base
-    └── securite-en-tetes.test.js    en-têtes de l'API ; CSP de render.yaml rejouée, son compris, et sur /api/docs/ (pire cas)
+    └── securite-en-tetes.test.js    en-têtes de l'API ; CSP de render.yaml rejouée, son compris, sur téléphone et en grand écran, et sur /api/docs/ (pire cas)
 ```
 
 ## L'interface React
@@ -199,13 +201,14 @@ flowchart LR
     APP -- "« / », premier passage<br/>de la séance" --> E78a["EntryRoute : écran d'entrée<br/>du prototype, hors Layout<br/>(ELS-78)"]
     E78a -- "toucher l'antenne" --> L
     P --- E78b["PixelArt.jsx : carte du monde,<br/>antenne, logo, drapeaux<br/>en pixels (assets/pixel/, ELS-78)"]
+    L --- R79b["≥ 1024 px (ELS-79) : TabBar devient<br/>le menu latéral, MiniPlayer la barre<br/>de lecture, écrans en deux colonnes"]
     PL -- "flux audio en direct, sans relais" --> FX["Flux HTTPS des stations"]
     P -- "useAuth()" --> AP
     AP -- "auth-api.js" --> C["api-client.js<br/>fetch /api, erreurs communes"]
     C -- "HTTPS · JSON + cookie" --> API["API Express"]
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
-    class M,BR,AP,APP,L,P,C,PL,E78a,E78b code
+    class M,BR,AP,APP,L,P,C,PL,E78a,E78b,R79b code
 ```
 
 | Adresse | Écran | Maquette |
@@ -235,13 +238,14 @@ flowchart LR
 - **Garder ce moment** (ELS-26) : connecté, l'écran envoie `POST /api/moments` et annonce « Moment gardé » (`role="status"`). Sans compte, le moment attend dans `sessionStorage` et l'écran propose de créer un compte ou de se connecter ; après la réussite, l'interface ouvre le lecteur, qui envoie le moment sans ressaisie, l'efface et le confirme.
 - **L'habillage** (ELS-78, [ADR-0015](adr/0015-habillage-pixel-art-et-ecran-d-entree.md)) reprend le prototype en pixel art : ses couleurs, rayons, ombres et lueurs sont les variables CSS de `index.css` ; le bleu lumineux `--primaire-vif` est réservé aux formes, le texte bleu est `--primaire` (contrastes dans `docs/els-7-maquettes.md`). Les illustrations, toutes décoratives (`alt=""`), sont des composants de `components/PixelArt.jsx` : la carte du monde en pixels (lieux, lecteur), le drapeau en pixels du pays (`PixelFlag`, vignette des lieux, des stations, des moments et des pays du passeport ; la petite antenne pour un pays sans drapeau dessiné, jamais une image inventée d'un lieu), le logo en onde, et l'antenne sur son île recadrée du prototype. Les SVG sont fabriqués par `web/scripts/build-pixel-art.js` à partir de Natural Earth (domaine public), versionnés, et le script n'est pas lancé au build.
 - **L'écran d'entrée** (ELS-78) : à `/`, `EntryRoute` le montre seulement si c'est la première adresse de l'application (clé `default` de React Router) et s'il n'a pas déjà été vu dans l'onglet (`sessionStorage`, `pages/entry-session.js`) ; sinon il redirige vers `/lieux`. Toute l'antenne est un bouton ; la sortie joue le zoom du prototype (un fondu si `prefers-reduced-motion`) et, à sa fin (`animationend`, repli de 1,5 s), ouvre `/lieux` en remplaçant `/` dans l'historique ; `Layout` joue l'arrivée puis efface l'état `fromEntry` de l'historique, pour qu'un rechargement ne la rejoue pas. Aucun son ne démarre.
+- **La mise en page responsive** (ELS-79, [ADR-0016](adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md)) : mobile d'abord, avec un seul point de rupture, `@media (min-width: 64rem)` (1024 px, en rem pour suivre le zoom : à 200 %, un écran de 1280 px reçoit la version téléphone). Au-delà, **les mêmes composants changent de forme par le CSS seulement** : `TabBar` devient le menu latéral, avec le logo et le nom en tête (une seule navigation dans la page) ; `MiniPlayer` devient la barre de lecture fixe en bas, sur toute la largeur, avec en plus le lieu de la station et « Radio suivante » (cachés sur téléphone) ; elle se cache sur l'écran Lecteur, comme le mini-lecteur. Le contenu est limité à 76 rem, les textes à 40 rem, et les écrans passent en deux colonnes grâce à des enveloppes sans effet sur téléphone : `places-layout` (carte du monde à gauche, lieux à droite ; le `<h1>` « Elsewhere » n'y est plus dessiné, le menu le montrant déjà, mais reste lu par les lecteurs d'écran), `split` (en-tête à gauche, stations à droite : tableau du direct, thème), `player-layout` (station à gauche ; titre, commandes et « Garder ce moment » à droite), grilles de cartes du passeport et des moments, colonne de 30 rem des formulaires (`page-narrow`). `Layout` place le menu avant le contenu, précédé d'un lien d'évitement « Aller au contenu » (RGAA 12.7) ; le téléphone est resté identique au pixel près. La consigne de l'écran d'entrée suit le pointeur (`hooks/use-fine-pointer.js`, `matchMedia`) : « Cliquez sur l'antenne » à la souris, « Touchez l'antenne » au doigt.
 - **Le consentement** est vérifié deux fois : l'écran bloque l'envoi tant que la case n'est pas cochée, et l'API exige `consent: true` et enregistre la date, prise sur le serveur. Son texte dit seulement ce qui est gardé (l'e-mail, la date de l'accord, puis les moments et les listes) ; il parlera de l'export et de la suppression quand ELS-40 les aura codés.
 
 ```text
 web/src/
 ├── main.jsx                  point d'entrée : routeur, état de connexion, App
 ├── App.jsx                   la carte des écrans (adresse → écran)
-├── index.css                 styles communs : variables (couleurs, rayons, ombres, lueurs) du prototype pixel art (ELS-78)
+├── index.css                 styles communs : variables (couleurs, rayons, ombres, lueurs) du prototype pixel art (ELS-78) ; bloc « Version ordinateur » au-delà de 64rem (ELS-79)
 ├── assets/pixel/             illustrations versionnées (ELS-78) : world-map.svg, antenna.svg, wave-logo.svg, flags/co|gh|ng|pt|sn|tr.svg (faits par web/scripts/build-pixel-art.js) et antenna-island.webp (recadrée du prototype)
 ├── api/
 │   ├── api-client.js         le seul appel à fetch : /api, JSON, cookie, ApiError
@@ -261,13 +265,14 @@ web/src/
 │   ├── AuthProvider.jsx      demande /api/auth/me au chargement, garde le membre
 │   └── AuthProvider.test.jsx une réponse tardive de /me n'efface pas un membre qui vient d'entrer
 ├── components/
-│   ├── Layout.jsx            mise en page commune : écran + barre d'onglets
-│   ├── Layout.test.jsx       onglets selon qui est connecté, page introuvable
-│   ├── TabBar.jsx            onglets Lieux, Thèmes, Passeport et Compte
+│   ├── Layout.jsx            mise en page commune : lien d'évitement, barre d'onglets, écran, mini-lecteur (ELS-79 : dans cet ordre de lecture)
+│   ├── Layout.test.jsx       onglets selon qui est connecté, page introuvable, une seule navigation, lien d'évitement (ELS-79)
+│   ├── TabBar.jsx            onglets Lieux, Thèmes, Passeport et Compte ; menu latéral avec logo et nom sur ordinateur (ELS-79)
 │   ├── StationRow.jsx        ligne de station : nom, titre ou « Titre indisponible », lieu s'il est fourni, bouton de lecture
 │   ├── StationRow.test.jsx
 │   ├── PlayStationButton.jsx bouton « Écouter … » : lance la station avec la liste d'entrée (ELS-25)
-│   ├── MiniPlayer.jsx        mini-lecteur au-dessus des onglets (ELS-25)
+│   ├── MiniPlayer.jsx        mini-lecteur au-dessus des onglets (ELS-25) ; barre de lecture en bas sur ordinateur, avec lieu et radio suivante (ELS-79)
+│   ├── MiniPlayer.test.jsx   lieu, titre jamais inventé, radio suivante, ordre de lecture (ELS-79)
 │   ├── NowPlayingTitle.jsx   titre en cours et son âge, ou « Titre indisponible »
 │   ├── KeepMomentPanel.jsx   « Garder ce moment », confirmation, compte proposé (ELS-26)
 │   ├── KeepMomentPanel.test.jsx  dont le parcours sans compte → inscription → moment gardé
@@ -287,7 +292,7 @@ web/src/
 │   ├── form-errors.js        place une erreur de l'API sous son champ ou en tête ; focus sur le premier fautif
 │   └── use-form-errors.js    état des erreurs d'un formulaire : vider, afficher, retirer celle d'un champ modifié
 ├── pages/
-│   ├── EntryPage.jsx         écran d'entrée du prototype et EntryRoute, l'élément de « / » (ELS-78)
+│   ├── EntryPage.jsx         écran d'entrée du prototype et EntryRoute, l'élément de « / » (ELS-78) ; « Cliquez sur l'antenne » à la souris (ELS-79)
 │   ├── EntryPage.test.jsx    une fois par séance, seulement par « / », bouton au clavier, aucun son
 │   ├── entry-session.js      règle d'affichage de l'écran d'entrée (sessionStorage)
 │   ├── PlacesPage.jsx        lieux en direct, heure locale (ELS-23)
@@ -334,7 +339,8 @@ web/src/
 │   ├── use-api-data.test.js
 │   ├── use-member-data.js    useApiData des écrans privés : un 401 part à MembersOnly (ELS-20)
 │   ├── use-session-expired.js   signal « session expirée » fourni par MembersOnly (ELS-20)
-│   └── use-removable-moments.js moments retirés de la liste après suppression (ELS-20)
+│   ├── use-removable-moments.js moments retirés de la liste après suppression (ELS-20)
+│   └── use-fine-pointer.js   souris ou doigt ? (matchMedia) : la consigne de l'écran d'entrée (ELS-79)
 ├── time/
 │   ├── local-time.js         heure d'un fuseau IANA, « 21 h 58 »
 │   ├── local-time.test.js

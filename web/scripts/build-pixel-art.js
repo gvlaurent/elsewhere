@@ -295,7 +295,8 @@ function buildWaveLogo() {
   return toSvg(WAVE_BARS.length * 2 - 1, height, pixels)
 }
 
-// Point d'entrée : lit le GeoJSON donné en argument, écrit les trois SVG.
+// Point d'entrée : lit le GeoJSON donné en argument, écrit les neuf SVG :
+// la carte du monde, l'antenne, le logo en onde et les six drapeaux.
 async function main() {
   const geojsonPath = process.argv[2]
   if (!geojsonPath) {

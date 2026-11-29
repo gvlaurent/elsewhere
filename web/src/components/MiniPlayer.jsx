@@ -3,14 +3,21 @@
 // (ou son état : chargement, panne, son bloqué), un bouton lecture ou
 // pause, et mène à l'écran Lecteur. Il se cache sur l'écran Lecteur, qui
 // montre déjà tout cela en grand.
+//
+// Sur ordinateur (ELS-79, ADR-0016), le même composant devient la barre de
+// lecture fixe en bas de l'écran, sur toute la largeur. Il y montre en plus
+// le lieu de la station et le bouton « Radio suivante » : sur téléphone, ces
+// deux éléments sont cachés par le CSS (display: none, donc tus aussi par
+// le lecteur d'écran), et le mini-lecteur reste celui des maquettes.
 import { Link, useLocation } from 'react-router'
+import { formatPlace } from '../pages/place-text.js'
 import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
 import { Icon } from './Icon.jsx'
 import { PixelFlag } from './PixelArt.jsx'
 
 // Ne reçoit rien. Renvoie le mini-lecteur, ou rien s'il n'y a pas de radio.
 export function MiniPlayer() {
-  const { station, status, nowPlaying, pause, resume } = usePlayer()
+  const { station, status, nowPlaying, nextInEntry, pause, resume, next } = usePlayer()
   const { pathname } = useLocation()
   if (!station || pathname === '/lecteur') return null
 
@@ -22,6 +29,7 @@ export function MiniPlayer() {
       </span>
       <Link to="/lecteur" className="mini-player__link">
         <span className="mini-player__name">{station.name}</span>
+        <span className="mini-player__place">{formatPlace(station)}</span>
         <span className="mini-player__detail">{describeState(status, nowPlaying)}</span>
       </Link>
       {/* Le son ne démarre qu'ici, au toucher (ELS-65). Après un son bloqué
@@ -34,6 +42,13 @@ export function MiniPlayer() {
       >
         <Icon name={isOn ? 'pause' : 'play'} size={22} />
       </button>
+      {/* Seulement s'il y a une autre radio dans la liste d'entrée (le lieu
+          ou le thème d'où l'on vient), comme sur l'écran Lecteur. */}
+      {nextInEntry && (
+        <button type="button" className="mini-player__next" aria-label="Radio suivante" onClick={next}>
+          <Icon name="next" size={22} />
+        </button>
+      )}
     </section>
   )
 }
