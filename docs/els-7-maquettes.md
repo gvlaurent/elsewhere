@@ -45,7 +45,24 @@ Figma est désormais la seule source de ces maquettes : le dossier `figma/` a é
 
 Les choix sont aussi notés dans le cadre « Accessibilité (RGAA) » du fichier Figma.
 
-- **Contrastes** (critère 3.2) : texte principal `#1B2430` sur fond `#FCFAF6`, environ 15:1 ; texte secondaire `#55606E`, environ 6:1 ; blanc sur bouton `#1D5FD1`, environ 5,8:1 ; la combinaison la plus faible, bleu sur bleu clair (puces de thème), est à 4,9:1. Tout dépasse 4,5:1 (calcul selon la formule WCAG).
+- **Contrastes** (critère 3.2), recalculés selon la formule WCAG pour l'habillage du prototype (ELS-78, [ADR-0015](adr/0015-habillage-pixel-art-et-ecran-d-entree.md)) :
+
+  | Couleurs | Usage | Contraste |
+  | --- | --- | --- |
+  | `#0F2747` sur `#FCFAF6` | texte principal sur le fond crème | 14,4:1 |
+  | `#5D6B7D` sur `#FCFAF6` / blanc / `#E5FAFF` | texte secondaire | 5,2:1 / 5,4:1 / 5,0:1 |
+  | `#126CC5` sur `#FCFAF6` / blanc | liens, texte bleu | 5,1:1 / 5,3:1 |
+  | blanc sur `#126CC5` | boutons principaux (pilules bleues) | 5,3:1 |
+  | `#126CC5` sur `#E5FAFF` | puces de thème, boutons secondaires (pilules bleu clair) | 4,9:1 |
+  | `#B3261E` sur `#FCFAF6` / blanc sur `#B3261E` | erreurs, bouton « supprimer » | 6,3:1 / 6,5:1 |
+  | blanc sur `#2D8AFF` | icône du gros bouton lecture et des boutons ronds (forme, pas texte) | 3,4:1 |
+  | `#2D8AFF` sur `#FCFAF6` | contour du gros bouton lecture, repère de l'onglet actif | 3,3:1 |
+  | `#5D6B7D` sur `#FCFAF6` | contour des champs de formulaire | 5,2:1 |
+
+  Tout texte dépasse 4,5:1, toute forme utile dépasse 3:1. Le bleu lumineux du prototype `#2D8AFF` n'est jamais utilisé pour du texte (3,3:1) : le texte bleu passe au bleu foncé `#126CC5`. Le gris clair des étiquettes du prototype (`#8A96A6`, 2,9:1) n'est pas repris.
+- **Illustrations décoratives** : la carte du monde en pixels, l'antenne et le logo en onde n'ont aucune information ; elles ont un texte de remplacement vide (`alt=""`) et le lecteur d'écran les ignore. La carte ne montre pas où sont les radios.
+- **Animations** (critère 13.8) : la lumière de l'antenne de l'écran d'entrée et la lueur du bouton lecture cessent de pulser si le système demande moins d'animations (`prefers-reduced-motion`) ; la sortie de l'écran d'entrée devient alors un simple fondu, et les lieux arrivent sans zoom. La forme d'onde du lecteur est toujours immobile : elle ne fait pas croire à un niveau sonore. Aucune ne clignote plus de trois fois par seconde.
+- **Écran d'entrée** : toute l'antenne est un vrai bouton, nommé par la consigne visible « Touchez l'antenne pour commencer », utilisable au clavier (Entrée, Espace), avec un focus visible ; il ne lance aucun son.
 - **Pas d'information par la couleur seule** (critère 3.1) : « Titre indisponible » est écrit, avec une icône, en plus du gris.
 - **Zones tactiles** d'au moins 44 × 44 px : boutons, onglets, lecture, retour, case de consentement.
 - **Icônes accompagnées d'un libellé visible** ; dans le code, les boutons-icônes auront un nom accessible (`aria-label`).
@@ -56,5 +73,5 @@ Les choix sont aussi notés dans le cadre « Accessibilité (RGAA) » du fichier
 ## Limites
 
 - Les stations, titres et chiffres sont des **exemples** : ce ne sont pas des relevés réels.
-- Les contrastes sont calculés sur les couleurs choisies ; ils seront revérifiés sur l'interface codée.
+- Les contrastes ont été recalculés sur l'interface codée avec l'habillage du prototype (ELS-78).
 - Version mobile seulement. La version large (ordinateur) sera traitée avec l'interface React.

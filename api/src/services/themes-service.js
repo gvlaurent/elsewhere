@@ -30,8 +30,9 @@ export async function listThemes(db) {
 // règle des 5 minutes (les tests peuvent le fixer).
 // Renvoie { theme, stations, neighbor } :
 // - theme : { slug, name, stationCount } ;
-// - stations : [{ id, name, streamUrl, homepageUrl, placeName, countryName,
-//   timezone, title }], title valant null quand il est « indisponible » ;
+// - stations : [{ id, name, streamUrl, homepageUrl, placeName, countryCode,
+//   countryName, timezone, title }], title valant null quand il est
+//   « indisponible » ; countryCode sert au drapeau de la station (ELS-78) ;
 //   le fuseau du lieu sert au lecteur, qui affiche l'heure locale (ELS-25) ;
 // - neighbor : { slug, name, stationCount } si le thème n'a aucune station
 //   et qu'un thème de sa chaîne de voisins en a, sinon null.

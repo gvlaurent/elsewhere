@@ -4,18 +4,18 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { callsTo, renderApp, stubApi } from '../test-utils.jsx'
+import { callsTo, renderApp, stubApi, flagOf } from '../test-utils.jsx'
 
 const HIGHLIFE = {
   theme: { slug: 'highlife', name: 'Highlife', stationCount: 2 },
   stations: [
     {
       id: 1, name: 'Joy FM', streamUrl: 'https://stream.example/joy', homepageUrl: null,
-      placeName: 'Accra', countryName: 'Ghana', title: 'Amakye Dede – Iron Boy',
+      placeName: 'Accra', countryCode: 'GH', countryName: 'Ghana', title: 'Amakye Dede – Iron Boy',
     },
     {
       id: 2, name: 'Cool FM', streamUrl: 'https://stream.example/cool', homepageUrl: null,
-      placeName: 'Lagos', countryName: 'Nigeria', title: null,
+      placeName: 'Lagos', countryCode: 'NG', countryName: 'Nigeria', title: null,
     },
   ],
   neighbor: null,
@@ -52,6 +52,8 @@ describe("Page d'un thème", () => {
     expect(within(rows[0]).getByText('Amakye Dede – Iron Boy')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Lagos, Nigeria')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Titre indisponible')).toBeInTheDocument()
+    // Le drapeau en pixels du pays de chaque radio (ELS-78).
+    expect(rows.map(flagOf)).toEqual(['GH', 'NG'])
     // Aucune promesse sur ce qui joue « en ce moment » : on compte les radios du thème.
     expect(screen.queryByText(/en ce moment/)).not.toBeInTheDocument()
     // Le lien « ← Thèmes » de l'écran (l'onglet du même nom est dans la barre).

@@ -93,7 +93,9 @@ function StationList({ place, stations }) {
       ) : (
         <ul className="card-list" aria-label={`Radios en direct à ${place.name}`}>
           {stations.map((station) => (
-            <StationRow key={station.id} station={station} entry={entry} />
+            // Les stations du tableau n'ont pas de pays : c'est celui du
+            // lieu, pour toutes. Il donne le drapeau de la ligne (ELS-78).
+            <StationRow key={station.id} station={{ ...station, countryCode: place.countryCode }} entry={entry} />
           ))}
         </ul>
       )}

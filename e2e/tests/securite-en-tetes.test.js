@@ -12,7 +12,7 @@
 //   bien un script injecté.
 import { readFile } from 'node:fs/promises';
 import { parse } from 'yaml';
-import { test, expect } from '../support/fixtures.js';
+import { test, expect, passEntryScreen } from '../support/fixtures.js';
 
 // Le vrai lecteur audio du navigateur, pour vérifier que la politique de
 // contenu laisse passer le son d'une radio en HTTPS.
@@ -141,6 +141,35 @@ test('avec les en-têtes de render.yaml, on écoute une radio en HTTPS sans aucu
   });
   await expect.poll(() => page.evaluate(() => window.__cspViolations)).toEqual([expect.stringMatching(/^script-src/)]);
   expect(await page.evaluate(() => window.__injected === true)).toBe(false);
+});
+
+// ELS-78 : l'habillage en pixel art (images, animations, carte du monde)
+// ne doit rien demander que la politique de contenu interdise : aucune
+// police ni image d'un autre site, aucun style écrit dans la page.
+test('avec les en-têtes de render.yaml, l’écran d’entrée et le lecteur s’affichent sans aucun blocage, illustrations comprises', async ({ page, baseURL }) => {
+  await applyRenderHeaders(page, baseURL);
+  await page.route('https://flux.e2e.invalid/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav(20) }),
+  );
+  await recordCspViolations(page);
+
+  await page.goto('/');
+  // L'image de l'antenne est bien chargée : un blocage la laisserait vide.
+  const antenna = page.locator('img.antenna-island');
+  await expect(antenna).toBeVisible();
+  await expect.poll(() => antenna.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await passEntryScreen(page);
+
+  await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
+  await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
+  await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
+  await expect(page.getByText('En direct', { exact: true })).toBeVisible();
+  // Les dessins du lecteur (carte du monde, vignette de la station) aussi.
+  for (const image of await page.locator('img.world-map, img.pixel-antenna, img.pixel-flag').all()) {
+    await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
+  }
+
+  expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
 });
 
 // Pire cas : si Render applique aussi la règle « path: /* » de render.yaml

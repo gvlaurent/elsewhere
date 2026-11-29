@@ -8,12 +8,13 @@ import { useSessionExpired } from '../hooks/use-session-expired.js'
 import { formatMomentLocalTime } from '../time/moment-time.js'
 import { FormAlert } from './FormAlert.jsx'
 import { Icon } from './Icon.jsx'
+import { PixelFlag } from './PixelArt.jsx'
 
 // Reçoit moment (tel que l'API le renvoie : stationName, placeName,
 // countryName, localTime, trackTitle, themeName…) et onDeleted(id), appelé
 // quand le moment n'existe plus en base. Renvoie un élément de liste <li>.
 export function MomentRow({ moment, onDeleted }) {
-  const { id, stationName, placeName, countryName, localTime, trackTitle, themeName } = moment
+  const { id, stationName, placeName, countryCode, countryName, localTime, trackTitle, themeName } = moment
   // idle : rien en cours ; confirming : la question est posée ; deleting :
   // la demande est partie.
   const [step, setStep] = useState('idle')
@@ -70,7 +71,7 @@ export function MomentRow({ moment, onDeleted }) {
   return (
     <li className="moment-row">
       <span className="moment-row__badge">
-        <Icon name="radio" size={24} />
+        <PixelFlag countryCode={countryCode} size={30} />
       </span>
       <div className="moment-row__text">
         <p className="moment-row__station">{stationName}</p>

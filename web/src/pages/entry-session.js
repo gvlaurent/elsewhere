@@ -1,0 +1,45 @@
+// Rôle : la règle d'affichage de l'écran d'entrée (ELS-78, ADR-0015).
+// L'écran d'entrée, repris du prototype, ne s'affiche qu'une fois par
+// séance, et seulement quand on ouvre Elsewhere par « / » : jamais sur un
+// lien direct (/lieux/3, /passeport…), jamais quand on revient à « / »
+// depuis un autre écran (retour d'une connexion, par exemple).
+//
+// « Séance » = l'onglet du navigateur : sessionStorage est vidé quand on
+// ferme l'onglet, et n'est pas partagé avec les autres onglets.
+
+const ENTRY_SEEN_KEY = 'elsewhere.entrySeen'
+
+// React Router donne la clé « default » à la toute première adresse de
+// l'application, celle que le navigateur a chargée. Toute adresse atteinte
+// ensuite, par un lien ou par le code, reçoit une clé tirée au hasard.
+const FIRST_LOCATION_KEY = 'default'
+
+// Dit s'il faut montrer l'écran d'entrée. Reçoit la clé de l'adresse
+// actuelle (useLocation().key) ; renvoie un booléen. Appelée seulement
+// pour l'adresse « / » (App.jsx).
+export function shouldShowEntry(locationKey) {
+  if (locationKey !== FIRST_LOCATION_KEY) return false
+  return !hasSeenEntry()
+}
+
+// Retient, pour cet onglet, que l'écran d'entrée a été montré. Ne reçoit
+// rien ; ne renvoie rien.
+export function markEntrySeen() {
+  try {
+    sessionStorage.setItem(ENTRY_SEEN_KEY, '1')
+  } catch {
+    // Contournement : un navigateur qui refuse le stockage (navigation
+    // privée stricte) lève une erreur. L'écran se remontrera alors à la
+    // prochaine ouverture par « / » : c'est sans gravité.
+  }
+}
+
+// Lit si l'écran d'entrée a déjà été montré dans cet onglet. Renvoie un
+// booléen ; false si le stockage est refusé.
+function hasSeenEntry() {
+  try {
+    return sessionStorage.getItem(ENTRY_SEEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}

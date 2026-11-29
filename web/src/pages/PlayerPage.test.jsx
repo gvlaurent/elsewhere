@@ -7,7 +7,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { STALL_TIMEOUT_MS } from '../player/PlayerProvider.jsx'
-import { callsTo, renderApp, stubApi, stubAudio, theAudio } from '../test-utils.jsx'
+import { callsTo, renderApp, stubApi, stubAudio, theAudio, flagOf } from '../test-utils.jsx'
 
 const DAKAR_BOARD = {
   place: { id: 3, name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar' },
@@ -22,11 +22,11 @@ const HIGHLIFE = {
   stations: [
     {
       id: 9, name: 'Joy FM', streamUrl: 'https://joy.example/live', homepageUrl: null,
-      placeName: 'Accra', countryName: 'Ghana', timezone: 'Africa/Accra', title: null,
+      placeName: 'Accra', countryCode: 'GH', countryName: 'Ghana', timezone: 'Africa/Accra', title: null,
     },
     {
       id: 10, name: 'Cool FM', streamUrl: 'https://cool.example/live', homepageUrl: null,
-      placeName: 'Lagos', countryName: 'Nigeria', timezone: 'Africa/Lagos', title: null,
+      placeName: 'Lagos', countryCode: 'NG', countryName: 'Nigeria', timezone: 'Africa/Lagos', title: null,
     },
   ],
   neighbor: null,
@@ -94,12 +94,16 @@ describe('Lecteur', () => {
 
     soundArrives()
     expect(await within(mini).findByText("Youssou N'Dour – Birima")).toBeInTheDocument()
+    // Le mini-lecteur montre le drapeau du pays de la radio (ELS-78).
+    expect(flagOf(mini)).toBe('SN')
     expect(callsTo(fetchMock, 'GET', '/stations/1/now-playing')).toHaveLength(1)
 
     await user.click(within(mini).getByRole('link', { name: /Radio Teranga/ }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Radio Teranga' })).toBeInTheDocument()
     expect(screen.getByText(/^Dakar, Sénégal · \d{1,2} h \d{2} heure locale$/)).toBeInTheDocument()
+    // La vignette de la carte de la station est le drapeau de son pays.
+    expect(flagOf(document.querySelector('.station-card'))).toBe('SN')
     expect(screen.getByText("Youssou N'Dour – Birima")).toBeInTheDocument()
     expect(screen.getByText('Titre relevé il y a 2 minutes')).toBeInTheDocument()
     // L'état de lecture est écrit et annoncé (role="status").
@@ -174,6 +178,8 @@ describe('Lecteur', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Cool FM' })).toBeInTheDocument()
     expect(screen.getByText(/^Lagos, Nigeria · /)).toBeInTheDocument()
+    // Venue d'un thème, la radio garde le drapeau de son propre pays (ELS-78).
+    expect(flagOf(document.querySelector('.station-card'))).toBe('NG')
   })
 
   it('met en pause et reprend depuis l’écran Lecteur, en rechargeant le direct', async () => {

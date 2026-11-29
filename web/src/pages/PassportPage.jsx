@@ -7,6 +7,7 @@ import { getPassport } from '../api/passport-api.js'
 import { EmptyMoments } from '../components/EmptyMoments.jsx'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
+import { PixelFlag } from '../components/PixelArt.jsx'
 import { MembersOnly } from '../components/MembersOnly.jsx'
 import { useMemberData } from '../hooks/use-member-data.js'
 import { formatMomentLocalDate } from '../time/moment-time.js'
@@ -59,7 +60,8 @@ function CountryList({ countries }) {
           <li key={country.countryCode}>
             <Link to={`/passeport/${country.countryCode}`} className="place-card">
               <span className="place-card__badge">
-                <Icon name="book" size={24} />
+                {/* Le drapeau du pays (ELS-78), décoratif : son nom suit. */}
+                <PixelFlag countryCode={country.countryCode} size={30} />
               </span>
               <span className="place-card__text">
                 <span className="place-card__name">{country.countryName}</span>

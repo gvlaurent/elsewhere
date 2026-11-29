@@ -3,7 +3,8 @@
 // pour recevoir sans rien écrire :
 // - le saut des tests quand la base manque (DATABASE_URL absente) ;
 // - le son simulé (voir simulateAudio) ;
-// - des raccourcis pour créer un membre ou garder un moment par l'API.
+// - des raccourcis pour créer un membre ou garder un moment par l'API ;
+// - passEntryScreen, qui passe l'écran d'entrée (ELS-78).
 import { test as base, expect } from '@playwright/test';
 import { hasDatabase } from './environment.js';
 import { PLACES, TEST_PASSWORD, uniqueEmail } from './test-data.js';
@@ -114,4 +115,13 @@ export async function keepMomentViaApi(request, stationName) {
   const response = await request.post('/api/moments', { data: { stationId } });
   expect(response.status()).toBe(201);
   return (await response.json()).moment;
+}
+
+// Passe l'écran d'entrée (ELS-78, ADR-0015) : celui qu'on voit en ouvrant
+// Elsewhere par « / », une fois par onglet. Touche l'antenne, comme un
+// auditeur, puis attend l'écran des lieux. Reçoit la page ; ne renvoie
+// rien. À appeler juste après page.goto('/').
+export async function passEntryScreen(page) {
+  await page.getByRole('button', { name: 'Touchez l’antenne pour commencer' }).click();
+  await expect(page).toHaveURL(/\/lieux$/);
 }

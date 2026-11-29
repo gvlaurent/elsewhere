@@ -1,22 +1,52 @@
 /* Styles communs à toute l'interface d'Elsewhere, chargés une fois par main.jsx.
    Mobile d'abord : une colonne de la largeur d'un téléphone, centrée sur un
-   grand écran. Les couleurs sont les « couleurs nommées » des maquettes
-   (variables Figma Elsewhere) ; leurs contrastes sont dans docs/els-7-maquettes.md. */
+   grand écran. Habillage du prototype en pixel art de Gabriel (ELS-78,
+   ADR-0015) : fond crème, bleus du prototype, cartes blanches arrondies,
+   boutons en pilule, lueurs. Les contrastes de chaque couleur sont dans
+   docs/els-7-maquettes.md (section « Accessibilité (RGAA) »). */
 
 :root {
-  --primaire: #1d5fd1;
-  --primaire-clair: #e4edfb;
-  --texte: #1b2430;
-  --texte-secondaire: #55606e;
+  /* Couleurs du prototype (prototype/style.css). */
+  --primaire: #126cc5; /* bleu foncé : texte bleu, liens, boutons à texte blanc (5,1:1 sur le fond) */
+  --primaire-vif: #2d8aff; /* bleu lumineux : gros bouton lecture, lueurs, formes. Jamais pour du texte (3,3:1) */
+  --primaire-clair: #e5faff; /* fond des pilules, des puces et des vignettes */
+  --primaire-trait: #bfe0f7; /* contour léger des pilules sur fond blanc (décoratif) */
+  --carte-pixels: #cfe8fa; /* bleu le plus clair de la carte du monde en pixels */
+  --texte: #0f2747;
+  --texte-secondaire: #5d6b7d;
   --surface: #ffffff;
   --fond: #fcfaf6;
   --erreur: #b3261e; /* rouge sur fond crème : contraste d'environ 6,3:1 */
-  --bordure: #55606e;
+  --bordure: #5d6b7d; /* contour des champs : 5,2:1, au-delà des 3:1 demandés */
+  --bordure-douce: #ebe8e1; /* contour décoratif des cartes */
+  --gris-eteint: #efeeea; /* vignette d'une station sans titre */
+  --contour-drapeau: rgb(15 39 71 / 18%); /* liseré des drapeaux : le blanc du Nigeria reste visible sur fond clair */
+  --sur-primaire: #ffffff; /* texte et icônes posés sur un bouton bleu ou rouge */
+
+  /* Formes, ombres et lueurs. */
+  --rayon-carte: 20px;
+  --rayon-champ: 14px;
+  --rayon-pilule: 999px;
+  --ombre-carte: 0 6px 20px rgb(15 39 71 / 7%);
+  --ombre-flottante: 0 8px 28px rgb(15 39 71 / 14%);
+  --lueur: 0 0 0 10px rgb(45 138 255 / 14%), 0 10px 26px rgb(45 138 255 / 38%);
+  --lueur-forte: 0 0 0 14px rgb(45 138 255 / 22%), 0 0 30px 10px rgb(45 138 255 / 45%);
+  --ombre-bouton: 0 6px 16px rgb(18 108 197 / 25%); /* sous les pilules bleu foncé */
+  --ombre-bouton-rond: 0 4px 12px rgb(45 138 255 / 35%); /* sous les boutons ronds bleu vif */
+  --ombre-barre: 0 -4px 20px rgb(15 39 71 / 7%); /* au-dessus de la barre d'onglets */
+  /* La lumière de l'antenne de l'écran d'entrée (#168cff du prototype),
+     au plus fort puis au plus faible de sa pulsation. */
+  --lueur-antenne: 0 0 0 5px rgb(22 140 255 / 40%), 0 0 18px 8px rgb(22 140 255 / 67%);
+  --lueur-antenne-faible: 0 0 0 2px rgb(22 140 255 / 27%), 0 0 7px 2px rgb(22 140 255 / 47%);
+
+  /* Police système, comme le prototype : aucune police à télécharger
+     (ADR-0015, et la politique de contenu de render.yaml). */
+  --police: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /* Les maquettes sont en thème clair : on ne suit pas le thème sombre du
      système, pour garder les contrastes vérifiés. */
   color-scheme: light;
-  font-family: Inter, system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--police);
   font-size: 16px;
   line-height: 1.35;
   color: var(--texte);
@@ -34,7 +64,15 @@ body {
 /* Focus visible au clavier, sur tout ce qui peut le recevoir (RGAA 10.7). */
 :focus-visible {
   outline: 3px solid var(--primaire);
-  outline-offset: 2px;
+  outline-offset: 3px;
+}
+
+/* Les dessins en pixels restent nets, sans flou, s'ils sont agrandis. */
+.world-map,
+.pixel-antenna,
+.pixel-flag,
+.wave-logo {
+  image-rendering: pixelated;
 }
 
 /* Mise en page : l'écran, puis la barre d'onglets collée en bas. */
@@ -46,12 +84,12 @@ body {
 }
 
 .screen {
-  padding: 52px 20px 112px; /* le bas laisse la place à la barre d'onglets */
+  padding: 40px 20px 116px; /* le bas laisse la place à la barre d'onglets */
 }
 
 .screen-header h1 {
   margin: 0;
-  font-size: 32px;
+  font-size: 30px;
   line-height: 1.2;
 }
 
@@ -91,9 +129,9 @@ body {
 .field-input {
   width: 100%;
   min-height: 52px;
-  padding: 0 15px;
+  padding: 0 16px;
   border: 1px solid var(--bordure);
-  border-radius: 12px;
+  border-radius: var(--rayon-champ);
   background: var(--surface);
   color: var(--texte);
   font: inherit;
@@ -121,12 +159,13 @@ body {
 
 .form-alert {
   margin: 0;
-  padding: 12px 15px;
+  padding: 12px 16px;
   border-left: 4px solid var(--erreur);
-  border-radius: 8px;
+  border-radius: var(--rayon-champ);
   background: var(--surface);
   color: var(--erreur);
   font-weight: 600;
+  box-shadow: var(--ombre-carte);
 }
 
 .consent-row {
@@ -156,14 +195,18 @@ body {
   outline-offset: 2px;
 }
 
+/* Boutons en pilule, comme le prototype. Le principal est bleu foncé :
+   le texte blanc y garde 5,3:1 (le bleu vif ne donnerait que 3,4:1). */
 .button-primary {
-  min-height: 48px;
+  min-height: 52px;
+  padding: 0 20px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--rayon-pilule);
   background: var(--primaire);
-  color: #ffffff;
+  color: var(--sur-primaire);
   font: inherit;
   font-weight: 600;
+  box-shadow: var(--ombre-bouton);
   cursor: pointer;
 }
 
@@ -201,7 +244,7 @@ a {
 }
 
 .section h2 {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   font-size: 18px;
 }
 
@@ -214,19 +257,21 @@ a {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 52px;
+  min-height: 56px;
   margin-top: 10px;
-  padding: 0 17px;
-  border: 1px solid #e3e1dc;
-  border-radius: 12px;
+  padding: 0 18px;
+  border: 1px solid var(--bordure-douce);
+  border-radius: var(--rayon-carte);
   background: var(--surface);
   color: var(--texte);
   font: inherit;
   text-align: left;
+  box-shadow: var(--ombre-carte);
   cursor: pointer;
 }
 
-/* Barre d'onglets (composant « Barre d'onglets » des maquettes). */
+/* Barre d'onglets (composant « Barre d'onglets » des maquettes) : blanche,
+   arrondie en haut, icônes fines, comme le prototype. */
 .tab-bar {
   position: fixed;
   bottom: 0;
@@ -234,8 +279,9 @@ a {
   width: 100%;
   max-width: 430px;
   transform: translateX(-50%);
-  border-top: 1px solid #e3e1dc;
-  background: var(--fond);
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+  box-shadow: var(--ombre-barre);
 }
 
 .tab-bar ul {
@@ -247,6 +293,7 @@ a {
 }
 
 .tab {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -259,15 +306,67 @@ a {
   text-decoration: none;
 }
 
-/* L'onglet actif est bleu et en gras : pas seulement une couleur. */
+/* L'onglet actif est bleu, en gras et marqué d'un « pixel » dessous : pas
+   seulement une couleur. */
 .tab[aria-current='page'] {
   color: var(--primaire);
   font-weight: 600;
 }
 
+.tab[aria-current='page']::after {
+  position: absolute;
+  bottom: -9px;
+  width: 6px;
+  height: 6px;
+  background: var(--primaire-vif);
+  content: '';
+}
+
 /* Lieux et tableau du direct (maquettes 01 et 02, ELS-23). */
 .section h2#places-title {
   font-size: 20px;
+}
+
+/* Le drapeau en pixels du pays d'une radio, d'un moment ou d'un pays du
+   passeport (ELS-78), avec un liseré fin, sans arrondi : un rectangle de
+   pixels, comme les autres dessins. */
+.pixel-flag {
+  display: block;
+  box-shadow: 0 0 0 1px var(--contour-drapeau);
+}
+
+/* Le nom Elsewhere précédé du logo en onde (ELS-78), ou le nom d'un pays
+   précédé de son drapeau. */
+.brand-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* Dans une boîte flex, un mot très long sans espace (nom de pays venu
+     de l'annuaire, ou piégé) ne passerait pas à la ligne et ferait
+     déborder la page (ELS-28) : « anywhere » l'autorise à se couper. */
+  overflow-wrap: anywhere;
+}
+
+.brand-title > img {
+  flex: none; /* le drapeau ou le logo garde sa taille */
+}
+
+.wave-logo {
+  width: 38px;
+  height: auto;
+}
+
+/* La carte du monde en pixels : en tête des lieux, et au-dessus de la
+   carte de la station dans le lecteur. Décorative. */
+.world-map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.world-map--hero {
+  width: calc(100% + 16px);
+  margin: 20px -8px 8px;
 }
 
 .card-list {
@@ -284,11 +383,12 @@ a {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 72px;
+  min-height: 76px;
   padding: 12px 16px;
-  border: 1px solid #e3e1dc;
-  border-radius: 14px;
+  border: 1px solid var(--bordure-douce);
+  border-radius: var(--rayon-carte);
   background: var(--surface);
+  box-shadow: var(--ombre-carte);
 }
 
 .place-card {
@@ -297,15 +397,17 @@ a {
   text-decoration: none;
 }
 
+/* Vignettes carrées arrondies, sur le bleu clair du prototype. */
 .place-card__badge,
-.station-row__badge {
+.station-row__badge,
+.moment-row__badge {
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--primaire-clair);
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(var(--primaire-clair), var(--carte-pixels));
   color: var(--primaire);
 }
 
@@ -339,14 +441,20 @@ a {
 }
 
 /* Sans titre : le texte est écrit en italique, avec une icône d'information,
-   et le badge passe au gris. Jamais seulement une couleur (RGAA 3.1). */
+   et le fond de la vignette passe au gris (l'antenne aussi). Le drapeau
+   garde ses couleurs : il dit le pays, pas l'état du titre. Jamais
+   seulement une couleur (RGAA 3.1). */
 .station-row__title--missing {
   font-style: italic;
 }
 
 .station-row--no-title .station-row__badge {
-  background: #efeeea;
-  color: var(--texte-secondaire);
+  background: var(--gris-eteint);
+}
+
+.station-row--no-title .pixel-antenna {
+  filter: grayscale(1);
+  opacity: 0.7;
 }
 
 .load-error {
@@ -355,11 +463,14 @@ a {
   gap: 12px;
 }
 
+/* Bouton secondaire : la pilule bleu clair du prototype, texte bleu foncé
+   (4,9:1). */
 .button-secondary {
-  min-height: 48px;
-  border: 2px solid var(--primaire);
-  border-radius: 12px;
-  background: var(--surface);
+  min-height: 52px;
+  padding: 0 20px;
+  border: 1px solid var(--primaire-trait);
+  border-radius: var(--rayon-pilule);
+  background: var(--primaire-clair);
   color: var(--primaire);
   font: inherit;
   font-weight: 600;
@@ -394,8 +505,9 @@ h1[tabindex='-1']:focus {
   display: inline-flex;
   align-items: center;
   min-height: 44px; /* zone tactile d'au moins 44 px */
-  padding: 0 14px;
-  border-radius: 999px;
+  padding: 0 16px;
+  border: 1px solid var(--primaire-trait);
+  border-radius: var(--rayon-pilule);
   background: var(--primaire-clair);
   color: var(--primaire);
   font-weight: 500;
@@ -408,13 +520,18 @@ h1[tabindex='-1']:focus {
   text-decoration: none;
 }
 
-/* Thème vide : le message honnête, puis le thème voisin et son bouton. */
+/* Thème vide, passeport privé, aucun moment : le message honnête sur le
+   bleu clair du prototype (texte secondaire à 5:1). */
 .empty-card {
   margin-top: 20px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: #eef0f3;
+  padding: 16px 18px;
+  border-radius: var(--rayon-carte);
+  background: var(--primaire-clair);
   color: var(--texte-secondaire);
+}
+
+.empty-card > .icon {
+  color: var(--primaire);
 }
 
 .empty-title {
@@ -439,7 +556,8 @@ h1[tabindex='-1']:focus {
 /* Lecteur (maquettes 04, 06, 07 et 08, ELS-25, ELS-26). */
 
 /* Bouton rond de lecture d'une ligne de station et du mini-lecteur :
-   48 px, au-delà des 44 px de zone tactile. */
+   48 px, au-delà des 44 px de zone tactile. Bleu vif : l'icône blanche
+   est une forme (3,4:1, au-delà des 3:1 demandés), pas du texte. */
 .play-button {
   display: grid;
   flex: none;
@@ -449,32 +567,33 @@ h1[tabindex='-1']:focus {
   margin-left: auto;
   border: 0;
   border-radius: 50%;
-  background: var(--primaire);
-  color: #ffffff;
+  background: var(--primaire-vif);
+  color: var(--sur-primaire);
+  box-shadow: var(--ombre-bouton-rond);
   cursor: pointer;
 }
 
 /* Mini-lecteur collé au-dessus de la barre d'onglets. */
 .mini-player {
   position: fixed;
-  bottom: 81px; /* hauteur de la barre d'onglets */
+  bottom: 84px; /* hauteur de la barre d'onglets */
   left: 50%;
   display: flex;
   align-items: center;
   gap: 12px;
   width: calc(100% - 24px);
   max-width: 406px;
-  padding: 8px 10px 8px 12px;
+  padding: 8px 10px 8px 10px;
   transform: translateX(-50%);
-  border: 1px solid #e3e1dc;
-  border-radius: 14px;
+  border: 1px solid var(--bordure-douce);
+  border-radius: var(--rayon-carte);
   background: var(--surface);
-  box-shadow: 0 4px 16px rgb(27 36 48 / 12%);
+  box-shadow: var(--ombre-flottante);
 }
 
 /* Avec le mini-lecteur, le bas de l'écran lui laisse aussi la place. */
 .app-shell:has(.mini-player) .screen {
-  padding-bottom: 184px;
+  padding-bottom: 188px;
 }
 
 .mini-player__link {
@@ -504,23 +623,90 @@ h1[tabindex='-1']:focus {
   white-space: nowrap;
 }
 
-/* Écran Lecteur (maquette 06). */
-.player-art {
+/* Écran Lecteur (maquette 06), dans le style de l'écran d'écoute du
+   prototype (ecran_2) : la carte du monde, puis la carte blanche de la
+   station qui la chevauche un peu. */
+.world-map--player {
+  width: calc(100% + 16px);
+  margin: 0 -8px -28px;
+}
+
+.station-card {
+  position: relative; /* passe au-dessus du bas de la carte du monde */
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--bordure-douce);
+  border-radius: var(--rayon-carte);
+  background: var(--surface);
+  box-shadow: var(--ombre-flottante);
+}
+
+.station-card__art {
   display: grid;
+  flex: none;
   place-items: center;
-  height: 200px;
-  margin-bottom: 20px;
-  border-radius: 20px;
-  background: var(--primaire-clair);
-  color: var(--primaire);
+  width: 96px;
+  height: 96px;
+  border-radius: 16px;
+  background: linear-gradient(var(--primaire-clair), var(--carte-pixels));
+}
+
+.station-card__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.station-card__text h1 {
+  font-size: 22px;
+}
+
+.station-card__text .lead {
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+/* La petite forme d'onde de la carte de la station, immobile comme dans
+   le prototype : décorative, elle ne prétend pas mesurer le son. */
+.sound-wave {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  margin-top: 10px;
+}
+
+.sound-wave__bar {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--primaire-vif);
+  opacity: 0.55;
+}
+
+.sound-wave__bar--1 {
+  height: 25%;
+}
+
+.sound-wave__bar--2 {
+  height: 50%;
+}
+
+.sound-wave__bar--3 {
+  height: 75%;
+}
+
+.sound-wave__bar--4 {
+  height: 100%;
 }
 
 .now-playing {
-  margin-top: 18px;
+  margin-top: 16px;
   padding: 14px 16px;
-  border: 1px solid #e3e1dc;
-  border-radius: 14px;
+  border: 1px solid var(--bordure-douce);
+  border-radius: var(--rayon-carte);
   background: var(--surface);
+  box-shadow: var(--ombre-carte);
 }
 
 .now-playing__title {
@@ -553,33 +739,52 @@ h1[tabindex='-1']:focus {
   font-size: 14px;
 }
 
+/* Trois colonnes : le gros bouton lecture reste au centre, comme dans le
+   prototype, et « Radio suivante » se place à sa droite. */
 .player-controls {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: center;
-  gap: 32px;
-  margin-top: 20px;
+  margin-top: 28px;
 }
 
+/* Le gros bouton lecture rond, bleu vif et lumineux du prototype. */
 .player-toggle {
   display: grid;
+  grid-column: 2;
   place-items: center;
   width: 88px;
   height: 88px;
   border: 0;
   border-radius: 50%;
-  background: var(--primaire);
-  color: #ffffff;
+  background: var(--primaire-vif);
+  color: var(--sur-primaire);
+  box-shadow: var(--lueur);
   cursor: pointer;
 }
 
+/* Pendant l'écoute, sa lueur pulse (animation « glow » du prototype). */
+.player-toggle.is-playing {
+  animation: glow 2s ease-in-out infinite;
+}
+
+@keyframes glow {
+  50% {
+    box-shadow: var(--lueur-forte);
+  }
+}
+
+/* « Radio suivante » : un bouton rond blanc, avec son nom écrit dessous. */
 .player-next {
   display: flex;
+  grid-column: 3;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  justify-self: center;
+  gap: 6px;
   min-width: 44px;
   min-height: 44px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--texte);
@@ -588,8 +793,19 @@ h1[tabindex='-1']:focus {
   cursor: pointer;
 }
 
+.player-next__circle {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--bordure-douce);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--ombre-carte);
+}
+
 .player-state {
-  margin: 8px 0 0;
+  margin: 14px 0 0;
   color: var(--texte-secondaire);
   font-size: 14px;
   text-align: center;
@@ -597,10 +813,10 @@ h1[tabindex='-1']:focus {
 
 /* Flux en panne (maquette 07) et son bloqué : cause, puis les actions. */
 .player-problem {
-  margin-top: 18px;
+  margin-top: 16px;
   padding: 14px 16px;
   border: 1px solid var(--erreur);
-  border-radius: 12px;
+  border-radius: var(--rayon-carte);
   background: var(--surface);
 }
 
@@ -658,29 +874,19 @@ h1[tabindex='-1']:focus {
 
 /* « Tous mes moments » : un lien à l'allure de bouton secondaire. */
 .button-secondary.button-link {
-  min-height: 48px;
+  min-height: 52px;
 }
 
-/* Une ligne de moment : badge, texte, puis l'action de suppression. */
+/* Une ligne de moment : vignette, texte, puis l'action de suppression. */
 .moment-row {
   display: flex;
   align-items: flex-start;
   gap: 14px;
   padding: 12px 16px;
-  border: 1px solid #e3e1dc;
-  border-radius: 14px;
+  border: 1px solid var(--bordure-douce);
+  border-radius: var(--rayon-carte);
   background: var(--surface);
-}
-
-.moment-row__badge {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--primaire-clair);
-  color: var(--primaire);
+  box-shadow: var(--ombre-carte);
 }
 
 .moment-row__text {
@@ -747,11 +953,12 @@ h1[tabindex='-1']:focus {
 
 /* Bouton d'une action qui efface : rouge, texte blanc (contraste ≈ 6,5:1). */
 .button-danger {
-  min-height: 48px;
+  min-height: 52px;
+  padding: 0 20px;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--rayon-pilule);
   background: var(--erreur);
-  color: #ffffff;
+  color: var(--sur-primaire);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -769,4 +976,167 @@ h1[tabindex='-1']:focus {
    e2e/tests/securite-xss.test.js). Hérité par tout le texte de la page. */
 body {
   overflow-wrap: break-word;
+}
+
+/* Écran d'entrée (ELS-78, ADR-0015), repris du prototype : l'antenne sur
+   son île, ses ondes animées, le nom et la consigne. */
+.entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 430px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 24px 20px 32px;
+  overflow: hidden;
+  background: var(--fond);
+  text-align: center;
+}
+
+/* Toute l'antenne est le bouton. Sa largeur suit la hauteur de l'écran,
+   pour que la consigne reste visible sur un petit téléphone (56 % de la
+   hauteur, l'image étant 524 × 602), et ne dépasse jamais la taille de
+   l'image : elle n'est jamais agrandie, donc jamais floue. */
+.entry__antenna {
+  position: relative;
+  display: block;
+  width: min(100% + 40px, 524px, 48.7dvh);
+  margin: 0 -20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rayon-carte);
+  background: none;
+  cursor: pointer;
+}
+
+/* L'écran coupe ce qui dépasse (overflow: hidden) et le bouton touche ses
+   bords sur un téléphone : le contour de focus est donc tracé à
+   l'intérieur du bouton, pour rester visible en entier (RGAA 10.7). */
+.entry__antenna:focus-visible {
+  outline-offset: -3px;
+}
+
+/* L'image est fondue sur ses bords, pour se mêler au fond crème. */
+.antenna-island {
+  display: block;
+  width: 100%;
+  height: auto;
+  mask-image:
+    linear-gradient(to right, transparent, #000 8%, #000 92%, transparent),
+    linear-gradient(to bottom, transparent, #000 6%, #000 88%, transparent);
+  mask-composite: intersect;
+}
+
+/* La lumière de l'antenne, posée sur celle de l'image (50 %, 30 %), qui
+   pulse. Les ondes sont déjà dessinées dans l'image : aucune autre n'est
+   ajoutée par-dessus. */
+.entry__beacon {
+  position: absolute;
+  top: 30.2%;
+  left: 50%;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--primaire-clair);
+  box-shadow: var(--lueur-antenne);
+  pointer-events: none;
+  animation: pulse 1.7s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+    box-shadow: var(--lueur-antenne-faible);
+  }
+}
+
+/* Le nom en lettres espacées ; le retrait à gauche compense l'espace
+   ajouté après la dernière lettre, pour rester centré. */
+.entry__title {
+  margin: 12px 0 0;
+  padding-left: 0.22em;
+  color: var(--texte);
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+}
+
+.entry__subtitle {
+  max-width: 18em;
+  margin: 8px 0 0;
+  color: var(--texte-secondaire);
+  font-size: 17px;
+}
+
+.entry__hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 24px;
+  color: var(--texte-secondaire);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.entry__hint .icon {
+  color: var(--primaire);
+}
+
+/* La sortie : un zoom vers la lumière de l'antenne, qui s'efface. Sa durée
+   n'est écrite qu'ici : EntryPage.jsx attend sa fin (animationend). */
+.entry--leaving {
+  transform-origin: 50% 160px;
+  animation: entry-zoom-out 0.9s cubic-bezier(0.17, 0.8, 0.2, 1) forwards;
+  pointer-events: none;
+}
+
+/* Pendant le zoom, l'écran grossi ne doit pas faire défiler la page. */
+html:has(.entry--leaving) {
+  overflow: hidden;
+}
+
+@keyframes entry-zoom-out {
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes entry-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* L'écran des lieux arrive avec la fin du zoom (Layout.jsx), comme la
+   carte du prototype qui passe de 77 % à 100 %. */
+.screen--arrive {
+  animation: screen-arrive 0.6s cubic-bezier(0.17, 0.8, 0.2, 1);
+}
+
+@keyframes screen-arrive {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+}
+
+/* Moins d'animations, si la personne l'a demandé à son système (RGAA
+   13.8) : ni lumière ni lueur pulsées, pas d'arrivée en zoom ; la sortie
+   de l'écran d'entrée devient un simple fondu (EntryPage.jsx attend sa
+   fin, animationend). */
+@media (prefers-reduced-motion: reduce) {
+  .entry__beacon,
+  .player-toggle.is-playing,
+  .screen--arrive {
+    animation: none;
+  }
+
+  .entry--leaving {
+    animation: entry-fade-out 0.25s linear forwards;
+  }
 }

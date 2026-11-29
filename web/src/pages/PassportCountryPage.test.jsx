@@ -5,7 +5,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { MEMBER, callsTo, renderApp, stubApi } from '../test-utils.jsx'
+import { MEMBER, callsTo, renderApp, stubApi, flagOf } from '../test-utils.jsx'
 
 const CONNECTED = { 'GET /auth/me': { status: 200, body: { user: MEMBER } } }
 
@@ -32,6 +32,8 @@ describe("Écran d'un pays du passeport", () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Nigeria' })).toBeInTheDocument()
     expect(screen.getByText('2 moments, du plus récent au plus ancien')).toBeInTheDocument()
+    // Le drapeau du pays dans l'en-tête, décoratif : le titre reste « Nigeria » (ELS-78).
+    expect(flagOf(screen.getByRole('heading', { level: 1, name: 'Nigeria' }).closest('header'))).toBe('NG')
     const [recent, older] = within(screen.getByRole('list', { name: 'Moments, Nigeria' })).getAllByRole('listitem')
 
     expect(within(recent).getByText('Cool FM')).toBeInTheDocument()
@@ -43,6 +45,7 @@ describe("Écran d'un pays du passeport", () => {
     expect(within(older).getByText('Wazobia FM')).toBeInTheDocument()
     expect(within(older).getByText('Titre indisponible')).toBeInTheDocument()
     expect(within(older).queryByText(/Thème d’entrée/)).not.toBeInTheDocument()
+    expect([flagOf(recent), flagOf(older)]).toEqual(['NG', 'NG'])
 
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Passeport' })).toHaveAttribute('href', '/passeport')
     // Accessibilité : le titre du pays reçoit le focus, le lecteur d'écran

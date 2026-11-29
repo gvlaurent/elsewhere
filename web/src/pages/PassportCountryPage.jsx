@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { MembersOnly } from '../components/MembersOnly.jsx'
 import { MomentRow } from '../components/MomentRow.jsx'
+import { PixelFlag } from '../components/PixelArt.jsx'
 import { useMemberData } from '../hooks/use-member-data.js'
 import { useRemovableMoments } from '../hooks/use-removable-moments.js'
 import { formatMomentCount } from './passport-text.js'
@@ -64,7 +65,10 @@ function CountryContent() {
       <header className="screen-header">
         {/* tabIndex -1 : le titre peut recevoir le focus par le code, sans
             devenir une étape de la touche Tab. */}
-        <h1 ref={headingRef} tabIndex={-1}>
+        <h1 ref={headingRef} tabIndex={-1} className="brand-title">
+          {/* Le drapeau du pays, une fois le pays chargé (ELS-78). Décoratif
+              (alt="") : le titre reste le nom du pays. */}
+          {status === 'success' && <PixelFlag countryCode={data.country.countryCode} size={36} />}
           {heading}
         </h1>
         {isAbsent && (

@@ -6,11 +6,12 @@
 // Une liste d'entrée a la forme :
 // { kind: 'place' | 'theme', id ou slug, name, path, stations }
 // - path : l'écran d'où l'on vient, pour le lien « ← Dakar » du lecteur ;
-// - stations : [{ id, name, streamUrl, placeName, countryName, timezone }],
-//   ce dont le lecteur a besoin pour jouer et afficher l'heure locale.
+// - stations : [{ id, name, streamUrl, placeName, countryCode, countryName,
+//   timezone }], ce dont le lecteur a besoin pour jouer, afficher l'heure
+//   locale et le drapeau du pays (ELS-78).
 
 // Fabrique la liste d'entrée d'un lieu. Reçoit le lieu ({ id, name,
-// countryName, timezone }) et ses stations telles que les renvoie l'API
+// countryCode, countryName, timezone }) et ses stations telles que les renvoie l'API
 // (sans lieu : il est le même pour toutes). Renvoie la liste d'entrée.
 export function placeEntry(place, stations) {
   return {
@@ -23,6 +24,7 @@ export function placeEntry(place, stations) {
       name,
       streamUrl,
       placeName: place.name,
+      countryCode: place.countryCode,
       countryName: place.countryName,
       timezone: place.timezone,
     })),
@@ -39,11 +41,12 @@ export function themeEntry(theme, stations) {
     slug: theme.slug,
     name: theme.name,
     path: `/themes/${theme.slug}`,
-    stations: stations.map(({ id, name, streamUrl, placeName, countryName, timezone }) => ({
+    stations: stations.map(({ id, name, streamUrl, placeName, countryCode, countryName, timezone }) => ({
       id,
       name,
       streamUrl,
       placeName,
+      countryCode,
       countryName,
       timezone,
     })),

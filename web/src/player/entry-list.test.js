@@ -3,10 +3,10 @@
 import { describe, expect, it } from 'vitest'
 import { nextStation, placeEntry, themeEntry } from './entry-list.js'
 
-const DAKAR = { id: 3, name: 'Dakar', countryName: 'Sénégal', timezone: 'Africa/Dakar' }
+const DAKAR = { id: 3, name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar' }
 
 describe('placeEntry', () => {
-  it('donne à chaque station du lieu son lieu et son fuseau, et le chemin du tableau', () => {
+  it('donne à chaque station du lieu son lieu, son pays (code du drapeau) et son fuseau, et le chemin du tableau', () => {
     const entry = placeEntry(DAKAR, [
       { id: 1, name: 'Radio Teranga', streamUrl: 'https://teranga.example/live', homepageUrl: null, title: 'X' },
     ])
@@ -22,6 +22,7 @@ describe('placeEntry', () => {
           name: 'Radio Teranga',
           streamUrl: 'https://teranga.example/live',
           placeName: 'Dakar',
+          countryCode: 'SN',
           countryName: 'Sénégal',
           timezone: 'Africa/Dakar',
         },
@@ -31,13 +32,14 @@ describe('placeEntry', () => {
 })
 
 describe('themeEntry', () => {
-  it('garde le slug du thème et le lieu de chaque station', () => {
+  it('garde le slug du thème, et le lieu et le pays de chaque station', () => {
     const entry = themeEntry({ slug: 'highlife', name: 'Highlife' }, [
       {
         id: 9,
         name: 'Joy FM',
         streamUrl: 'https://joy.example/live',
         placeName: 'Accra',
+        countryCode: 'GH',
         countryName: 'Ghana',
         timezone: 'Africa/Accra',
         title: null,
@@ -55,6 +57,7 @@ describe('themeEntry', () => {
           name: 'Joy FM',
           streamUrl: 'https://joy.example/live',
           placeName: 'Accra',
+          countryCode: 'GH',
           countryName: 'Ghana',
           timezone: 'Africa/Accra',
         },

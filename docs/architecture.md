@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -175,7 +175,7 @@ e2e/
 ├── support/
 │   ├── environment.js        ports réservés (API 3100, interface 4173) et présence de la base, écrits une seule fois
 │   ├── test-data.js          lieux, stations, thèmes et titres de test, dont les textes piégés (XSS)
-│   └── fixtures.js           saut sans base, son simulé, membre et moment créés par l'API
+│   └── fixtures.js           saut sans base, son simulé, membre et moment créés par l'API, passage de l'écran d'entrée (ELS-78)
 └── tests/
     ├── parcours-principal.test.js   écouter, garder un moment sans compte, s'inscrire, passeport, supprimer, se déconnecter
     ├── entree-par-theme.test.js     un thème, ses stations, la radio suivante reste dans le thème
@@ -196,18 +196,21 @@ flowchart LR
     L --> PL["PlayerProvider<br/>lecteur unique + élément audio<br/>(ELS-25)"]
     PL --> P["pages/ : un écran par fichier"]
     P -- "usePlayer()" --> PL
+    APP -- "« / », premier passage<br/>de la séance" --> E78a["EntryRoute : écran d'entrée<br/>du prototype, hors Layout<br/>(ELS-78)"]
+    E78a -- "toucher l'antenne" --> L
+    P --- E78b["PixelArt.jsx : carte du monde,<br/>antenne, logo, drapeaux<br/>en pixels (assets/pixel/, ELS-78)"]
     PL -- "flux audio en direct, sans relais" --> FX["Flux HTTPS des stations"]
     P -- "useAuth()" --> AP
     AP -- "auth-api.js" --> C["api-client.js<br/>fetch /api, erreurs communes"]
     C -- "HTTPS · JSON + cookie" --> API["API Express"]
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
-    class M,BR,AP,APP,L,P,C,PL code
+    class M,BR,AP,APP,L,P,C,PL,E78a,E78b code
 ```
 
 | Adresse | Écran | Maquette |
 | --- | --- | --- |
-| `/` | Mène aux lieux (redirection) | |
+| `/` | Écran d'entrée du prototype au premier passage de la séance (ELS-78), sinon redirection vers les lieux | |
 | `/lieux` | Lieux en direct : pays, heure locale mise à jour chaque minute, nombre de radios (F1) | 01 |
 | `/lieux/:id` | Tableau du direct d'un lieu : chaque station avec son titre, ou « Titre indisponible » ; lieu introuvable (F1) | 02 |
 | `/inscription` | Créer un compte, avec la case de consentement non cochée (C2) | 08 |
@@ -230,13 +233,16 @@ flowchart LR
 - **La radio suivante** est prise dans la liste d'entrée (les stations du lieu ou du thème d'où l'on a lancé la radio), en boucle, jamais ailleurs. **Un flux en panne** (erreur de l'élément audio, ou aucun son au bout de 10 secondes) affiche sa cause en mots simples, « Réessayer » et la radio suivante du même lieu ou thème. Un son bloqué par le navigateur affiche un bouton « Relancer le son ».
 - **Le titre en cours** est demandé à `GET /api/stations/:id/now-playing` (contrat commun, route codée par ELS-71) pendant la lecture seulement : dès que le son arrive, puis toutes les 30 secondes ; arrêt à la pause, au changement de radio et au démontage. Un appel en échec affiche « Titre indisponible », jamais l'ancien titre. Media Session montre le nom de la station et le titre seulement s'il est transmis, avec lecture, pause et radio suivante.
 - **Garder ce moment** (ELS-26) : connecté, l'écran envoie `POST /api/moments` et annonce « Moment gardé » (`role="status"`). Sans compte, le moment attend dans `sessionStorage` et l'écran propose de créer un compte ou de se connecter ; après la réussite, l'interface ouvre le lecteur, qui envoie le moment sans ressaisie, l'efface et le confirme.
+- **L'habillage** (ELS-78, [ADR-0015](adr/0015-habillage-pixel-art-et-ecran-d-entree.md)) reprend le prototype en pixel art : ses couleurs, rayons, ombres et lueurs sont les variables CSS de `index.css` ; le bleu lumineux `--primaire-vif` est réservé aux formes, le texte bleu est `--primaire` (contrastes dans `docs/els-7-maquettes.md`). Les illustrations, toutes décoratives (`alt=""`), sont des composants de `components/PixelArt.jsx` : la carte du monde en pixels (lieux, lecteur), le drapeau en pixels du pays (`PixelFlag`, vignette des lieux, des stations, des moments et des pays du passeport ; la petite antenne pour un pays sans drapeau dessiné, jamais une image inventée d'un lieu), le logo en onde, et l'antenne sur son île recadrée du prototype. Les SVG sont fabriqués par `web/scripts/build-pixel-art.js` à partir de Natural Earth (domaine public), versionnés, et le script n'est pas lancé au build.
+- **L'écran d'entrée** (ELS-78) : à `/`, `EntryRoute` le montre seulement si c'est la première adresse de l'application (clé `default` de React Router) et s'il n'a pas déjà été vu dans l'onglet (`sessionStorage`, `pages/entry-session.js`) ; sinon il redirige vers `/lieux`. Toute l'antenne est un bouton ; la sortie joue le zoom du prototype (un fondu si `prefers-reduced-motion`) et, à sa fin (`animationend`, repli de 1,5 s), ouvre `/lieux` en remplaçant `/` dans l'historique ; `Layout` joue l'arrivée puis efface l'état `fromEntry` de l'historique, pour qu'un rechargement ne la rejoue pas. Aucun son ne démarre.
 - **Le consentement** est vérifié deux fois : l'écran bloque l'envoi tant que la case n'est pas cochée, et l'API exige `consent: true` et enregistre la date, prise sur le serveur. Son texte dit seulement ce qui est gardé (l'e-mail, la date de l'accord, puis les moments et les listes) ; il parlera de l'export et de la suppression quand ELS-40 les aura codés.
 
 ```text
 web/src/
 ├── main.jsx                  point d'entrée : routeur, état de connexion, App
 ├── App.jsx                   la carte des écrans (adresse → écran)
-├── index.css                 styles communs, couleurs nommées des maquettes
+├── index.css                 styles communs : variables (couleurs, rayons, ombres, lueurs) du prototype pixel art (ELS-78)
+├── assets/pixel/             illustrations versionnées (ELS-78) : world-map.svg, antenna.svg, wave-logo.svg, flags/co|gh|ng|pt|sn|tr.svg (faits par web/scripts/build-pixel-art.js) et antenna-island.webp (recadrée du prototype)
 ├── api/
 │   ├── api-client.js         le seul appel à fetch : /api, JSON, cookie, ApiError
 │   ├── api-client.test.js
@@ -271,6 +277,8 @@ web/src/
 │   ├── TextField.jsx         champ accessible : étiquette, aide, erreur
 │   ├── FormAlert.jsx         erreur en tête de formulaire (role="alert")
 │   ├── Icon.jsx              icônes SVG décoratives
+│   ├── PixelArt.jsx          illustrations en pixel art, décoratives : carte du monde, antennes, logo, drapeau d'un pays ou antenne de repli (ELS-78)
+│   ├── PixelArt.test.jsx     un drapeau pour chacun des six pays, l'antenne pour un code inconnu ou absent
 │   ├── MembersOnly.jsx       garde des écrans privés : rien sans compte ni après un 401 (ELS-20)
 │   ├── SignInRequired.jsx    message « connectez-vous », liens connexion et inscription (ELS-20)
 │   ├── MomentRow.jsx         ligne de moment partagée, suppression confirmée (ELS-20)
@@ -279,6 +287,9 @@ web/src/
 │   ├── form-errors.js        place une erreur de l'API sous son champ ou en tête ; focus sur le premier fautif
 │   └── use-form-errors.js    état des erreurs d'un formulaire : vider, afficher, retirer celle d'un champ modifié
 ├── pages/
+│   ├── EntryPage.jsx         écran d'entrée du prototype et EntryRoute, l'élément de « / » (ELS-78)
+│   ├── EntryPage.test.jsx    une fois par séance, seulement par « / », bouton au clavier, aucun son
+│   ├── entry-session.js      règle d'affichage de l'écran d'entrée (sessionStorage)
 │   ├── PlacesPage.jsx        lieux en direct, heure locale (ELS-23)
 │   ├── PlacesPage.test.jsx
 │   ├── PlaceBoardPage.jsx    tableau du direct d'un lieu (ELS-23)
@@ -606,7 +617,7 @@ Deux routes publiques (sans `requireAuth` : on écoute sans compte) servent la l
 | Route | Middlewares | Réponse |
 | --- | --- | --- |
 | `GET /api/themes` | | 200 `{ themes: [{ slug, name, stationCount }] }`, dans l'ordre de la liste, thèmes vides compris |
-| `GET /api/themes/:slug/stations` | `validate` (forme du slug) | 200 `{ theme, stations, neighbor }`, chaque station avec son lieu et son fuseau (`timezone`, pour l'heure locale du lecteur) ; 400 si le slug est mal formé ; 404 s'il n'est pas dans la liste |
+| `GET /api/themes/:slug/stations` | `validate` (forme du slug) | 200 `{ theme, stations, neighbor }`, chaque station avec son lieu, le code de son pays (`countryCode`, pour le drapeau, ELS-78) et son fuseau (`timezone`, pour l'heure locale du lecteur) ; 400 si le slug est mal formé ; 404 s'il n'est pas dans la liste |
 
 - **La liste vit dans `config/themes.js`** (nom, étiquettes Radio Browser, voisin) ; la migration 003 n'écrit en base que le slug et le nom. Un test vérifie que les deux restent identiques.
 - **Seules les stations actives** sont comptées et montrées, avec leur lieu. Le titre passe par `freshTitle` : lu il y a moins de 5 minutes, sinon `null` (« titre indisponible »).

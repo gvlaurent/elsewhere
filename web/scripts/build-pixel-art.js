@@ -1,0 +1,318 @@
+// Rôle : fabrique les illustrations en pixel art de l'interface (ELS-78,
+// ADR-0015), sous forme de fichiers SVG rangés dans web/src/assets/pixel/ :
+// - world-map.svg : la carte du monde en pixels, un carré par « pixel »,
+//   aux couleurs du prototype (prototype/assets/ecran_2.webp) ;
+// - antenna.svg : la petite antenne et ses ondes, vignette neutre de la
+//   carte de la station (elle ne représente aucun lieu réel) ;
+// - wave-logo.svg : le logo en forme d'onde, à côté du nom Elsewhere ;
+// - flags/<code>.svg : les drapeaux des six pays des lieux de départ
+//   (api/src/config/starting-places.js), en pixels, nommés par leur code
+//   ISO 3166-1 en minuscules (co, gh, ng, pt, sn, tr).
+//
+// Ce script n'est PAS lancé par « npm run build » : les SVG produits sont
+// versionnés dans le dépôt, et l'interface les importe comme des images.
+// On ne le relance que pour changer le dessin.
+//
+// Source de la carte : le contour des terres « ne_110m_land » de Natural
+// Earth (https://www.naturalearthdata.com/), dans le domaine public.
+// Fichier utilisé, version 5.1.2 :
+// https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_land.geojson
+//
+// Lancement, depuis web/ (le fichier GeoJSON est téléchargé à part, puis
+// donné en argument : le script ne va jamais sur le réseau) :
+//   node scripts/build-pixel-art.js chemin/vers/ne_110m_land.geojson
+//
+// Aucune dépendance : seulement Node.js.
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import process from 'node:process'
+
+const OUTPUT_DIR = new URL('../src/assets/pixel/', import.meta.url)
+
+// La grille de la carte : 120 colonnes de 3 degrés de longitude, et les
+// latitudes de 81° N à 57° S (46 lignes de 3°). L'Antarctique et le
+// Grand Nord, presque vides de radios, sont coupés, comme sur le prototype.
+const MAP = { columns: 120, cellDegrees: 3, northLatitude: 81, rows: 46 }
+
+// Les trois bleus clairs de la carte du prototype, mélangés pour imiter
+// son grain. Purement décoratifs : la carte ne porte aucune information.
+const MAP_COLORS = ['#cfe8fa', '#bcdcf6', '#a9cdee']
+
+// Couleurs des petits dessins : les bleus du prototype (L, C et D sont
+// aussi des variables de web/src/index.css) et des teintes intermédiaires
+// relevées dans ses images (w, g, h, r), propres aux dessins.
+const SPRITE_COLORS = {
+  w: '#8cc4f5', // ondes
+  L: '#2d8aff', // lumière de l'antenne
+  C: '#e5faff', // cœur de la lumière
+  D: '#0f2747', // structure de l'antenne
+  B: '#126cc5', // croisillons
+  g: '#5f86b8', // île
+  h: '#9db8d8', // sommet de l'île, éclairé
+  r: '#cfe4fb', // reflet dans l'eau
+}
+
+// L'antenne, 24 × 24 pixels. Seule la moitié gauche est dessinée : la
+// moitié droite en est le miroir (mirrorRows), ce qui garantit un dessin
+// symétrique. « . » est un pixel vide (transparent).
+const ANTENNA_LEFT_HALF = [
+  '............',
+  '......ww....',
+  '.....w....ww',
+  '....w...ww..',
+  '....w..w...L',
+  '....w..w..LC',
+  '....w..w..LC',
+  '....w...w..L',
+  '.....w.....D',
+  '......w....D',
+  '..........DB',
+  '..........D.',
+  '.........DBD',
+  '.........D.D',
+  '........DBD.',
+  '........D.D.',
+  '.......DBDBD',
+  '.......D..D.',
+  '......DBDBDB',
+  '...gg.D.....',
+  '..gggghhhhhh',
+  '.ggggggggggg',
+  '............',
+  '..rrrrrrrrrr',
+]
+
+// Hauteur, en pixels, de chaque barre du logo en forme d'onde (13 barres,
+// centrées verticalement sur 11 pixels de haut ; une hauteur impaire
+// garde chaque barre centrée sur un pixel entier).
+const WAVE_BARS = [1, 3, 1, 5, 9, 11, 7, 3, 5, 9, 5, 3, 1]
+
+// Les drapeaux, 18 × 12 pixels (proportion 3:2, assez pour des bandes
+// égales : tiers de 6 colonnes ou de 4 lignes). Chaque drapeau a sa
+// palette (couleurs officielles) et son dessin, ligne par ligne, sans
+// pixel vide. Les emblèmes sont simplifiés en quelques pixels : étoile
+// noire du Ghana, étoile verte du Sénégal, croissant et étoile de la
+// Turquie, sphère armillaire et écu du Portugal.
+const FLAGS = {
+  // Colombie : jaune sur la moitié, puis bleu et rouge.
+  co: {
+    palette: { Y: '#fcd116', B: '#003893', R: '#ce1126' },
+    rows: [...repeat('Y'.repeat(18), 6), ...repeat('B'.repeat(18), 3), ...repeat('R'.repeat(18), 3)],
+  },
+  // Ghana : rouge, or et vert, étoile noire au centre de la bande d'or.
+  gh: {
+    palette: { R: '#ce1126', Y: '#fcd116', V: '#006b3f', K: '#000000' },
+    rows: [
+      ...repeat('R'.repeat(18), 4),
+      'YYYYYYYYKKYYYYYYYY',
+      'YYYYYYKKKKKKYYYYYY',
+      'YYYYYYYKKKKYYYYYYY',
+      'YYYYYYYKYYKYYYYYYY',
+      ...repeat('V'.repeat(18), 4),
+    ],
+  },
+  // Nigeria : vert, blanc, vert, en bandes verticales.
+  ng: {
+    palette: { V: '#008751', W: '#ffffff' },
+    rows: repeat('VVVVVVWWWWWWVVVVVV', 12),
+  },
+  // Portugal : vert (2/5) et rouge (3/5) ; sur la limite, la sphère
+  // armillaire jaune entoure l'écu (rouge, blanc, quinas bleues).
+  pt: {
+    palette: { V: '#046a38', R: '#da291c', Y: '#ffe000', W: '#ffffff', B: '#003399' },
+    rows: [
+      ...repeat('VVVVVVVRRRRRRRRRRR', 3),
+      'VVVVVYYYYRRRRRRRRR',
+      'VVVVYRRRRYRRRRRRRR',
+      'VVVVYRBWRYRRRRRRRR',
+      'VVVVYRWBRYRRRRRRRR',
+      'VVVVYYRRYYRRRRRRRR',
+      'VVVVVYYYYRRRRRRRRR',
+      ...repeat('VVVVVVVRRRRRRRRRRR', 3),
+    ],
+  },
+  // Sénégal : vert, jaune, rouge, étoile verte au centre.
+  sn: {
+    palette: { V: '#00853f', Y: '#fdef42', R: '#e31b23' },
+    rows: [
+      ...repeat('VVVVVVYYYYYYRRRRRR', 4),
+      'VVVVVVYYVVYYRRRRRR',
+      'VVVVVVYVVVVYRRRRRR',
+      'VVVVVVYYVVYYRRRRRR',
+      'VVVVVVYVYYVYRRRRRR',
+      ...repeat('VVVVVVYYYYYYRRRRRR', 4),
+    ],
+  },
+  // Turquie : croissant et étoile blancs sur fond rouge.
+  tr: {
+    palette: { R: '#e30a17', W: '#ffffff' },
+    rows: [
+      ...repeat('R'.repeat(18), 2),
+      'RRRRRWWWWRRRRRRRRR',
+      'RRRWWWWRRRRRRRRRRR',
+      'RRWWWRRRRRRWWRRRRR',
+      'RRWWWRRRRWWWWWWRRR',
+      'RRWWWRRRRRWWWWRRRR',
+      'RRWWWRRRRRWRRWRRRR',
+      'RRRWWWWRRRRRRRRRRR',
+      'RRRRRWWWWRRRRRRRRR',
+      ...repeat('R'.repeat(18), 2),
+    ],
+  },
+}
+
+// Répète une ligne de dessin. Reçoit la ligne et le nombre de fois ;
+// renvoie la liste des lignes.
+function repeat(line, times) {
+  return Array.from({ length: times }, () => line)
+}
+
+// Petit générateur pseudo-aléatoire déterministe : le même pixel reçoit
+// toujours la même nuance, donc le SVG ne change pas d'un lancement à
+// l'autre (un diff Git propre). Reçoit les coordonnées ; renvoie 0, 1 ou 2.
+function shadeFor(column, row) {
+  const hash = Math.sin(column * 12.9898 + row * 78.233) * 43758.5453
+  const value = hash - Math.floor(hash)
+  if (value < 0.55) return 0
+  return value < 0.85 ? 1 : 2
+}
+
+// Dit si un point est dans un anneau de polygone (algorithme du « rayon » :
+// on compte combien de bords une demi-droite horizontale traverse ; un
+// nombre impair veut dire « dedans »). Reçoit [lon, lat] et l'anneau
+// (liste de [lon, lat]) ; renvoie un booléen.
+function isInsideRing([x, y], ring) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    const crosses = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi
+    if (crosses) inside = !inside
+  }
+  return inside
+}
+
+// Dit si un point est sur la terre. Reçoit [lon, lat] et la liste des
+// polygones (chacun : un contour extérieur, puis ses trous éventuels, comme
+// les grands lacs) ; renvoie un booléen.
+function isLand(point, polygons) {
+  return polygons.some(
+    ([outer, ...holes]) => isInsideRing(point, outer) && !holes.some((hole) => isInsideRing(point, hole)),
+  )
+}
+
+// Lit le GeoJSON de Natural Earth. Reçoit son chemin ; renvoie la liste de
+// tous ses polygones (un « MultiPolygon » est déplié en plusieurs).
+async function readLandPolygons(path) {
+  const geojson = JSON.parse(await readFile(path, 'utf8'))
+  return geojson.features.flatMap(({ geometry }) =>
+    geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates,
+  )
+}
+
+// Transforme une liste de pixels en SVG. Chaque couleur devient un seul
+// <path> fait de petits carrés (« M x y h1 v1 h-1 z »), bien plus léger
+// qu'un <rect> par pixel. Reçoit la largeur et la hauteur de la grille, les
+// pixels ({ x, y, color }) et la taille d'un carré (1 = carrés jointifs,
+// 0.8 = carrés séparés par un fin joint, comme la carte du prototype).
+// Renvoie le texte du fichier SVG.
+// shape-rendering="crispEdges" garde des bords nets à toutes les tailles.
+// Aucune balise <style> ni attribut style : la politique de contenu de
+// render.yaml (style-src 'self') les bloquerait si le SVG était un jour
+// collé dans la page.
+function toSvg(width, height, pixels, cellSize = 1) {
+  const offset = (1 - cellSize) / 2
+  const byColor = new Map()
+  for (const { x, y, color } of pixels) {
+    const commands = byColor.get(color) ?? []
+    commands.push(`M${round(x + offset)} ${round(y + offset)}h${cellSize}v${cellSize}h-${cellSize}z`)
+    byColor.set(color, commands)
+  }
+  const paths = [...byColor].map(([color, commands]) => `<path fill="${color}" d="${commands.join('')}"/>`)
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" ` +
+    `shape-rendering="crispEdges">${paths.join('')}</svg>\n`
+  )
+}
+
+// Arrondit à un chiffre après la virgule, pour un SVG court.
+function round(value) {
+  return Math.round(value * 10) / 10
+}
+
+// La carte du monde. Reçoit les polygones des terres ; renvoie le SVG.
+// Chaque case est « terre » si son centre est sur la terre.
+function buildWorldMap(polygons) {
+  const pixels = []
+  for (let row = 0; row < MAP.rows; row += 1) {
+    const latitude = MAP.northLatitude - (row + 0.5) * MAP.cellDegrees
+    for (let column = 0; column < MAP.columns; column += 1) {
+      const longitude = -180 + (column + 0.5) * MAP.cellDegrees
+      if (isLand([longitude, latitude], polygons)) {
+        pixels.push({ x: column, y: row, color: MAP_COLORS[shadeFor(column, row)] })
+      }
+    }
+  }
+  return toSvg(MAP.columns, MAP.rows, pixels, 0.8)
+}
+
+// Complète chaque moitié gauche par son miroir. Reçoit les lignes ;
+// renvoie les lignes entières.
+function mirrorRows(halves) {
+  return halves.map((half) => half + [...half].reverse().join(''))
+}
+
+// Transforme un dessin en caractères en pixels. Reçoit les lignes et la
+// palette (par défaut celle des petits dessins) ; renvoie le SVG. Un
+// caractère absent de la palette arrête le script.
+function buildSprite(rows, palette = SPRITE_COLORS) {
+  const width = rows[0].length
+  const pixels = []
+  rows.forEach((line, y) => {
+    if (line.length !== width) throw new Error(`Ligne ${y} : ${line.length} pixels au lieu de ${width}`)
+    ;[...line].forEach((char, x) => {
+      if (char === '.') return
+      const color = palette[char]
+      if (!color) throw new Error(`Couleur inconnue « ${char} » (ligne ${y})`)
+      pixels.push({ x, y, color })
+    })
+  })
+  return toSvg(width, rows.length, pixels)
+}
+
+// Le logo : des barres verticales centrées, séparées par une colonne vide.
+// Ne reçoit rien ; renvoie le SVG.
+function buildWaveLogo() {
+  const height = Math.max(...WAVE_BARS)
+  const pixels = WAVE_BARS.flatMap((barHeight, index) => {
+    const top = (height - barHeight) / 2
+    return Array.from({ length: barHeight }, (_, i) => ({
+      x: index * 2,
+      y: top + i,
+      // Le pixel du milieu de chaque barre est plus clair : la « lueur ».
+      color: i === (barHeight - 1) / 2 && barHeight > 3 ? SPRITE_COLORS.L : SPRITE_COLORS.B,
+    }))
+  })
+  return toSvg(WAVE_BARS.length * 2 - 1, height, pixels)
+}
+
+// Point d'entrée : lit le GeoJSON donné en argument, écrit les trois SVG.
+async function main() {
+  const geojsonPath = process.argv[2]
+  if (!geojsonPath) {
+    console.error('Usage : node scripts/build-pixel-art.js chemin/vers/ne_110m_land.geojson')
+    process.exit(1)
+  }
+  const polygons = await readLandPolygons(geojsonPath)
+  await mkdir(OUTPUT_DIR, { recursive: true })
+  await writeFile(new URL('world-map.svg', OUTPUT_DIR), buildWorldMap(polygons))
+  await writeFile(new URL('antenna.svg', OUTPUT_DIR), buildSprite(mirrorRows(ANTENNA_LEFT_HALF)))
+  await writeFile(new URL('wave-logo.svg', OUTPUT_DIR), buildWaveLogo())
+  const flagsDir = new URL('flags/', OUTPUT_DIR)
+  await mkdir(flagsDir, { recursive: true })
+  for (const [code, { palette, rows }] of Object.entries(FLAGS)) {
+    await writeFile(new URL(`${code}.svg`, flagsDir), buildSprite(rows, palette))
+  }
+  console.log('SVG écrits dans web/src/assets/pixel/')
+}
+
+await main()

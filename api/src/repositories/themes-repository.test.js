@@ -132,6 +132,9 @@ test('findActiveStationsByTheme donne les stations de tous les lieux, avec leur 
       { name: 'Cool FM', placeName: 'Lagos', countryName: 'Nigeria', timezone: 'Africa/Lagos' },
     ],
   );
+  // Le code pays du lieu (ISO 3166-1, deux lettres majuscules) : il sert
+  // au drapeau en pixels de la station (ELS-78).
+  assert.deepEqual(stations.map((station) => station.countryCode), ['GH', 'NG', 'NG']);
   assert.equal(stations[0].streamUrl, joy.streamUrl);
   assert.equal(stations[0].homepageUrl, null);
   assert.equal(typeof stations[0].id, 'number');
