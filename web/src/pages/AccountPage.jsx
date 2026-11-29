@@ -9,7 +9,6 @@ import { FormAlert } from '../components/FormAlert.jsx'
 import { Icon } from '../components/Icon.jsx'
 import { formatLongDate } from '../time/long-date.js'
 
-
 // Ne reçoit rien. Renvoie la page du compte ; mène à la connexion si
 // personne n'est connecté (y compris juste après la déconnexion).
 export function AccountPage() {

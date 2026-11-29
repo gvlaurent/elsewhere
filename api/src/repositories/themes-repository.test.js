@@ -1,7 +1,8 @@
 // Rôle : vérifie l'accès aux données des thèmes (themes-repository.js) sur
 // une vraie base PostgreSQL, dans un schéma jetable : la liste remplie par la
 // migration 003, le rattachement des stations à leurs thèmes, le compte des
-// stations actives la liste des stations d'un thème et la lecture d'un thème par son identifiant.
+// stations actives, la liste des stations d'un thème et la lecture d'un
+// thème par son identifiant.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

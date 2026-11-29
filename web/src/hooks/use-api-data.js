@@ -1,5 +1,6 @@
 // Rôle : crochet React commun aux écrans qui lisent des données de l'API au
-// chargement (lieux, tableau du direct). Il porte les trois états honnêtes
+// chargement (écrans publics directement, écrans privés par
+// useMemberData). Il porte les trois états honnêtes
 // d'un écran : chargement, erreur (avec un nouvel essai) et succès. Il
 // n'appelle pas fetch lui-même : il reçoit une fonction de api/ (ADR-0006).
 import { useCallback, useEffect, useState } from 'react'

@@ -69,12 +69,12 @@ export function createNowPlayingService({
   maxConcurrentReads = MAX_CONCURRENT_READS,
   recheckAfterMs = RECHECK_AFTER_MS,
 } = {}) {
-  // Identifiant de station → instant (en ms) de son dernier relevé fini,
-  // avec ou sans titre. En mémoire : l'API tourne sur une seule machine,
-  // et un redémarrage ne coûte qu'une lecture de plus par station.
   if (typeof readStreamTitle !== 'function') {
     throw new TypeError('createNowPlayingService : readStreamTitle est obligatoire');
   }
+  // Identifiant de station → instant (en ms) de son dernier relevé fini,
+  // avec ou sans titre. En mémoire : l'API tourne sur une seule machine,
+  // et un redémarrage ne coûte qu'une lecture de plus par station.
   const lastReadAt = new Map();
   // Identifiant de station → promesse de la lecture en cours : un second
   // auditeur arrivé pendant la lecture attend la même réponse.
