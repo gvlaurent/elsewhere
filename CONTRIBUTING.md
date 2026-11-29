@@ -70,3 +70,13 @@ Exemple : `feat: affiche le titre en cours d'une station (ELS-21)`
 - Par défaut, la fusion d'une PR clôt son ticket dans Linear. Si le ticket demande plusieurs PR, on écrit `Part of ELS-<numéro>` dans la description de chaque PR sauf la dernière : Linear relie la PR au ticket sans le fermer. La dernière PR reprend le format habituel.
 - Une case qui ne s'applique pas est cochée et suivie de la mention `(sans objet : documentation uniquement)`. Seules les cases liées au code (tests, commentaires, explication Notion) peuvent l'être, et seulement si le diff ne contient que de la documentation.
 - Un « script d'enquête » est un script ponctuel, rangé dans `scripts/`, que l'application n'utilise pas. Pour lui, seule la case « tests » peut être cochée avec la mention `(sans objet : script d'enquête hors application)`. Les commentaires et l'explication Notion restent obligatoires.
+
+## Tests
+
+Trois séries de tests, toutes rejouées par la CI à chaque push (voir `docs/plan-de-tests.md`) :
+
+- `api/` : `npm run lint` puis `npm test` (tests unitaires et d'intégration avec la base jetable) ;
+- `web/` : `npm run lint`, `npm test`, puis `npm run build` ;
+- `e2e/` : `npm test`, les tests de bout en bout et de sécurité dans Chromium (ELS-28). Un changement d'écran, de parcours ou de règle de sécurité les met à jour dans la même PR.
+
+La case « tests » de la Definition of Done n'est cochée que si les trois séries passent en CI.

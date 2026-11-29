@@ -1,0 +1,94 @@
+# Plan de tests d'Elsewhere
+
+État au 29 novembre 2026 (ELS-28). Ce document dit **ce qui est testé, comment, et où lire le résultat**. Il sert de preuve pour la compétence du titre CDA « Préparer et exécuter les plans de tests d'une application », sécurité comprise. Les choix techniques sont expliqués dans [ADR-0002](adr/0002-tests-de-base-dans-un-schema-jetable.md) (base jetable) et [ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md) (bout en bout).
+
+## Les quatre niveaux de tests
+
+Chaque niveau répond à une question différente. Plus on monte, plus le test est proche de ce que vit l'auditeur, et plus il est lent.
+
+```mermaid
+flowchart BT
+    U["1. Unitaires<br/>une règle seule, sans base ni réseau<br/>(node:test, Vitest)"]:::code
+    I["2. Intégration avec la base<br/>une route HTTP de l'API jusqu'à PostgreSQL<br/>(node:test, schéma jetable)"]:::code
+    F["3. Interface<br/>un écran React, l'API simulée<br/>(Vitest + Testing Library)"]:::code
+    E["4. Bout en bout<br/>un vrai navigateur, l'interface, l'API et la base<br/>(Playwright + Chromium)"]:::code
+    U --> I --> E
+    U --> F --> E
+
+    classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
+```
+
+| Niveau | Où | Outil | Ce qu'il couvre | Nombre de tests |
+| --- | --- | --- | --- | --- |
+| 1. Unitaires | `api/src/**/*.test.js` (services, modules purs, clients), `web/src/**/*.test.js` | `node:test`, Vitest | Les règles métier seules, avec des données simulées : « jamais de faux titre » (classification, règle des 5 minutes), choix du thème voisin, tri des stations à l'importation, heure locale, radio suivante, moment en attente. Aucun réseau : les clients extérieurs (Radio Browser, flux ICY) reçoivent un faux `fetch` ou un faux `https.get`. | compris dans les totaux ci-dessous |
+| 2. Intégration avec la base | `api/src/routes/*.test.js`, `api/src/repositories/*.test.js`, `api/src/db/*.test.js` | `node:test` + PostgreSQL chez Supabase | Chaque route de l'API par HTTP, l'application assemblée (`createApp`) branchée à un schéma jetable : codes 200, 201, 204, 400, 401, 404, 409, 429 ; SQL paramétré ; contraintes de la base ; migrations rejouées de zéro. | API : **266** tests (niveaux 1 et 2) |
+| 3. Interface | `web/src/**/*.test.jsx` | Vitest + Testing Library (jsdom) | Chaque écran et composant React : ce qui s'affiche, les formulaires et leurs erreurs, le consentement jamais pré-coché, le lecteur, les états de chargement et d'erreur. L'API est simulée. | Interface : **168** tests (niveaux 1 et 3) |
+| 4. Bout en bout | `e2e/tests/*.test.js` | Playwright + Chromium | Le parcours principal et l'entrée par thème dans un vrai navigateur en écran de téléphone (390 px), et les tests de sécurité vus de l'extérieur. Seuls le son et le titre lu dans le flux sont simulés (voir plus bas). | **14** tests |
+
+## Comment les lancer
+
+Les tests qui touchent la base ont besoin de `DATABASE_URL` dans `api/.env` (voir `api/.env.example`). Sans elle, ils sont **sautés avec un message**, pas en échec. Ils tournent chacun dans un schéma PostgreSQL au nom tiré au hasard, effacé à la fin : les vraies tables ne sont jamais touchées.
+
+```bash
+# 1 et 2 : API (lint, puis tests unitaires et d'intégration)
+cd api && npm run lint && npm test
+
+# 1 et 3 : interface (lint, tests, construction)
+cd web && npm run lint && npm test && npm run build
+
+# 4 : bout en bout (api/ et web/ doivent avoir fait npm install)
+cd e2e && npm install && npx playwright install chromium   # la première fois
+npm test              # démarre l'API (port 3100) et l'interface (port 4173), puis lance Chromium
+npm run report        # ouvre le rapport HTML du dernier lancement
+npm run test:ui       # mode visuel : suivre chaque étape à l'écran
+```
+
+## Où lire le résultat en CI
+
+À chaque push, GitHub Actions (`.github/workflows/ci.yml`) lance trois travaux sur une machine neuve : « API (lint et tests) », « Interface (lint et construction) » et « Bout en bout (Playwright) ». Une croix rouge sur la pull request veut dire « ne pas fusionner », et Render ne déploie `main` que si tous les contrôles sont verts (story C13).
+
+Le **rapport de Playwright** est publié par le travail « Bout en bout », même quand un test échoue :
+
+1. ouvrir la pull request, onglet **Checks**, puis l'exécution « CI » (ou l'onglet **Actions** du dépôt) ;
+2. en bas de la page **Summary**, section **Artifacts**, télécharger `rapport-playwright` ;
+3. décompresser, puis ouvrir `index.html` dans un navigateur.
+
+Chaque test y porte un nom qui dit ce qu'il prouve, avec ses étapes ; un test en échec a sa capture d'écran et sa trace (chaque action, l'écran et les requêtes). Le rapport est gardé 30 jours. Il ne contient ni l'adresse de la base ni aucun secret.
+
+## Les tests de bout en bout
+
+| Fichier | Test | Ce qu'il prouve |
+| --- | --- | --- |
+| `parcours-principal.test.js` | Un auditeur écoute sans compte, garde un moment, crée son compte, le retrouve dans son passeport, le supprime et se déconnecte | Le parcours de Julien (PRD) d'un bout à l'autre : accueil → lieu → tableau du direct → écoute → lecteur avec titre en cours → « Garder ce moment » sans compte → inscription, consentement coché à la main → moment gardé sans ressaisie, titre compris → passeport, sous son pays → « Mes moments » → suppression confirmée (vérifiée après rechargement) → déconnexion. |
+| `entree-par-theme.test.js` | Un thème montre ses stations, et « Radio suivante » ne quitte jamais le thème | Thème Jazz : deux stations de deux lieux, puis « Radio suivante » passe de l'une à l'autre et revient à la première, jamais à une station hors du thème. |
+| `securite-*.test.js` | Voir le tableau suivant | Les tests de sécurité. |
+
+**Ce qui est simulé, et pourquoi.** Le son : un test ne peut pas dépendre d'une vraie radio (hors ligne, autre morceau) et la machine de CI n'a pas de carte son. La méthode `play()` de l'élément audio est remplacée par une version qui note le flux demandé et annonce « le son est arrivé » ; tout le reste du lecteur est réel. Le titre lu dans le flux : l'API de test reçoit un faux client ICY qui répond le texte prévu ; la classification, l'écriture en base, la règle des 5 minutes et la vérification du titre au moment de garder sont réelles. Les stations, lieux et thèmes de test sont écrits dans le schéma jetable (`e2e/support/test-data.js`), sans appel à Radio Browser.
+
+## Tests de sécurité
+
+Résultat : tous réussis le 29 novembre 2026 en local ; le résultat en CI est dans le rapport de chaque pull request.
+
+| Menace | Test | Résultat attendu (et obtenu) |
+| --- | --- | --- |
+| **Injection de script (XSS)** : un nom de station, de lieu, de pays ou un titre venu de l'annuaire ou d'un flux contient du HTML ou du script (`<img src=x onerror=alert(…)>`, `<script>`) | `e2e/tests/securite-xss.test.js` | Le texte s'affiche tel quel dans la liste des lieux, le tableau du direct, le lecteur, le passeport, la page du pays et « Mes moments » ; aucune boîte de dialogue, aucun élément `<img>` ni `<script>` créé. |
+| **Accès sans compte** aux écrans et aux données privés | `e2e/tests/securite-acces.test.js` | `/passeport`, `/passeport/NG` et `/moments` invitent à se connecter et ne montrent aucune liste ; l'API répond 401 « Connexion requise ». |
+| **Accès d'un membre aux données d'un autre** (lire, supprimer) | `e2e/tests/securite-acces.test.js`, et `api/src/routes/moments-routes.test.js`, `passport-routes.test.js` | Le membre B voit un passeport vide ; `GET /api/passport/NG` et `DELETE /api/moments/:id` du moment de A répondent 404, comme un moment inexistant (ADR-0009) ; le moment de A est intact. |
+| **Vol de session par un script** (XSS) | `e2e/tests/securite-session.test.js` | Le cookie `elsewhere_session` est `HttpOnly` : `document.cookie` ne le montre pas. |
+| **Falsification de requête depuis un autre site** (CSRF) | `e2e/tests/securite-session.test.js`, `api/src/routes/auth-routes.test.js` | Le cookie est `SameSite=Lax` et limité à `/api`. |
+| **Cookie lu sur le réseau** | `e2e/tests/securite-session.test.js` | Le cookie est `Secure` partout (`api/src/config/session.js`), donc aussi en production : il ne voyage qu'en HTTPS (et sur `localhost` en développement). |
+| **Cookie réutilisé après la déconnexion** | `e2e/tests/securite-session.test.js`, `api/src/routes/auth-routes.test.js` | Après « Se déconnecter », l'ancien cookie renvoyé par un autre client reçoit 401 : la session est supprimée en base. |
+| **Données invalides et fuite d'informations techniques** | `e2e/tests/securite-entrees.test.js`, `api/src/middlewares/*.test.js`, `api/src/app.test.js` | Refus 400 « Requête invalide » avec la liste des champs fautifs, ou « JSON mal formé » ; aucune pile d'erreur, aucun chemin de fichier, aucun mot de SQL dans la réponse ; à l'écran, le message s'affiche sous le champ. |
+| **Injection SQL par l'adresse** (`1;DROP TABLE stations`) | `e2e/tests/securite-entrees.test.js`, `api/src/repositories/users-repository.test.js` | Refus 400 par la validation, avant le contrôleur, donc avant toute requête SQL ; les stations sont toujours là. Et toutes les requêtes SQL sont paramétrées. |
+| **Mots de passe** : vol de la base, essais en série | `api/src/routes/auth-routes.test.js` | Mot de passe gardé en hash Argon2id ; 12 caractères au moins ; après 10 échecs sur un e-mail, 429 pendant 15 minutes ; même réponse pour un e-mail inconnu et un mauvais mot de passe. |
+| **Page affichée dans le cadre d'un autre site** (clickjacking), type de fichier deviné | `e2e/tests/securite-en-tetes.test.js`, `api/src/app.test.js` | L'API répond avec `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, HSTS, sans `X-Powered-By` (`helmet`). L'interface reçoit de Render (`render.yaml`) les mêmes protections et `frame-ancestors 'none'`. |
+| **Script injecté qui se charge d'ailleurs ou envoie des données ailleurs** | `e2e/tests/securite-en-tetes.test.js` | La politique de contenu (CSP) de `render.yaml` n'autorise que les scripts et les appels d'Elsewhere, et le son en HTTPS. Rejouée sur l'application : écoute d'une radio HTTPS sans aucun blocage, et un script écrit dans la page est bloqué et signalé. |
+
+## Ce qui n'est pas testé automatiquement
+
+- **Les vrais téléphones** (iPhone avec Safari, Android avec Chrome), l'écran verrouillé et les écouteurs : essais à la main par Gabriel, ELS-65. Playwright simule seulement la taille d'écran et le toucher, dans Chromium.
+- **Les vrais flux** des radios : le son réel, sa qualité, et les métadonnées ICY réelles. Le client ICY est testé avec un faux `https.get` (`api/src/clients/icy-client.test.js`) ; le relevé réel des titres a été mesuré une fois par ELS-5 (`scripts/test-icy-metadata.js`).
+- **L'annuaire Radio Browser réel** : l'importation est testée avec un annuaire simulé ; elle se lance à la main (`npm run stations:import`).
+- **Les en-têtes réellement servis par Render** : le test rejoue ceux de `render.yaml`, mais ne peut pas vérifier ce que Render renvoie en ligne. À contrôler en préproduction à chaque changement de `render.yaml` (outil du navigateur, onglet Réseau). Point ouvert : la politique de contenu de l'interface ne doit pas s'appliquer à la page de documentation de l'API (ELS-29).
+- **Les autres navigateurs** (Firefox, Safari) : Chromium seulement, choix d'ADR-0013.
+- **La charge** (beaucoup d'auditeurs en même temps) et **l'accessibilité automatique** : vérifiées à la main pour l'instant (RGAA, maquettes ELS-7).
