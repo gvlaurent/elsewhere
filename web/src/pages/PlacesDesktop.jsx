@@ -117,10 +117,11 @@ export function PlacesDesktop({ status, places, error, retry }) {
     }
     setStationId(station.id)
     const targetEntry = placeEntry(targetBoard.place, targetBoard.stations)
-    // Le son démarre après la lecture des radios, et non pendant le clic
-    // lui-même : un ordinateur l'accepte (l'auditeur vient de cliquer sur
-    // la page). Si un navigateur le refusait, le lecteur afficherait « Son
-    // bloqué » et son bouton pour relancer (PlayerProvider).
+    // Asynchrone : le son démarre après la lecture des radios, et non
+    // pendant le clic lui-même. Les navigateurs d'ordinateur l'autorisent
+    // d'ordinaire, l'auditeur venant de cliquer sur la page. S'ils le
+    // refusaient, le lecteur afficherait « Son bloqué » et son bouton pour
+    // relancer (PlayerProvider).
     player.play(
       targetEntry.stations.find((candidate) => candidate.id === station.id),
       targetEntry,
