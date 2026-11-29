@@ -17,7 +17,9 @@ const DEFAULT_REPOSITORIES = { findPlacesWithActiveStations, findPlaceById, find
 
 // Liste les lieux à montrer : ceux qui ont au moins une station active.
 // Reçoit db et, en option, { repositories }. Renvoie [{ id, name,
-// countryCode, countryName, timezone, stationCount }], triés par nom.
+// countryCode, countryName, timezone, latitude, longitude, stationCount }],
+// triés par nom ; la position vaut null pour un lieu sans position, qui n'a
+// pas d'antenne sur la carte (ELS-80).
 // L'heure locale n'est pas calculée ici : le navigateur la calcule avec le
 // fuseau, et la tient à jour chaque minute (ADR-0007).
 export async function listPlaces(db, { repositories = DEFAULT_REPOSITORIES } = {}) {

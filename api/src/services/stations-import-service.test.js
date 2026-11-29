@@ -222,3 +222,22 @@ test('annuaire en erreur : les thèmes déjà rattachés restent intacts', requi
 
   assert.deepEqual(await stationsPerTheme(db), { afrobeats: 1 });
 });
+
+test('écrit la position de chaque lieu donnée par la liste des lieux de départ (ELS-80)', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+
+  await importStations(db, {
+    client: fakeClient,
+    places: [{ ...lagos, latitude: 6.45, longitude: 3.39 }, accra],
+  });
+
+  // Accra n'a pas de position ici : elle reste vide, sans erreur.
+  const { rows } = await db.query(
+    `SELECT name, latitude::float8 AS latitude, longitude::float8 AS longitude
+     FROM places ORDER BY name`,
+  );
+  assert.deepEqual(rows, [
+    { name: 'Accra', latitude: null, longitude: null },
+    { name: 'Lagos', latitude: 6.45, longitude: 3.39 },
+  ]);
+});

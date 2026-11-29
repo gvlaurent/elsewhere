@@ -27,6 +27,7 @@ async function startPlacesApi(t) {
   const db = await startTestDatabase(t);
   const dakar = await upsertPlace(db, {
     name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar',
+    latitude: 14.69, longitude: -17.44,
   });
   const mexico = await upsertPlace(db, {
     name: 'Mexico', countryCode: 'MX', countryName: 'Mexique', timezone: 'America/Mexico_City',
@@ -63,9 +64,23 @@ test('GET /api/places liste, sans compte, les lieux qui ont une station active',
       countryCode: 'SN',
       countryName: 'Sénégal',
       timezone: 'Africa/Dakar',
+      // La position du lieu (ELS-80) : l'antenne de Dakar sur la carte.
+      latitude: 14.69,
+      longitude: -17.44,
       stationCount: 2,
     }],
   });
+});
+
+test('GET /api/places : un lieu sans position renvoie latitude et longitude à null (ELS-80)', requiresDatabase, async (t) => {
+  const { db, url, mexico } = await startPlacesApi(t);
+  await upsertStations(db, mexico.id, [station(9, 'Radio Centro')]);
+
+  const response = await sendRequest(url('/api/places'));
+
+  const found = response.json.places.find((place) => place.id === mexico.id);
+  assert.equal(found.latitude, null);
+  assert.equal(found.longitude, null);
 });
 
 test('GET /api/places/:id/stations : titre récent montré, vieux titre « indisponible », station masquée absente', requiresDatabase, async (t) => {

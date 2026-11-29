@@ -17,6 +17,11 @@
 // rapport d'importation montre beaucoup de « lieu inconnu » pour un pays,
 // c'est sans doute qu'un alias manque ici.
 //
+// Chaque lieu porte aussi sa position (latitude, longitude du centre-ville,
+// à deux décimales, source GeoNames : voir la migration 004), que l'import
+// écrit en base. Sur ordinateur, elle place l'antenne du lieu sur la carte
+// du monde (ELS-80, ADR-0017).
+//
 // Object.freeze : la liste ne peut pas être modifiée par erreur ailleurs.
 export const STARTING_PLACES = Object.freeze([
   {
@@ -24,6 +29,8 @@ export const STARTING_PLACES = Object.freeze([
     countryCode: 'SN',
     countryName: 'Sénégal',
     timezone: 'Africa/Dakar',
+    latitude: 14.69,
+    longitude: -17.44,
     stateAliases: ['Dakar'],
   },
   {
@@ -31,6 +38,8 @@ export const STARTING_PLACES = Object.freeze([
     countryCode: 'NG',
     countryName: 'Nigeria',
     timezone: 'Africa/Lagos',
+    latitude: 6.45,
+    longitude: 3.39,
     stateAliases: ['Lagos'],
   },
   {
@@ -38,6 +47,8 @@ export const STARTING_PLACES = Object.freeze([
     countryCode: 'GH',
     countryName: 'Ghana',
     timezone: 'Africa/Accra',
+    latitude: 5.56,
+    longitude: -0.2,
     stateAliases: ['Accra'],
   },
   {
@@ -45,6 +56,8 @@ export const STARTING_PLACES = Object.freeze([
     countryCode: 'CO',
     countryName: 'Colombie',
     timezone: 'America/Bogota',
+    latitude: 4.61,
+    longitude: -74.08,
     // « Distrito Capital » : nom officiel de la ville-district de Bogotá
     // dans l'annuaire. « Bogota D.C. » est déjà couvert par « Bogota ».
     // Pas « Cundinamarca » : ce département compte bien d'autres villes.
@@ -55,6 +68,8 @@ export const STARTING_PLACES = Object.freeze([
     countryCode: 'TR',
     countryName: 'Turquie',
     timezone: 'Europe/Istanbul',
+    latitude: 41.01,
+    longitude: 28.95,
     stateAliases: ['Istanbul'],
   },
   {
@@ -62,6 +77,8 @@ export const STARTING_PLACES = Object.freeze([
     countryCode: 'PT',
     countryName: 'Portugal',
     timezone: 'Europe/Lisbon',
+    latitude: 38.73,
+    longitude: -9.15,
     stateAliases: ['Lisboa', 'Lisbon'],
   },
 ]);
