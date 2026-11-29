@@ -74,4 +74,4 @@ Les choix sont aussi notés dans le cadre « Accessibilité (RGAA) » du fichier
 
 - Les stations, titres et chiffres sont des **exemples** : ce ne sont pas des relevés réels.
 - Les contrastes ont été recalculés sur l'interface codée avec l'habillage du prototype (ELS-78).
-- Version mobile seulement. La version large (ordinateur) sera traitée avec l'interface React.
+- Les maquettes Figma sont en version mobile seulement. La version large (ordinateur) a été traitée directement dans l'interface React (ELS-79, [ADR-0016](adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md)) : au-delà de 1024 px, la barre d'onglets devient un menu à gauche, le mini-lecteur une barre de lecture en bas, et les écrans passent en deux colonnes, avec les mêmes composants, couleurs et contrastes. Captures : `docs/images/els-79-*.png`.
