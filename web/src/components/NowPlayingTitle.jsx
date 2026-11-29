@@ -6,9 +6,9 @@ import { describeTitleAge } from '../player/title-age.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 import { Icon } from './Icon.jsx'
 
-// Reçoit nowPlaying = { title, readAt, failed? } ou null (rien de reçu, ou radio
-// qui ne joue pas), et isPlaying : true si la radio joue. Renvoie la carte
-// du titre.
+// Reçoit nowPlaying = { title, readAt, failed? } ou null (rien de reçu,
+// ou radio qui ne joue pas), et isPlaying : true si la radio joue. Renvoie
+// la carte du titre.
 export function NowPlayingTitle({ nowPlaying, isPlaying }) {
   if (!nowPlaying?.title) {
     return (
@@ -17,7 +17,11 @@ export function NowPlayingTitle({ nowPlaying, isPlaying }) {
           <Icon name="info" size={20} />
           Titre indisponible
         </p>
-        <p className="now-playing__age">{missingReason(nowPlaying, isPlaying)}</p>
+        {/* Accessibilité : la raison change seule (attente, puis réponse) ;
+            role="status" la fait annoncer poliment, sans déplacer le focus. */}
+        <p role="status" className="now-playing__age">
+          {missingReason(nowPlaying, isPlaying)}
+        </p>
       </div>
     )
   }
@@ -33,11 +37,14 @@ export function NowPlayingTitle({ nowPlaying, isPlaying }) {
 }
 
 // Pourquoi il n'y a pas de titre. Reçoit la réponse (ou null) et
-// isPlaying ; renvoie une phrase. Un appel en échec n'accuse pas la radio :
-// c'est le relevé qui a échoué, pas elle qui se tait.
+// isPlaying ; renvoie une phrase qui dit seulement ce que l'on sait. Avant
+// la première réponse (nowPlaying null pendant l'écoute), on ne sait rien :
+// on cherche, sans accuser la radio. Un appel en échec n'accuse pas la
+// radio non plus : c'est le relevé qui a échoué, pas elle qui se tait.
 function missingReason(nowPlaying, isPlaying) {
   if (!isPlaying) return 'Le titre en cours s’affiche pendant l’écoute.'
-  if (nowPlaying?.failed) return "Le titre n'a pas pu être relevé."
+  if (!nowPlaying) return 'Recherche du titre…'
+  if (nowPlaying.failed) return "Le titre n'a pas pu être relevé."
   return 'Cette radio ne transmet pas de titre lisible en ce moment.'
 }
 

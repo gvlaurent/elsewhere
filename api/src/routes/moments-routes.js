@@ -4,7 +4,7 @@
 // Les droits (« ce moment est-il à toi ? ») sont vérifiés plus loin, dans
 // le service.
 import { Router } from 'express';
-import { z } from '../config/zod.js';
+import { z, pathId } from '../config/zod.js';
 import { themeSlugSchema } from '../config/themes.js';
 import { validate } from '../middlewares/validate.js';
 import { requireAuth } from '../middlewares/require-auth.js';
@@ -19,8 +19,9 @@ const databaseId = z.number().int().positive().max(2_147_483_647);
 // affichait. Les copies, l'heure et le titre gardé sont calculés par le
 // serveur : seenTitle sert seulement à vérifier que le titre frais lu par
 // le serveur est bien celui que l'auditeur voyait (ADR-0011). Tout autre
-// champ (un trackTitle inventé) est retiré par la validation.
-const keepBody = z.object({
+// champ (un trackTitle inventé) est retiré par la validation. Exporté pour
+// que openapi.test.js vérifie les exemples de api/openapi.yaml (ELS-29).
+export const keepBody = z.object({
   stationId: databaseId,
   // Facultatif : absent ou null quand l'auditeur est entré par un lieu.
   themeSlug: themeSlugSchema.nullish(),
@@ -29,9 +30,10 @@ const keepBody = z.object({
   seenTitle: z.string().max(500).nullish(),
 });
 
-// Dans l'adresse, l'identifiant arrive en texte (« 42 ») : z.coerce le
-// convertit en nombre avant de le vérifier.
-const momentParams = z.object({ id: z.coerce.number().pipe(databaseId) });
+// L'identifiant du moment dans l'adresse : chiffres seulement, entier
+// positif (pathId, la même règle que pour les lieux et les stations, voir
+// config/zod.js). « 1.0 », « 0x10 » ou « abc » repartent en 400.
+const momentParams = z.object({ id: pathId });
 
 // Fabrique le routeur des moments. Ne reçoit rien ; renvoie un routeur
 // Express. requireAuth est branché sur tout le routeur : aucune route des

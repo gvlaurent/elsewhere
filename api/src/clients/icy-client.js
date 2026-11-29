@@ -25,9 +25,11 @@ import { USER_AGENT } from '../config/user-agent.js';
 // jamais (retest d'ELS-5) : attendre plus longtemps n'apporte rien.
 const DEFAULT_TIMEOUT_MS = 5_000;
 
-// Nombre maximal d'octets lus dans un flux. Un serveur qui annonce un
-// icy-metaint plus grand est abandonné d'emblée : la plupart annoncent
-// 8 192 ou 16 000 octets.
+// Nombre maximal d'octets lus dans un flux (65 536). Le premier bloc de
+// métadonnées doit y tenir en entier : un serveur dont icy-metaint + 1 +
+// 4 080 (octet de longueur, puis bloc le plus long) dépasse ce nombre est
+// abandonné d'emblée, c'est-à-dire un icy-metaint de plus de 61 455
+// octets de son. La plupart annoncent 8 192 ou 16 000 octets.
 const DEFAULT_MAX_BYTES = 64 * 1024;
 
 // Taille maximale d'un bloc de métadonnées : l'octet de longueur vaut au

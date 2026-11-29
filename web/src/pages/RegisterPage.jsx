@@ -65,7 +65,8 @@ export function RegisterPage() {
     setIsSending(true)
     try {
       await register({ email, password, consent })
-      // Réussi : user est rempli, l'écran se redessine et mène au compte.
+      // Réussi : user est rempli, l'écran se redessine et mène au lecteur
+      // si un moment attend d'être gardé (ELS-26), sinon au compte.
     } catch (error) {
       // 409 : l'API ne dit pas quel champ est en cause, mais c'est l'e-mail.
       const errors =

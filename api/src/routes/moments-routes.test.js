@@ -238,3 +238,22 @@ test('un membre B ne peut ni lister ni supprimer les moments d\'un membre A', re
   const listedByAminata = await sendRequest(url('/api/moments'), { cookie: aminata });
   assert.deepEqual(listedByAminata.json.moments.map((m) => m.id), [ofAminata.json.moment.id]);
 });
+
+test('supprimer : un identifiant qui n\'est pas fait de chiffres seulement est refusé avec 400, comme pour les lieux et les stations', requiresDatabase, async (t) => {
+  const { url } = await startMomentsApi(t);
+  const julien = await signUp(url, 'julien@example.com');
+
+  // « 1.0 » et « 0x10 » seraient convertis en nombres par une simple
+  // conversion : la règle commune pathId (config/zod.js) les refuse.
+  for (const id of ['abc', '1.0', '0x10']) {
+    const response = await sendRequest(url(`/api/moments/${id}`), { method: 'DELETE', cookie: julien });
+
+    assert.equal(response.status, 400, id);
+    assert.deepEqual(response.json, {
+      error: {
+        message: 'Requête invalide',
+        details: [{ location: 'params', field: 'id', message: 'Identifiant invalide : des chiffres seulement' }],
+      },
+    });
+  }
+});

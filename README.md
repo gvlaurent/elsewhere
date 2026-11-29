@@ -46,6 +46,8 @@ flowchart LR
         SI --> RC["Radio Browser client<br/>(DNS servers, timeout)"]:::code
         C --> T71a["Now-playing service: read<br/>while you listen, at most every 25 s,<br/>strict title classification (ELS-71)"]:::code --> D
         T71a --> T71b["ICY client<br/>(HTTPS, 5 s, 64 KB max)"]:::code
+        O29a["API docs (ELS-29): openapi.yaml,<br/>read-only Swagger UI at /api/docs/,<br/>checked against the routes by tests"]:::code
+        R -- "serves the docs" --> O29a
     end
     DB[("PostgreSQL on Supabase<br/>9 tables + sessions")]:::code
     RS["Station streams<br/>(audio + ICY metadata)"]:::externe
@@ -66,6 +68,8 @@ flowchart LR
 ```
 
 Green blocks are built (the layers are in place with `GET /api/health`, the database schema with 9 application tables plus sessions, accounts: sign-up, log-in and log-out, with Argon2id password hashes and server-side sessions in an HttpOnly cookie, the station import from Radio Browser, which keeps only HTTPS streams, the moments API: keep, list and delete your own moments, with the title kept only if read less than 5 minutes ago and the local time computed from the place's time zone, and the interface's base: navigation, a mobile layout, the sign-up screen with its unticked consent box, the log-in and account screens, the public places screen with each place's local time and the live board, which shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable"; entry by theme: the closed list of 11 themes, filled from each station's Radio Browser tags at import, the themes and theme screens, and an honest message with a neighbor theme when a theme is empty; the player: one audio element shared by every screen, which reads the station's HTTPS stream directly, never through the API, starts only after a tap, moves to the next station of the place or theme you came from, explains a broken stream and offers the next station, shows the station on the phone's lock screen, polls the now-playing title every 30 seconds while playing, and keeps a moment, even without an account: the moment waits in the browser tab while you sign up, then is saved without retyping anything; the private passport: a member's moments grouped by country with one SQL `GROUP BY`, the moments of one country, all moments, and deleting a moment after confirmation), blue ones are decided but not built yet. The data model (conceptual and logical models, data dictionary) is in [`docs/donnees.md`](docs/donnees.md) (in French). Four views (business, functional, application, infrastructure), the status of each block (built, decided, still open) and the request walkthroughs are in [`docs/architecture.md`](docs/architecture.md) (in French). It is updated in every pull request that changes the architecture.
+
+Every API route is described in an OpenAPI 3.1 document written by hand, [`api/openapi.yaml`](api/openapi.yaml), readable on a Swagger UI page served by the API itself: <http://localhost:5173/api/docs/> locally, <https://elsewhere-web-ifej.onrender.com/api/docs/> in preproduction (raw document at `/api/openapi.json`). Tests fail if a route is added without being documented, or the other way round (ELS-29, [ADR-0014](docs/adr/0014-documentation-openapi-ecrite-a-la-main-et-verifiee-par-les-tests.md), in French).
 
 The now-playing title is built in the API (ELS-71): while someone listens to a station, the player asks `GET /api/stations/:id/now-playing` every 30 seconds; the API reads the station's stream metadata (ICY) at most once every 25 seconds, never more than 10 streams at a time, and keeps a title only if a strict classification accepts it as "Artist – Title". In doubt, no title: a missed title is better than a false one.
 
@@ -111,6 +115,8 @@ cd api && cp .env.example .env && npm install && npm run dev
 # Interface on http://localhost:5173
 cd web && npm install && npm run dev
 ```
+
+API documentation: <http://localhost:5173/api/docs/> (or <http://localhost:3000/api/docs/> straight from the API).
 
 Run the end-to-end tests (they need `api/.env` with `DATABASE_URL`; without it they are skipped). Playwright starts the API on a throwaway database schema and the built interface by itself, on ports 3100 and 4173:
 
