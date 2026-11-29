@@ -8,7 +8,7 @@
 // - aucun point ne chevauche un autre ;
 // - la page ne défile pas ;
 // - le menu « Lieu » liste tous les lieux, triés par pays ;
-// - choisir un lieu dans le menu montre son antenne sur la carte.
+// - choisir un lieu dans le menu montre son animation sur la carte.
 // Les captures d'écran sont jointes au rapport (docs/images/els-70-*).
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
 import { STARTING_PLACES } from '../../api/src/config/starting-places.js';
@@ -32,7 +32,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
   test.describe(`carte dense en ${viewport.width} × ${viewport.height}`, () => {
     test.use({ viewport, isMobile: false, hasTouch: false });
 
-    test('environ 200 lieux : aucun point ne se chevauche, le menu les liste tous, l’antenne suit le choix', async ({ page }, testInfo) => {
+    test('environ 200 lieux : aucun point ne se chevauche, le menu les liste tous, l’animation suit le choix', async ({ page }, testInfo) => {
       // La liste des lieux est simulée, et le tableau du direct de ces lieux
       // aussi (la base de test ne les a pas) : une radio sans titre, jamais
       // de faux titre. Le reste passe par l'API de test.
@@ -86,13 +86,13 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
       expect(options).toHaveLength(ALL_PLACES.length + 1);
       expect(options.slice(1, 3)).toEqual(ALL_PLACES.slice(0, 2).map((place) => `${place.countryName} — ${place.name}`));
 
-      // Choisir Abuja dans le menu : son antenne apparaît sur la carte.
+      // Choisir Abuja dans le menu : son animation apparaît sur la carte.
       await placeMenu.selectOption({ label: 'Nigeria — Abuja' });
-      await expect(page.locator('.map-dot--selected .map-dot__antenna')).toBeVisible();
+      await expect(page.locator('.map-dot--selected .map-dot__signal')).toBeVisible();
       await expect(page.locator('.map-dot--selected .map-dot__button')).toHaveAttribute('aria-label', /Abuja, Nigeria/);
       await expect(page.getByRole('combobox', { name: 'Radio' })).toHaveValue('1');
 
-      // Survol d'un point d'Europe (Paris) : sa bulle et son antenne.
+      // Survol d'un point d'Europe (Paris) : sa bulle et son animation.
       await page.getByRole('button', { name: /^Choisir Paris, France/ }).hover();
       await expect(page.getByRole('tooltip')).toContainText('Paris, France');
 
