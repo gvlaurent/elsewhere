@@ -42,7 +42,7 @@ const DEFAULT_MAX_REDIRECTS = 3;
 // la requête de Node (elle émet 'response' ou 'error'). Le certificat du
 // serveur est vérifié, comme pour toute requête HTTPS de Node. On passe par
 // node:https plutôt que fetch : certains serveurs répondent « ICY 200 OK »,
-// une ligne d'état que fetch refuse et que le module http de Node accepte.
+// une ligne d'état que fetch refuse et que node:https accepte.
 function defaultHttpGet(url, options) {
   return https.get(url, options);
 }
