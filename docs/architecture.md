@@ -263,7 +263,7 @@ web/src/
 ├── main.jsx                  point d'entrée : routeur, état de connexion, App
 ├── App.jsx                   la carte des écrans (adresse → écran)
 ├── index.css                 styles communs : variables (couleurs, rayons, ombres, lueurs) du prototype pixel art (ELS-78) ; bloc « Version ordinateur » au-delà de 64rem (ELS-79)
-├── assets/pixel/             illustrations versionnées (ELS-78) : world-map.svg, antenna.svg, wave-logo.svg, map-antenna.svg et dice.svg (ELS-80), flags/co|gh|ng|pt|sn|tr.svg (faits par web/scripts/build-pixel-art.js) et antenna-island.webp (recadrée du prototype)
+├── assets/pixel/             illustrations versionnées (ELS-78) : world-map.svg, antenna.svg, wave-logo.svg et dice.svg (ELS-80 ; map-antenna.svg retiré par ELS-83), flags/co|gh|ng|pt|sn|tr.svg (faits par web/scripts/build-pixel-art.js) et antenna-island.webp (recadrée du prototype)
 ├── api/
 │   ├── api-client.js         le seul appel à fetch : /api, JSON, cookie, ApiError
 │   ├── api-client.test.js
