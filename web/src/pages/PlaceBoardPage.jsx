@@ -12,7 +12,6 @@ import { getPlaceBoard } from '../api/places-api.js'
 import { BackLink } from '../components/BackLink.jsx'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
-import { WorldMap } from '../components/PixelArt.jsx'
 import { StationRow } from '../components/StationRow.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { placeEntry } from '../player/entry-list.js'
@@ -21,9 +20,9 @@ import { useCurrentMinute } from '../time/use-current-minute.js'
 
 // Ne reçoit rien : l'identifiant du lieu est lu dans l'adresse. Renvoie
 // toujours un titre <h1>, puis le tableau, ou l'état du chargement, de
-// l'erreur ou du lieu inconnu. Sur ordinateur (ELS-79), l'en-tête et la
-// carte du monde décorative passent à gauche, les stations à droite
-// (split, index.css) ; sur téléphone, les enveloppes ne changent rien.
+// l'erreur ou du lieu inconnu. Cet écran ne s'affiche que sur téléphone :
+// sur ordinateur, /lieux/:id ramène à la page Lieux, lieu choisi
+// (PlaceBoardRoute, desktop-redirects.jsx, ELS-86, ADR-0021).
 export function PlaceBoardPage() {
   const { id } = useParams()
   const { status, data, error, retry } = useApiData(getPlaceBoard, id)
@@ -61,8 +60,6 @@ export function PlaceBoardPage() {
               Ce lieu n'existe pas ou n'est plus proposé. <Link to="/lieux">Voir les lieux en direct</Link>
             </p>
           )}
-          {/* Seulement sur ordinateur (caché sur téléphone, index.css). */}
-          <WorldMap className="world-map--aside" />
         </header>
         <div className="split__main">
           {status === 'loading' && <p role="status">Chargement…</p>}

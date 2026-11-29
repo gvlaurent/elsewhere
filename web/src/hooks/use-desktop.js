@@ -8,8 +8,10 @@
 // Ce que la largeur décide en JavaScript (le CSS ne le peut pas) : la page
 // des lieux avec la carte cliquable et les menus, l'écran d'entrée à
 // chaque visite, le bandeau de lecture (PlayerBar, à la place du
-// mini-lecteur) et les renvois de /lieux/:id et /lecteur vers /lieux
-// (desktop-redirects.jsx, ELS-86).
+// mini-lecteur), les renvois de /lieux/:id et /lecteur vers /lieux
+// (desktop-redirects.jsx, ELS-86), ceux de /themes et /themes/:slug vers
+// /lieux (même fichier, ELS-87) et l'onglet Thèmes retiré du menu
+// (TabBar, ELS-87).
 import { useMediaQuery } from './use-media-query.js'
 
 export const DESKTOP_QUERY = '(min-width: 64rem)'

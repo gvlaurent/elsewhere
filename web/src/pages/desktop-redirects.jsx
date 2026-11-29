@@ -11,6 +11,7 @@
 // est suivie (useDesktop) : si la fenêtre passe de téléphone à ordinateur
 // sur l'une de ces adresses, le même renvoi s'applique.
 import { Navigate, useParams } from 'react-router'
+import { isThemeSlug } from '../api/themes-api.js'
 import { useDesktop } from '../hooks/use-desktop.js'
 import { PlaceBoardPage } from './PlaceBoardPage.jsx'
 import { PlayerPage } from './PlayerPage.jsx'
@@ -61,9 +62,9 @@ export function ThemeRoute() {
   const { slug } = useParams()
   if (!isDesktop) return <ThemePage />
   // Sécurité : le slug vient de la barre d'adresse. Seule une forme de slug
-  // est transmise (minuscules, chiffres et tirets) ; PlacesDesktop vérifie
-  // en plus qu'il est dans la liste des thèmes de l'API.
-  const state = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) ? { themeSlug: slug } : null
+  // est transmise (isThemeSlug, themes-api.js) ; PlacesDesktop vérifie en plus qu'il est dans la liste
+  // des thèmes de l'API.
+  const state = isThemeSlug(slug) ? { themeSlug: slug } : null
   return <Navigate to="/lieux" replace state={state} />
 }
 

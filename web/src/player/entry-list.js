@@ -4,10 +4,12 @@
 // jamais une station venue d'ailleurs (ADR-0011).
 //
 // Une liste d'entrée a la forme :
-// { kind: 'place' | 'theme', id ou slug, name, path, stations, themeSlug? }
-// - themeSlug (lieu seulement, ELS-87) : le thème choisi dans le filtre de
-//   la page Lieux sur ordinateur au lancement de la radio, ou null. Il
-//   devient le thème d'entrée d'un moment gardé (ADR-0021) ;
+// { kind: 'place' | 'theme', id (lieu seulement), name, path, stations,
+//   themeSlug }
+// - themeSlug : le thème d'entrée d'un moment gardé, sous une seule forme.
+//   Pour un thème, son slug (ELS-26). Pour un lieu, le thème choisi dans
+//   le filtre de la page Lieux sur ordinateur au lancement de la radio, ou
+//   null (ELS-87, ADR-0021) ;
 // - path : l'écran d'où l'on vient, pour le lien « ← Dakar » du lecteur ;
 // - stations : [{ id, name, streamUrl, placeName, countryCode, countryName,
 //   timezone }], ce dont le lecteur a besoin pour jouer, afficher l'heure
@@ -39,12 +41,12 @@ export function placeEntry(place, stations, themeSlug = null) {
 
 // Fabrique la liste d'entrée d'un thème. Reçoit le thème ({ slug, name })
 // et ses stations telles que les renvoie l'API (chacune avec son lieu et
-// son fuseau). Renvoie la liste d'entrée ; le slug servira à « Garder ce
-// moment » (thème d'entrée du moment, ELS-26).
+// son fuseau). Renvoie la liste d'entrée ; son themeSlug servira à
+// « Garder ce moment » (thème d'entrée du moment, ELS-26).
 export function themeEntry(theme, stations) {
   return {
     kind: 'theme',
-    slug: theme.slug,
+    themeSlug: theme.slug,
     name: theme.name,
     path: `/themes/${theme.slug}`,
     stations: stations.map(({ id, name, streamUrl, placeName, countryCode, countryName, timezone }) => ({

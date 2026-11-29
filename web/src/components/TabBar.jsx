@@ -23,15 +23,17 @@ export function TabBar() {
     // comme sur la maquette 02 : il ne demande pas une adresse exacte.
     { to: '/lieux', label: 'Lieux', icon: 'pin', end: false },
     // De même, Thèmes reste actif sur la page d'un thème (/themes/highlife).
-    // Sur téléphone seulement (ELS-87) : voir le filtre plus bas.
-    { to: '/themes', label: 'Thèmes', icon: 'music', end: false },
+    // desktopHidden : onglet absent sur ordinateur (ELS-87, ADR-0021), où
+    // le filtre « Thème » de la page Lieux le remplace et où /themes ramène
+    // à /lieux (desktop-redirects.jsx).
+    { to: '/themes', label: 'Thèmes', icon: 'music', end: false, desktopHidden: true },
     // Passeport reste actif dans un pays (/passeport/NG). Sans compte, il
     // mène quand même à l'écran, qui invite à se connecter.
     { to: '/passeport', label: 'Passeport', icon: 'book', end: false },
     { to: user || loadError ? '/compte' : '/connexion', label: 'Compte', icon: 'user', end: true },
   ]
-  // Sur ordinateur, pas d'onglet Thèmes : /themes y ramène à /lieux.
-  const tabs = isDesktop ? allTabs.filter((tab) => tab.to !== '/themes') : allTabs
+  // Sur ordinateur, on retire les onglets marqués desktopHidden.
+  const tabs = isDesktop ? allTabs.filter((tab) => !tab.desktopHidden) : allTabs
 
   return (
     <nav className="tab-bar" aria-label="Navigation principale">

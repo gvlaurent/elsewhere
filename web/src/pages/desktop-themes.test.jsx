@@ -110,8 +110,9 @@ describe('Ordinateur : plus de page Thèmes (ELS-87)', () => {
     expect(callsTo(fetchMock, 'GET', '/themes/jazz/stations')).toHaveLength(0)
   })
 
-  it('/themes/:slug d’un thème inconnu ou mal formé : « Tous les thèmes », sans page blanche', async () => {
-    for (const path of ['/themes/polka', '/themes/..%2Fauth']) {
+  it('/themes/:slug d’un thème inconnu, mal formé ou trop long : « Tous les thèmes », sans page blanche', async () => {
+    // 65 caractères : un de plus que la limite de themeSlugSchema (API).
+    for (const path of ['/themes/polka', '/themes/..%2Fauth', `/themes/${'a'.repeat(65)}`]) {
       const fetchMock = openDesktop(path)
       await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })
       await within(themeMenu()).findByRole('option', { name: 'Jazz' })

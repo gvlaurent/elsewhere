@@ -19,3 +19,16 @@ export async function getThemeStations(slug) {
   // l'empêche de changer le chemin demandé (« ../auth/me »).
   return apiRequest(`/themes/${encodeURIComponent(slug)}/stations`)
 }
+
+// La forme d'un slug de thème : minuscules, chiffres et tirets simples,
+// 64 caractères au plus. C'est la même règle que themeSlugSchema côté API
+// (api/src/config/themes.js) : à changer aux deux endroits ensemble.
+const THEME_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
+const THEME_SLUG_MAX_LENGTH = 64
+
+// Reçoit un slug lu dans l'adresse (ThemeRoute, desktop-redirects.jsx,
+// ELS-87). Renvoie true s'il a la forme d'un slug de thème, false sinon.
+// Ne dit pas si le thème existe : seule la liste de l'API le sait.
+export function isThemeSlug(slug) {
+  return slug.length <= THEME_SLUG_MAX_LENGTH && THEME_SLUG_PATTERN.test(slug)
+}

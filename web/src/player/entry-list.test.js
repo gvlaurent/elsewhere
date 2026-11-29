@@ -38,7 +38,7 @@ describe('placeEntry', () => {
 })
 
 describe('themeEntry', () => {
-  it('garde le slug du thème, et le lieu et le pays de chaque station', () => {
+  it('garde le slug du thème dans themeSlug (même forme que placeEntry), et le lieu et le pays de chaque station', () => {
     const entry = themeEntry({ slug: 'highlife', name: 'Highlife' }, [
       {
         id: 9,
@@ -54,7 +54,7 @@ describe('themeEntry', () => {
 
     expect(entry).toEqual({
       kind: 'theme',
-      slug: 'highlife',
+      themeSlug: 'highlife',
       name: 'Highlife',
       path: '/themes/highlife',
       stations: [

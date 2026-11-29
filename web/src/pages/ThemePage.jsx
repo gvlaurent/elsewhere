@@ -10,7 +10,6 @@ import { getThemeStations } from '../api/themes-api.js'
 import { useApiData } from '../hooks/use-api-data.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
-import { WorldMap } from '../components/PixelArt.jsx'
 import { StationRow } from '../components/StationRow.jsx'
 import { themeEntry } from '../player/entry-list.js'
 import { describePlaces, formatRadioCount, ofTheme } from './theme-text.js'
@@ -44,9 +43,9 @@ export function ThemePage() {
 
 // Le contenu d'un thème chargé. Reçoit { theme, stations, neighbor } tels
 // que les renvoie l'API. Renvoie l'en-tête et la liste des stations, ou le
-// message du thème vide. Sur ordinateur (ELS-79), l'en-tête passe à
-// gauche et les stations à droite (split, index.css) ; sur téléphone, les
-// enveloppes ne changent rien.
+// message du thème vide. Cet écran ne s'affiche que sur téléphone : sur
+// ordinateur, /themes/:slug ramène à la page Lieux, thème choisi dans le
+// filtre (ThemeRoute, desktop-redirects.jsx, ELS-87, ADR-0021).
 function ThemeContent({ theme, stations, neighbor }) {
   // La liste d'entrée du lecteur : les stations de ce thème, dans l'ordre
   // de l'écran, avec le slug du thème (thème d'entrée d'un moment).
@@ -60,8 +59,6 @@ function ThemeContent({ theme, stations, neighbor }) {
         <p className="lead">
           {formatRadioCount(stations.length)}, {describePlaces(stations)}
         </p>
-        {/* Seulement sur ordinateur (caché sur téléphone, index.css). */}
-        <WorldMap className="world-map--aside" />
       </header>
       <div className="split__main">
         <p className="note">
