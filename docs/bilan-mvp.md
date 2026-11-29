@@ -4,7 +4,7 @@
 
 Version en ligne : <https://elsewhere-web-ifej.onrender.com>, vérifiée le 29 novembre 2026 par `npm run verifier:en-ligne` (7 vérifications sur 7, voir [`docs/mise-en-production.md`](mise-en-production.md)).
 
-**Légende.** **Livré** : codé, testé, fusionné sur `main` et en ligne. **Partiel** : une partie est livrée, ce qui manque est dit. **Reporté** : prévu, pas codé ; le ticket du Backlog ou du plan Linear est cité (ou « sans ticket »). **Hors périmètre** : écarté de la version solo par le PRD.
+**Légende.** **Livré** : codé, testé, fusionné sur `main` et en ligne. **Partiel** : une partie est livrée, ce qui manque est dit. **Reporté** : prévu, pas codé ; le ticket du Backlog ou du plan Linear est cité. **Hors périmètre** : écarté de la version solo par le PRD.
 
 ## 1. Les fonctions du PRD
 
@@ -27,8 +27,8 @@ Version en ligne : <https://elsewhere-web-ifej.onrender.com>, vérifiée le 29 n
 | F8 | Listes personnalisées | **Reporté** | ELS-34, ELS-35, ELS-36 (jalon S6). Les tables `lists` et `list_stations` existent déjà (ELS-13, #30), sans route ni écran. |
 | F9 | Cache des stations rafraîchi chaque nuit | **Partiel** | Le cache est rempli par une commande lancée à la main (`npm run stations:import`, ELS-22, #36). **Manquent la tâche de chaque nuit et le repli si l'annuaire tombe** : ELS-37 (jalon S7). |
 | F10 | Rôles et espace administrateur | **Reporté** | ELS-38 (jalon S7). La colonne `role` existe en base (ELS-13), sans écran ni route. |
-| F11 | Raccourcis vers les lieux et thèmes déjà explorés | **Reporté, sans ticket** | Aucun ticket Linear à ce jour. |
-| F12 | Lien « Chercher ce titre » | **Reporté, sans ticket** | Aucun ticket Linear à ce jour. |
+| F11 | Raccourcis vers les lieux et thèmes déjà explorés | **Reporté** | ELS-81 (Backlog). |
+| F12 | Lien « Chercher ce titre » | **Reporté** | ELS-82 (Backlog). |
 | F13 | Carte des lieux et « Surprends-moi » sur ordinateur | **Livré** | ELS-80 (#51), sur la version ordinateur d'ELS-79 (#50) et l'habillage pixel art d'ELS-78 (#49). Décision de Gabriel du 29/11/2026 (ADR-0017). |
 
 ### Stories complémentaires (C)
@@ -88,7 +88,7 @@ Le PRD du 30 octobre 2026 fait foi ; ses « écarts connus », en tête, notent 
 
 **Ce qui n'est pas testé automatiquement** (détail dans [`docs/plan-de-tests.md`](plan-de-tests.md)) :
 
-- **Les vrais téléphones** : essais à la main le 29/11/2026 sur iPhone et Android en préproduction ; tout marchait sauf la pause sur l'écran verrouillé d'Android, corrigée par ELS-76 (#48). **Un nouvel essai sur Android, et un contrôle sur iPhone, sont attendus** (pas de date consignée).
+- **Les vrais téléphones** : essais à la main le 29/11/2026 sur iPhone et Android en préproduction ; tout marchait sauf la pause sur l'écran verrouillé d'Android, corrigée par ELS-76 (#48). Nouvel essai le 29/11/2026 sur Android et sur iPhone : les commandes de l'écran verrouillé restent présentes après la pause.
 - **Les vrais flux** des radios et leur son réel ; les métadonnées réelles, mesurées une fois par ELS-5.
 - **Le son sous Safari** et les autres navigateurs (Firefox, Safari) : les tests de bout en bout tournent dans Chromium seulement (ADR-0013). Safari n'est essayé qu'à la main, sur iPhone.
 - **La charge** et **l'accessibilité automatique** : vérifiées à la main (RGAA, maquettes ELS-7) ; l'audit complet est ELS-42.
@@ -123,4 +123,4 @@ Le plan Linear (projet Elsewhere) prévoit, dans l'ordre des jalons :
 | S10 Dossiers | ELS-46 (dossier de projet), ELS-47 (dossier professionnel) |
 | S11 Révisions et passage | ELS-48 (révisions), ELS-49 (diaporama et vidéo de secours), ELS-50 (jurys blancs et passage) |
 
-Hors jalon, dans le Backlog : ELS-27 (guide du lieu, si le jury demande un agent), ELS-57 (tri musique et parole), ELS-70 (villes riches en radios), ELS-77 (compteur des échecs de connexion dans Redis). F11 et F12 n'ont pas encore de ticket.
+Hors jalon, dans le Backlog : ELS-27 (guide du lieu, si le jury demande un agent), ELS-57 (tri musique et parole), ELS-70 (villes riches en radios), ELS-77 (compteur des échecs de connexion dans Redis), ELS-81 (raccourcis vers les lieux et thèmes déjà explorés, F11), ELS-82 (lien « Chercher ce titre » vers YouTube ou Spotify, F12).
