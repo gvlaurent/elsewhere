@@ -62,4 +62,20 @@ describe('places-api', () => {
 
     await expect(getRandomStation()).rejects.toBeInstanceOf(ApiError)
   })
+
+  it('avec un thème, les trois appels ajoutent ?theme= à l’adresse (ELS-86)', async () => {
+    const fetchMock = stubFetch(200, { places: [], place: { id: 4 }, stations: [], stationId: 1 })
+
+    await getPlaces('jazz')
+    await getPlaceBoard(4, 'jazz')
+    await getRandomStation('jazz')
+    await getPlaces(null)
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/places?theme=jazz',
+      '/api/places/4/stations?theme=jazz',
+      '/api/places/random?theme=jazz',
+      '/api/places',
+    ])
+  })
 })

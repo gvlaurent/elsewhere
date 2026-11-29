@@ -309,6 +309,11 @@ paths:
         position (latitude, longitude du centre-ville), ou null pour un lieu
         sans position : sur ordinateur, elle place l'antenne du lieu sur la
         carte du monde (ELS-80, ADR-0017).
+        Avec `?theme=`, seulement les lieux qui ont au moins une station
+        active de ce thème, et `stationCount` ne compte qu'elles (filtre par
+        thème de la page des lieux sur ordinateur, ELS-86).
+      parameters:
+        - $ref: '#/components/parameters/ThemeFilter'
       responses:
         '200':
           description: La liste des lieux.
@@ -332,6 +337,10 @@ paths:
                     latitude: 14.69
                     longitude: -17.44
                     stationCount: 2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/ThemeNotFound'
 
   /api/places/random:
     get:
@@ -345,8 +354,11 @@ paths:
         règle du titre : `null` s'il a plus de 5 minutes), et l'identifiant de
         la station tirée dans `stationId`. L'interface lit un tirage d'avance
         et le renouvelle après chaque clic : le son part pendant le clic.
-        Aucun paramètre : tout paramètre de requête est refusé (400). Réponse
-        marquée `Cache-Control: no-store`.
+        Avec `?theme=`, le tirage ne prend que les lieux et les stations de ce
+        thème (ELS-86). Tout autre paramètre de requête est refusé (400).
+        Réponse marquée `Cache-Control: no-store`.
+      parameters:
+        - $ref: '#/components/parameters/ThemeFilter'
       responses:
         '200':
           description: Le lieu tiré, ses stations et la station tirée.
@@ -389,15 +401,24 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
-          description: Aucune radio n'est en direct.
+          description: Aucune radio n'est en direct (dans le thème demandé), ou thème inconnu.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                error:
-                  message: Aucune radio en direct pour l’instant
-                  details: []
+              examples:
+                aucuneRadio:
+                  summary: Aucune radio en direct
+                  value:
+                    error:
+                      message: Aucune radio en direct pour l’instant
+                      details: []
+                themeInconnu:
+                  summary: Thème hors de la liste fermée
+                  value:
+                    error:
+                      message: Thème introuvable
+                      details: []
 
   /api/places/{id}/stations:
     get:
@@ -408,8 +429,11 @@ paths:
         Le lieu et chacune de ses stations actives avec son titre en cours :
         `title` est le dernier titre relevé s'il a moins de 5 minutes, sinon
         `null` (« titre indisponible »). Les stations masquées n'y sont pas.
+        Avec `?theme=`, seulement les stations de ce thème (liste vide si le
+        lieu n'en a aucune, ELS-86).
       parameters:
         - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/ThemeFilter'
       responses:
         '200':
           description: Le lieu et ses stations.
@@ -441,15 +465,24 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
-          description: Lieu introuvable.
+          description: Lieu introuvable, ou thème inconnu.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                error:
-                  message: Lieu introuvable
-                  details: []
+              examples:
+                lieuInconnu:
+                  summary: Lieu introuvable
+                  value:
+                    error:
+                      message: Lieu introuvable
+                      details: []
+                themeInconnu:
+                  summary: Thème hors de la liste fermée
+                  value:
+                    error:
+                      message: Thème introuvable
+                      details: []
 
   /api/themes:
     get:
@@ -935,12 +968,28 @@ components:
         type: string
         pattern: '^\d+$'
       example: '7'
+    ThemeFilter:
+      name: theme
+      in: query
+      required: false
+      description: |
+        Filtre par thème (ELS-86, ADR-0021) : le slug d'un thème de la liste
+        fermée. Seules comptent alors les stations actives de ce thème. Mal
+        formé ou vide : 400. Bien formé mais hors de la liste : 404
+        « Thème introuvable ». Aucun autre paramètre de requête n'est
+        accepté (400).
+      schema:
+        type: string
+        maxLength: 64
+        pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+      example: jazz
 
   responses:
     BadRequest:
       description: |
-        Identifiant de l'adresse invalide (routes à `{id}`) ; chaque champ
-        refusé est listé dans `details`.
+        Identifiant de l'adresse invalide (routes à `{id}`), ou paramètre de
+        requête refusé (`?theme=` mal formé, paramètre inattendu) ; chaque
+        champ refusé est listé dans `details`.
       content:
         application/json:
           schema:
@@ -955,6 +1004,16 @@ components:
                     - location: params
                       field: id
                       message: 'Identifiant invalide : des chiffres seulement'
+    ThemeNotFound:
+      description: Le thème du filtre `?theme=` n'est pas dans la liste fermée (ELS-86).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              message: Thème introuvable
+              details: []
     Unauthorized:
       description: Pas de session valide (pas de cookie, jeton inconnu ou expiré).
       content:

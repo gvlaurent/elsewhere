@@ -4,19 +4,32 @@
 // pause, et mène à l'écran Lecteur. Il se cache sur l'écran Lecteur, qui
 // montre déjà tout cela en grand.
 //
-// Sur ordinateur (ELS-79, ADR-0016), le même composant devient la barre de
-// lecture fixe en bas de l'écran, sur toute la largeur. Il y montre en plus
-// le lieu de la station et le bouton « Radio suivante » : sur téléphone, ces
-// deux éléments sont cachés par le CSS (display: none, donc tus aussi par
-// le lecteur d'écran), et le mini-lecteur reste celui des maquettes.
+// Sur ordinateur (64rem de large et plus), il laisse la place au bandeau
+// de lecture (PlayerBar.jsx, ELS-86, ADR-0021), qui porte tout le lecteur :
+// il n'y a plus d'écran Lecteur sur ordinateur, donc plus de lien vers
+// lui. Le lieu de la station et « Radio suivante », ajoutés ici pour
+// l'ordinateur par ELS-79 (ADR-0016), restent cachés sur téléphone par le
+// CSS (display: none, donc tus aussi par le lecteur d'écran) : le
+// mini-lecteur du téléphone ne change pas.
 import { Link, useLocation } from 'react-router'
+import { useDesktop } from '../hooks/use-desktop.js'
 import { formatPlace } from '../pages/place-text.js'
 import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
 import { Icon } from './Icon.jsx'
 import { PixelFlag } from './PixelArt.jsx'
+import { PlayerBar } from './PlayerBar.jsx'
 
-// Ne reçoit rien. Renvoie le mini-lecteur, ou rien s'il n'y a pas de radio.
+// Ne reçoit rien. Sur ordinateur, renvoie le bandeau de lecture. Sur
+// téléphone, renvoie le mini-lecteur, ou rien s'il n'y a pas de radio.
+// La largeur est suivie : agrandir la fenêtre passe de l'un à l'autre.
 export function MiniPlayer() {
+  const isDesktop = useDesktop()
+  return isDesktop ? <PlayerBar /> : <PhoneMiniPlayer />
+}
+
+// Le mini-lecteur du téléphone (maquette 04). Ne reçoit rien ; renvoie le
+// mini-lecteur, ou rien s'il n'y a pas de radio ou sur l'écran Lecteur.
+function PhoneMiniPlayer() {
   const { station, status, nowPlaying, nextInEntry, pause, resume, next } = usePlayer()
   const { pathname } = useLocation()
   if (!station || pathname === '/lecteur') return null

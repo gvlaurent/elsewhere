@@ -72,6 +72,7 @@ Le PRD du 30 octobre 2026 fait foi ; ses « écarts connus », en tête, notent 
 | Application web responsive, téléphone et ordinateur, une seule base de code | 11/11/2026 | PRD, écart n° 8 (ELS-64) ; [ADR-0016](adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md) |
 | Carte des lieux et « Surprends-moi » sur ordinateur (F13) | 29/11/2026 | PRD, écart n° 9 ; [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) |
 | La capitale de chaque pays devient un lieu (exception au gel) | 29/11/2026 | PRD, écart n° 10 ; [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md) |
+| Sur ordinateur, tout se passe sur la page Lieux : bandeau de lecture complet, filtre « Thème », plus d'écran Lecteur ni de tableau du direct (exception au gel) | 29/11/2026 | PRD, écart n° 12 ; [ADR-0021](adr/0021-page-lieux-ecran-unique-sur-ordinateur.md) |
 | Hébergement chez Render, une seule adresse | 28/11/2026 | [ADR-0003](adr/0003-hebergement-sur-render.md) |
 | Gel des fonctionnalités jusqu'au 14/12 | 29/11/2026 | PRD, en tête ; `CONTRIBUTING.md` |
 

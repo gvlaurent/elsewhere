@@ -28,16 +28,18 @@ function fakeRepositories({ places = [], place = DAKAR, stations = [] } = {}) {
   const calls = [];
   return {
     calls,
-    findPlacesWithActiveStations: async (db) => {
+    findPlacesWithActiveStations: async (db, options) => {
       calls.push(['places', db]);
+      if (options?.themeSlug) calls.push(['theme', options.themeSlug]);
       return places;
     },
     findPlaceById: async (db, id) => {
       calls.push(['place', id]);
       return place;
     },
-    findActiveStationsByPlace: async (db, placeId) => {
+    findActiveStationsByPlace: async (db, placeId, options) => {
       calls.push(['stations', placeId]);
+      if (options?.themeSlug) calls.push(['theme', options.themeSlug]);
       return stations;
     },
   };
@@ -158,4 +160,27 @@ test('drawRandomStation : un lieu dont la dernière radio vient d\'être masqué
     drawRandomStation('pool', { repositories, random: () => 0 }),
     (error) => error instanceof HttpError && error.status === 404,
   );
+});
+
+// --- Filtre par thème (ELS-86, ADR-0021) ---
+
+test('le thème du filtre est transmis aux repositories, pour la liste, le tableau et le tirage', async () => {
+  const repositories = fakeRepositories({ places: [{ ...DAKAR, stationCount: 1 }], stations: [stationRow(7, 'Jazz FM', null, null)] });
+
+  await listPlaces('pool', { themeSlug: 'jazz', repositories });
+  await getPlaceBoard('pool', 1, { themeSlug: 'jazz', repositories, now: NOW });
+  await drawRandomStation('pool', { themeSlug: 'jazz', repositories, random: () => 0, now: NOW });
+
+  assert.equal(repositories.calls.filter(([kind]) => kind === 'theme').length, 4);
+  assert.ok(repositories.calls.filter(([kind]) => kind === 'theme').every(([, slug]) => slug === 'jazz'));
+});
+
+test('un thème hors de la liste fermée lève une HttpError 404, sans rien demander à la base', async () => {
+  const repositories = fakeRepositories({ places: [{ ...DAKAR, stationCount: 1 }] });
+  const isThemeNotFound = (error) => error instanceof HttpError && error.status === 404 && error.message === 'Thème introuvable';
+
+  await assert.rejects(listPlaces('pool', { themeSlug: 'polka', repositories }), isThemeNotFound);
+  await assert.rejects(getPlaceBoard('pool', 1, { themeSlug: 'polka', repositories }), isThemeNotFound);
+  await assert.rejects(drawRandomStation('pool', { themeSlug: 'polka', repositories }), isThemeNotFound);
+  assert.deepEqual(repositories.calls, []);
 });

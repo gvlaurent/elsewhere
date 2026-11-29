@@ -36,11 +36,13 @@ export async function upsertPlace(db, { name, countryCode, countryName, timezone
 }
 
 // Liste les lieux qui ont au moins une station active, avec le nombre de
-// ces stations, triés par nom (écran des lieux, F1). Reçoit db. Renvoie
+// ces stations, triés par nom (écran des lieux, F1). Reçoit db et, en
+// option, { themeSlug } : avec un thème, seules comptent les stations de ce
+// thème (filtre par thème, ELS-86) ; sans, toutes. Renvoie
 // [{ id, name, countryCode, countryName, timezone, latitude, longitude,
 // stationCount }] ; latitude et longitude valent null pour un lieu sans
 // position (ELS-80).
-export async function findPlacesWithActiveStations(db) {
+export async function findPlacesWithActiveStations(db, { themeSlug = null } = {}) {
   const { rows } = await db.query(
     // JOIN (et non LEFT JOIN) + filtre sur le statut : un lieu sans station
     // active n'a aucune ligne à joindre, il disparaît de lui-même.
@@ -49,13 +51,22 @@ export async function findPlacesWithActiveStations(db) {
     // De même, pg transmet un numeric en texte (« 6.45 ») pour ne rien
     // perdre de sa précision : ::float8 le ramène à un nombre, sans perte
     // pour deux décimales. NULL reste NULL (lieu sans position).
+    // Le filtre par thème : $1 vaut NULL sans thème (toutes les stations
+    // passent), sinon EXISTS garde les stations liées à ce thème dans
+    // station_themes. $1::text : PostgreSQL doit connaître le type de $1
+    // pour « IS NULL ». Paramétré : le slug n'est jamais lu comme du SQL.
     `SELECT p.id, p.name, p.country_code AS "countryCode", p.country_name AS "countryName",
             p.timezone, p.latitude::float8 AS latitude, p.longitude::float8 AS longitude,
             count(*)::int AS "stationCount"
      FROM places p
      JOIN stations s ON s.place_id = p.id AND s.status = 'active'
+     WHERE $1::text IS NULL OR EXISTS (
+       SELECT 1 FROM station_themes st JOIN themes t ON t.id = st.theme_id
+       WHERE st.station_id = s.id AND t.slug = $1
+     )
      GROUP BY p.id
      ORDER BY p.name, p.id`,
+    [themeSlug],
   );
   return rows;
 }

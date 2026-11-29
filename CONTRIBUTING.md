@@ -96,4 +96,6 @@ Seules ces pull requests sont acceptées :
 
 **Seconde exception décidée par Gabriel le 29 novembre 2026 : ELS-85**, un drapeau en pixels pour chaque pays, tiré de flag-icons ([ADR-0020](docs/adr/0020-drapeaux-en-pixels-de-tous-les-pays-tires-de-flag-icons.md), PRD écart n° 11). Elle ne vaut que pour les drapeaux.
 
+**Troisième exception décidée par Gabriel le 29 novembre 2026 : ELS-86**, sur ordinateur, tout se passe sur la page Lieux : le bandeau de lecture porte tout le lecteur, l'écran Lecteur et le tableau du direct d'un lieu ramènent à la page Lieux, et un filtre « Thème » restreint les menus ([ADR-0021](docs/adr/0021-page-lieux-ecran-unique-sur-ordinateur.md), PRD écart n° 12). Seule cette fonction entre malgré le gel ; le téléphone ne change pas.
+
 Toute idée nouvelle, même petite, devient un ticket du Backlog dans Linear, à reprendre après le 14 décembre. Ce qui est livré et ce qui est reporté est dans `docs/bilan-mvp.md`.
