@@ -53,3 +53,19 @@ test('le rapport donne le nombre de stations gardées par thème, thèmes vides 
 
   assert.match(text, /Stations par thème :\n- Highlife : 7\n- Fado : 0/);
 });
+
+test('le rapport commence par le bilan : pays demandés, lieux avec au moins une station, stations gardées (ELS-70)', () => {
+  const text = formatImportReport(report);
+
+  // 2 pays demandés ; Lagos a 12 stations, Accra aucune ; 12 gardées en tout.
+  assert.match(
+    text,
+    /^Bilan : 2 pays demandés à Radio Browser, 1 lieux sur 2 avec au moins une station, 12 stations gardées\.\n/,
+  );
+});
+
+test('le rapport liste à part les lieux restés sans station, qui ne s\'affichent pas', () => {
+  const text = formatImportReport(report);
+
+  assert.match(text, /Lieux sans station \(1\), absents de l'écran des lieux : Accra \(GH\)/);
+});

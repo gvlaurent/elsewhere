@@ -13,7 +13,10 @@
 //   serveur suivant en cas d'échec ; si le DNS n'en donne aucun, on se
 //   replie sur all.api.radio-browser.info, le nom officiel qui les répartit ;
 // - un User-Agent qui nomme l'application, sans aucune donnée personnelle ;
-// - les stations sont identifiées par stationuuid et cherchées par code pays.
+// - les stations sont identifiées par stationuuid et cherchées par code pays ;
+// - si un serveur demande une pause (réponse 429 « trop de demandes » ou 503
+//   avec l'en-tête Retry-After), on attend le temps demandé (60 s au plus)
+//   avant de lui redemander, une seule fois (ELS-70).
 import { resolveSrv } from 'node:dns/promises';
 import { z } from '../config/zod.js';
 // Nom envoyé à Radio Browser à chaque requête (générique, voir ce fichier).
@@ -26,6 +29,28 @@ const FALLBACK_SERVER = 'all.api.radio-browser.info';
 // Délai maximal d'une requête, en millisecondes. Au-delà, on abandonne ce
 // serveur et on passe au suivant.
 const DEFAULT_TIMEOUT_MS = 10_000;
+
+// Pause la plus longue qu'on accepte d'attendre quand un serveur la demande,
+// en millisecondes. Au-delà, on attend 60 s seulement : une importation ne
+// doit pas rester bloquée des heures.
+const MAX_PAUSE_MS = 60_000;
+
+// Attend le nombre de millisecondes donné. Asynchrone : renvoie une
+// promesse tenue à la fin de l'attente.
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Lit la pause demandée par un serveur. Reçoit la réponse HTTP ; renvoie
+// une durée en millisecondes (plafonnée à MAX_PAUSE_MS), ou null si le
+// serveur n'en demande pas : statut autre que 429 ou 503, ou en-tête
+// Retry-After absent ou illisible. Seule la forme en secondes est lue
+// (« Retry-After: 2 ») ; une date reste illisible, et on passe au serveur
+// suivant comme pour une panne.
+function requestedPauseMs(response) {
+  if (response.status !== 429 && response.status !== 503) return null;
+  const header = response.headers.get('retry-after');
+  if (!header || !/^\d+$/.test(header.trim())) return null;
+  return Math.min(Number(header) * 1000, MAX_PAUSE_MS);
+}
 
 // Erreur levée quand aucun serveur de l'annuaire n'a répondu correctement.
 // Le service la laisse remonter : rien n'est écrit en base, le cache garde
@@ -87,14 +112,28 @@ function shuffleServers(servers) {
 // - fetchImpl : la fonction fetch (par défaut, le fetch natif de Node 24) ;
 // - resolveServers : la recherche des serveurs (par défaut, le DNS) ;
 // - shuffle : le mélange des serveurs ;
-// - timeoutMs : le délai maximal de chaque requête.
+// - timeoutMs : le délai maximal de chaque requête ;
+// - sleep : l'attente d'une pause demandée par un serveur (simulée dans les
+//   tests, pour ne pas attendre pour de vrai).
 // Renvoie un objet { searchStationsByCountry }.
 export function createRadioBrowserClient({
   fetchImpl = fetch,
   resolveServers = resolveServersFromDns,
   shuffle = shuffleServers,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  sleep = wait,
 } = {}) {
+  // Demande un chemin à un serveur. Reçoit le serveur et le chemin ;
+  // renvoie la réponse HTTP. Asynchrone : AbortSignal.timeout annule la
+  // requête si le serveur n'a pas répondu à temps, et fetch rejette alors
+  // sa promesse.
+  function request(server, path) {
+    return fetchImpl(`https://${server}${path}`, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  }
+
   // Interroge un chemin de l'API sur chaque serveur, jusqu'au premier qui
   // répond correctement. Reçoit le chemin (ex. /json/stations/…). Renvoie
   // le JSON reçu. Lève RadioBrowserUnavailableError si tous échouent.
@@ -112,13 +151,14 @@ export function createRadioBrowserClient({
     const failures = [];
     for (const server of servers) {
       try {
-        const response = await fetchImpl(`https://${server}${path}`, {
-          headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-          // Asynchrone : AbortSignal.timeout annule la requête si le
-          // serveur n'a pas répondu à temps. fetch rejette alors sa
-          // promesse, et on passe au serveur suivant.
-          signal: AbortSignal.timeout(timeoutMs),
-        });
+        let response = await request(server, path);
+        // Le serveur demande une pause : on la respecte, puis on lui
+        // redemande une seule fois. S'il refuse encore, on passe au suivant.
+        const pauseMs = requestedPauseMs(response);
+        if (pauseMs !== null) {
+          await sleep(pauseMs);
+          response = await request(server, path);
+        }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         // response.json() lit le corps : il est couvert par le même délai.
         const body = responseSchema.parse(await response.json());
@@ -143,8 +183,12 @@ export function createRadioBrowserClient({
     }
     // hidebroken n'est pas demandé : le service écarte lui-même les
     // stations hors ligne, et peut ainsi les compter.
+    // limit : sans elle, les serveurs de Radio Browser s'arrêtent à 1 000
+    // stations (mesuré le 29/11/2026 : 1 000 stations françaises au lieu
+    // de 2 837). 100 000 dépasse de loin le plus grand pays : toujours une
+    // seule requête par pays, mais complète (ELS-70).
     const stations = await getJson(
-      `/json/stations/bycountrycodeexact/${countryCode.toUpperCase()}`,
+      `/json/stations/bycountrycodeexact/${countryCode.toUpperCase()}?limit=100000`,
     );
     return stations.map((station) => stationSchema.parse(station));
   }

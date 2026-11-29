@@ -1,5 +1,6 @@
-// Tests de la page des lieux sur ordinateur (ELS-80, ADR-0017) : la carte
-// du monde avec une antenne par lieu, et la barre « Lieux en direct » sous
+// Tests de la page des lieux sur ordinateur (ELS-80, ADR-0017 ; carte
+// dense et tirage par l'API, ELS-70, ADR-0019) : la carte du monde avec un
+// point par case qui a des lieux, et la barre « Lieux en direct » sous
 // elle (menu « Lieu », menu « Radio », « Écouter », « Surprends-moi » et le
 // lien vers le tableau du direct). Changer d'option ne lance jamais le son :
 // seuls « Écouter » et « Surprends-moi » le lancent, au clic.
@@ -38,11 +39,17 @@ const SABAR_FM = { id: 11, name: 'Sabar FM', streamUrl: 'https://flux.example/sa
 
 const SERVER_ERROR = { status: 500, body: { error: { message: 'Erreur interne du serveur', details: [] } } }
 
+// Le tirage de « Surprends-moi » renvoyé par l'API (GET /api/places/random) :
+// le tableau du direct de Lagos et Beat FM, la radio tirée.
+const LAGOS_DRAW = { place: boardPlace(LAGOS), stations: [COOL_FM, BEAT_FM], stationId: 22 }
+const DAKAR_DRAW = { place: boardPlace(DAKAR), stations: [SABAR_FM], stationId: 11 }
+
 const API = {
   'GET /places': { status: 200, body: { places: [DAKAR, LAGOS, MEXICO] } },
   'GET /places/1/stations': { status: 200, body: { place: boardPlace(DAKAR), stations: [SABAR_FM] } },
   'GET /places/2/stations': { status: 200, body: { place: boardPlace(LAGOS), stations: [COOL_FM, BEAT_FM] } },
   'GET /places/3/stations': { status: 200, body: { place: boardPlace(MEXICO), stations: [] } },
+  'GET /places/random': { status: 200, body: LAGOS_DRAW },
 }
 
 // Ouvre la page des lieux en version ordinateur (64rem de large, souris).
@@ -51,29 +58,31 @@ async function openDesktopPlaces(overrides = {}) {
   stubMedia({ desktop: true, finePointer: true })
   const fetchMock = stubApi({ ...API, ...overrides })
   renderApp('/lieux')
-  await screen.findByRole('button', { name: 'Choisir Lagos, Nigeria' })
+  await screen.findByRole('button', { name: /^Choisir Lagos, Nigeria/ })
   return fetchMock
 }
 
 const placeMenu = () => screen.getByRole('combobox', { name: 'Lieu' })
 const radioMenu = () => screen.getByRole('combobox', { name: 'Radio' })
+// Les antennes animées affichées sur la carte (décoratives, sans rôle).
+const antennas = () => document.querySelectorAll('.map-dot__antenna')
 
 afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('Page des lieux sur ordinateur : la carte et ses antennes', () => {
-  it('une antenne-bouton par lieu qui a une position ; la liste en cartes laisse place aux menus', async () => {
+describe('Page des lieux sur ordinateur : la carte et ses points', () => {
+  it('un point-bouton par lieu qui a une position ; la liste en cartes laisse place aux menus', async () => {
     await openDesktopPlaces()
 
-    const antennas = screen.getByRole('list', { name: 'Lieux sur la carte' })
-    expect(within(antennas).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+    const dots = screen.getByRole('list', { name: 'Lieux sur la carte' })
+    expect(within(dots).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
       'Choisir Dakar, Sénégal',
       'Choisir Lagos, Nigeria',
     ])
-    // Mexico n'a pas de position : pas d'antenne, mais il reste dans le menu.
+    // Mexico n'a pas de position : pas de point, mais il reste dans le menu.
     expect(screen.queryByRole('button', { name: /Mexico/ })).not.toBeInTheDocument()
-    expect(within(placeMenu()).getByRole('option', { name: 'Mexico, Mexique' })).toBeInTheDocument()
+    expect(within(placeMenu()).getByRole('option', { name: 'Mexique — Mexico' })).toBeInTheDocument()
     // La liste en cartes du téléphone n'est pas là.
     expect(screen.queryByRole('link', { name: /Dakar, Sénégal/ })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
@@ -81,45 +90,119 @@ describe('Page des lieux sur ordinateur : la carte et ses antennes', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Elsewhere' })).toBeInTheDocument()
   })
 
-  it('la bulle du lieu (nom, heure locale) s’ouvre au focus clavier et au survol, et se ferme avec Échap', async () => {
+  it('les points sortent de l’ordre de tabulation : au clavier, le menu « Lieu » offre le même choix', async () => {
+    const user = userEvent.setup()
+    await openDesktopPlaces()
+
+    for (const dot of within(screen.getByRole('list', { name: 'Lieux sur la carte' })).getAllByRole('button')) {
+      expect(dot).toHaveAttribute('tabindex', '-1')
+    }
+    // Le premier arrêt de la touche Tab dans la page des lieux est le menu.
+    placeMenu().focus()
+    await user.tab({ shift: true })
+    expect(document.activeElement.closest('.places-map')).toBeNull()
+  })
+
+  it('aucune antenne animée tant que rien n’est choisi ni survolé ; la bulle s’ouvre au survol et se ferme avec Échap', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-11-28T21:58:00Z') })
     const user = userEvent.setup()
     await openDesktopPlaces()
     const lagos = screen.getByRole('button', { name: 'Choisir Lagos, Nigeria' })
+    expect(antennas()).toHaveLength(0)
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
-    // Au clavier : le focus arrive sur l'antenne.
-    act(() => lagos.focus())
+    await user.hover(lagos)
     const tip = screen.getByRole('tooltip')
     expect(tip).toHaveTextContent('Lagos, Nigeria')
     expect(tip).toHaveTextContent('22 h 58 · 2 radios en direct')
-    // L'heure et le nombre de radios sont aussi lus avec le bouton.
-    expect(lagos).toHaveAccessibleDescription('22 h 58 · 2 radios en direct')
+    // Au survol, l'antenne du lieu apparaît, et elle seule.
+    expect(antennas()).toHaveLength(1)
 
+    // Échap ferme la bulle sans bouger la souris (WCAG 1.4.13).
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
-    // À la souris.
-    await user.hover(screen.getByRole('button', { name: 'Choisir Dakar, Sénégal' }))
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Dakar, Sénégal')
-    await user.unhover(screen.getByRole('button', { name: 'Choisir Dakar, Sénégal' }))
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await user.unhover(lagos)
+    expect(antennas()).toHaveLength(0)
   })
 
-  it('cliquer sur une antenne choisit le lieu dans le menu, le met en valeur et donne le focus au menu « Radio »', async () => {
+  it('cliquer sur un point choisit le lieu dans le menu, montre son antenne et donne le focus au menu « Radio »', async () => {
     const user = userEvent.setup()
     await openDesktopPlaces()
     const lagos = screen.getByRole('button', { name: 'Choisir Lagos, Nigeria' })
     expect(lagos).toHaveAttribute('aria-pressed', 'false')
 
     await user.click(lagos)
+    await user.unhover(lagos)
 
-    expect(placeMenu()).toHaveDisplayValue('Lagos, Nigeria')
+    expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos')
     expect(lagos).toHaveAttribute('aria-pressed', 'true')
+    // L'antenne animée reste sur le lieu choisi, même sans survol.
+    expect(antennas()).toHaveLength(1)
+    expect(lagos.closest('li')).toContainElement(antennas()[0])
     expect(radioMenu()).toHaveFocus()
     // La page n'a pas changé d'adresse : on est toujours sur les lieux.
     expect(screen.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
     expect(await within(radioMenu()).findByRole('option', { name: 'Cool FM — Fela Kuti - Zombie' })).toBeInTheDocument()
+  })
+
+  it('choisir un lieu dans le menu montre son antenne sur la carte', async () => {
+    const user = userEvent.setup()
+    await openDesktopPlaces()
+
+    await user.selectOptions(placeMenu(), 'Sénégal — Dakar')
+
+    expect(screen.getByRole('button', { name: 'Choisir Dakar, Sénégal' })).toHaveAttribute('aria-pressed', 'true')
+    expect(antennas()).toHaveLength(1)
+  })
+
+  it('deux lieux dans la même case forment un seul point : sa bulle les nomme, un clic choisit le premier', async () => {
+    // Ikeja, à quelques kilomètres de Lagos, tombe dans la même case.
+    const ikeja = { ...LAGOS, id: 4, name: 'Ikeja', latitude: 6.6, longitude: 3.35, stationCount: 1 }
+    const user = userEvent.setup()
+    await openDesktopPlaces({
+      'GET /places': { status: 200, body: { places: [DAKAR, LAGOS, ikeja] } },
+      'GET /places/4/stations': { status: 200, body: { place: boardPlace(ikeja), stations: [] } },
+    })
+
+    const dot = screen.getByRole('button', { name: 'Choisir Lagos, Nigeria (et 1 autre lieu ici)' })
+    expect(within(screen.getByRole('list', { name: 'Lieux sur la carte' })).getAllByRole('button')).toHaveLength(2)
+
+    await user.hover(dot)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Lagos, Nigeria')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Ikeja, Nigeria')
+
+    await user.click(dot)
+    expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos')
+    // Le second lieu de la case se choisit dans le menu.
+    await user.selectOptions(placeMenu(), 'Nigeria — Ikeja')
+    expect(dot).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('avec 200 lieux : 200 options dans le menu, un point par case, et un seul tirage lu d’avance', async () => {
+    const many = Array.from({ length: 200 }, (_, index) => ({
+      id: 100 + index,
+      name: `Ville ${index}`,
+      countryCode: 'ZZ',
+      countryName: `Pays ${String(index).padStart(3, '0')}`,
+      timezone: 'UTC',
+      latitude: -50 + ((index * 7) % 120),
+      longitude: -170 + ((index * 13) % 340),
+      stationCount: 1,
+    }))
+    const fetchMock = await openDesktopPlaces({ 'GET /places': { status: 200, body: { places: [LAGOS, ...many] } } })
+
+    // 201 lieux, plus l'option « Choisir un lieu ».
+    expect(within(placeMenu()).getAllByRole('option')).toHaveLength(202)
+    const dots = within(screen.getByRole('list', { name: 'Lieux sur la carte' })).getAllByRole('button')
+    expect(dots.length).toBeGreaterThan(100)
+    expect(dots.length).toBeLessThanOrEqual(201)
+    // « Surprends-moi » ne lit plus les radios de chaque lieu : une seule
+    // demande, le tirage de l'API.
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Surprends-moi' })).not.toHaveAttribute('aria-disabled'))
+    const urls = fetchMock.mock.calls.map(([url]) => url)
+    expect(urls.filter((url) => url === '/api/places/random')).toHaveLength(1)
+    expect(urls.filter((url) => /^\/api\/places\/\d+\/stations$/.test(url))).toHaveLength(0)
   })
 })
 
@@ -138,7 +221,7 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     const user = userEvent.setup()
     await openDesktopPlaces()
 
-    await user.selectOptions(placeMenu(), 'Lagos, Nigeria')
+    await user.selectOptions(placeMenu(), 'Nigeria — Lagos')
 
     const options = await within(radioMenu()).findAllByRole('option')
     // Cool FM a un titre récent ; Beat FM n'en a pas : son nom seul.
@@ -156,7 +239,7 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     const user = userEvent.setup()
     await openDesktopPlaces({ 'GET /places/2/stations': () => pending })
 
-    await user.selectOptions(placeMenu(), 'Lagos, Nigeria')
+    await user.selectOptions(placeMenu(), 'Nigeria — Lagos')
 
     expect(radioMenu()).toHaveDisplayValue('Chargement des radios…')
     expect(screen.getByRole('button', { name: 'Écouter' })).toBeDisabled()
@@ -168,7 +251,7 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     const user = userEvent.setup()
     await openDesktopPlaces({ 'GET /places/2/stations': SERVER_ERROR })
 
-    await user.selectOptions(placeMenu(), 'Lagos, Nigeria')
+    await user.selectOptions(placeMenu(), 'Nigeria — Lagos')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Erreur interne du serveur')
     expect(radioMenu()).toHaveDisplayValue('Radios indisponibles')
@@ -179,11 +262,24 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     expect(await within(radioMenu()).findByRole('option', { name: 'Beat FM' })).toBeInTheDocument()
   })
 
+  it('le lien vers le tableau du direct élide « de » devant une voyelle : « d’Abuja »', async () => {
+    const abuja = { ...LAGOS, id: 5, name: 'Abuja', latitude: 9.08, longitude: 7.53 }
+    const user = userEvent.setup()
+    await openDesktopPlaces({
+      'GET /places': { status: 200, body: { places: [abuja, LAGOS] } },
+      'GET /places/5/stations': { status: 200, body: { place: boardPlace(abuja), stations: [BEAT_FM] } },
+    })
+
+    await user.selectOptions(placeMenu(), 'Nigeria — Abuja')
+
+    expect(screen.getByRole('link', { name: 'Voir tout le direct d’Abuja' })).toHaveAttribute('href', '/lieux/5')
+  })
+
   it('un lieu sans radio en direct le dit', async () => {
     const user = userEvent.setup()
     await openDesktopPlaces()
 
-    await user.selectOptions(placeMenu(), 'Mexico, Mexique')
+    await user.selectOptions(placeMenu(), 'Mexique — Mexico')
 
     expect(await within(radioMenu()).findByRole('option', { name: 'Aucune radio en direct ici' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Écouter' })).toBeDisabled()
@@ -195,7 +291,7 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     await openDesktopPlaces()
 
     // Au clavier, les flèches changent l'option une à une : aucun son.
-    await user.selectOptions(placeMenu(), 'Lagos, Nigeria')
+    await user.selectOptions(placeMenu(), 'Nigeria — Lagos')
     await within(radioMenu()).findByRole('option', { name: 'Beat FM' })
     await user.selectOptions(radioMenu(), 'Beat FM')
     fireEvent.keyDown(radioMenu(), { key: 'ArrowUp' })
@@ -214,48 +310,45 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
 })
 
 // Affiche la page des lieux d'ordinateur seule, avec le lecteur commun et
-// sa barre de lecture, et une fonction de tirage choisie par le test (le
-// paramètre random du composant). Reçoit les lieux et les nombres que le
-// tirage doit renvoyer, dans l'ordre ; renvoie la fonction de tirage
-// simulée, pour vérifier ses appels.
-function renderPlacesDesktop(places, draws) {
-  const random = vi.fn()
-  draws.forEach((value) => random.mockReturnValueOnce(value))
+// sa barre de lecture. Reçoit les lieux.
+function renderPlacesDesktop(places) {
   render(
     <MemoryRouter initialEntries={['/lieux']}>
       <PlayerProvider>
-        <PlacesDesktop status="success" places={places} error={null} retry={() => {}} random={random} />
+        <PlacesDesktop status="success" places={places} error={null} retry={() => {}} />
         <MiniPlayer />
       </PlayerProvider>
     </MemoryRouter>,
   )
-  return random
 }
 
 const surpriseButton = () => screen.getByRole('button', { name: 'Surprends-moi' })
 
+// Les demandes de tirage envoyées à l'API depuis le début du test.
+function drawRequests(fetchMock) {
+  return fetchMock.mock.calls.filter(([url]) => url === '/api/places/random')
+}
+
 describe('Page des lieux sur ordinateur : « Surprends-moi »', () => {
-  it('lit d’avance les radios des lieux : le bouton attend, avec la raison écrite', async () => {
+  it('lit d’avance un tirage de l’API : le bouton attend, avec la raison écrite', async () => {
     let answer
     const pending = new Promise((resolve) => {
       answer = resolve
     })
-    stubApi({ ...API, 'GET /places/2/stations': () => pending })
-    renderPlacesDesktop([DAKAR, LAGOS], [])
+    stubApi({ ...API, 'GET /places/random': () => pending })
+    renderPlacesDesktop([DAKAR, LAGOS])
 
     expect(surpriseButton()).toHaveAttribute('aria-disabled', 'true')
     expect(surpriseButton()).toHaveAccessibleDescription('Préparation du tirage…')
 
-    await act(async () => answer(API['GET /places/2/stations']))
+    await act(async () => answer(API['GET /places/random']))
     expect(surpriseButton()).not.toHaveAttribute('aria-disabled')
   })
 
-  it('tire un lieu, puis une radio, et lance l’écoute pendant le clic même, sans attente', async () => {
+  it('lance la radio tirée pendant le clic même, sans attente, et remplit les deux menus', async () => {
     const { play } = stubAudio()
     stubApi(API)
-    // Tirage simulé : 0,5 parmi [Dakar, Lagos] donne Lagos (le deuxième),
-    // puis 0,9 parmi [Cool FM, Beat FM] donne Beat FM.
-    const random = renderPlacesDesktop([DAKAR, LAGOS], [0.5, 0.9])
+    renderPlacesDesktop([DAKAR, LAGOS])
     await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
 
     // fireEvent est synchrone : aucune promesse ne se règle entre le clic
@@ -263,18 +356,39 @@ describe('Page des lieux sur ordinateur : « Surprends-moi »', () => {
     fireEvent.click(surpriseButton())
     expect(play).toHaveBeenCalledTimes(1)
     expect(theAudio()).toHaveAttribute('src', 'https://flux.example/beat')
-    expect(random).toHaveBeenCalledTimes(2)
 
-    expect(placeMenu()).toHaveDisplayValue('Lagos, Nigeria')
-    expect(await screen.findByRole('region', { name: 'Mini-lecteur' })).toHaveTextContent('Beat FM')
+    expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos')
+    const bar = await screen.findByRole('region', { name: 'Mini-lecteur' })
+    expect(bar).toHaveTextContent('Beat FM')
+    // « Radio suivante » reste dans le lieu tiré.
+    expect(within(bar).getByRole('button', { name: 'Radio suivante' })).toBeInTheDocument()
     await within(radioMenu()).findByRole('option', { name: 'Beat FM' })
     expect(radioMenu()).toHaveDisplayValue('Beat FM')
   })
 
-  it('sans aucune radio en direct, le dit au lieu de lancer quoi que ce soit', async () => {
+  it('après chaque tirage, un nouveau est lu d’avance pour le clic suivant', async () => {
     const { play } = stubAudio()
-    stubApi(API)
-    renderPlacesDesktop([], [0.3])
+    const draws = [LAGOS_DRAW, DAKAR_DRAW]
+    const fetchMock = stubApi({ ...API, 'GET /places/random': () => ({ status: 200, body: draws.shift() }) })
+    renderPlacesDesktop([DAKAR, LAGOS])
+    await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
+
+    fireEvent.click(surpriseButton())
+    expect(theAudio()).toHaveAttribute('src', 'https://flux.example/beat')
+    await vi.waitFor(() => expect(drawRequests(fetchMock)).toHaveLength(2))
+    await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
+
+    fireEvent.click(surpriseButton())
+    expect(play).toHaveBeenCalledTimes(2)
+    expect(theAudio()).toHaveAttribute('src', 'https://flux.example/sabar')
+    expect(placeMenu()).toHaveDisplayValue('Sénégal — Dakar')
+  })
+
+  it('sans aucune radio en direct (404), le dit au lieu de lancer quoi que ce soit', async () => {
+    const { play } = stubAudio()
+    stubApi({ ...API, 'GET /places/random': { status: 404, body: { error: { message: 'Aucune radio en direct pour l’instant', details: [] } } } })
+    renderPlacesDesktop([])
+    await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
 
     fireEvent.click(surpriseButton())
 
@@ -282,24 +396,49 @@ describe('Page des lieux sur ordinateur : « Surprends-moi »', () => {
     expect(play).not.toHaveBeenCalled()
   })
 
-  it('si les radios des lieux n’ont pas pu être lues, le bouton reste en attente et le dit', async () => {
+  it('si le tirage n’a pas pu être lu, le bouton le dit et permet de réessayer sans recharger, sans aucun son', async () => {
     const { play } = stubAudio()
-    stubApi({ ...API, 'GET /places/1/stations': SERVER_ERROR, 'GET /places/2/stations': SERVER_ERROR })
-    renderPlacesDesktop([DAKAR, LAGOS], [0.5, 0.5])
+    let failing = true
+    const fetchMock = stubApi({ ...API, 'GET /places/random': () => (failing ? SERVER_ERROR : API['GET /places/random']) })
+    renderPlacesDesktop([DAKAR, LAGOS])
 
-    expect(await screen.findByText('Impossible de lire les radios des lieux. Rechargez la page pour réessayer.')).toBeInTheDocument()
-    expect(surpriseButton()).toHaveAttribute('aria-disabled', 'true')
-    fireEvent.click(surpriseButton())
+    const retryButton = await screen.findByRole('button', { name: 'Réessayer le tirage' })
+    expect(retryButton).not.toHaveAttribute('aria-disabled')
+    expect(retryButton).toHaveAccessibleDescription('Le tirage n’a pas pu être préparé.')
+
+    failing = false
+    fireEvent.click(retryButton)
+    // Réessayer relit un tirage, sans rien jouer.
     expect(play).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(drawRequests(fetchMock)).toHaveLength(2))
+    await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
+
+    fireEvent.click(surpriseButton())
+    expect(play).toHaveBeenCalledTimes(1)
+  })
+
+  it('un lieu tiré absent de la liste chargée : la radio joue, et le menu « Lieu » montre ce lieu', async () => {
+    const { play } = stubAudio()
+    stubApi(API)
+    // La liste a été lue avant l'importation : Lagos n'y est pas.
+    renderPlacesDesktop([DAKAR])
+    await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
+
+    fireEvent.click(surpriseButton())
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos')
+    expect(screen.getByRole('link', { name: 'Voir tout le direct de Lagos' })).toHaveAttribute('href', '/lieux/2')
   })
 
   it('n’existe pas sur téléphone, où la page ne change pas', async () => {
-    stubApi(API)
+    const fetchMock = stubApi(API)
     renderApp('/lieux')
 
     expect(await screen.findByRole('list', { name: 'Lieux en direct' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Surprends-moi' })).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Choisir/ })).not.toBeInTheDocument()
+    expect(drawRequests(fetchMock)).toHaveLength(0)
   })
 })

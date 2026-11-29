@@ -1,0 +1,421 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-1 capital",
+    "NAME": "Toluca",
+    "NAMEPAR": null,
+    "NAMEASCII": "Toluca",
+    "NAME_EN": "Toluca",
+    "NAME_FR": "Toluca",
+    "ADM0CAP": 0,
+    "CAPALT": 0,
+    "ISO_A2": "MX",
+    "ADM1NAME": "México",
+    "LATITUDE": 19.332328,
+    "LONGITUDE": -99.671945,
+    "POP_MAX": 1531000,
+    "TIMEZONE": "America/Mexico_City"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -99.653179,
+     19.289308
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-1 capital",
+    "NAME": "Porto",
+    "NAMEPAR": null,
+    "NAMEASCII": "Porto",
+    "NAME_EN": "Porto",
+    "NAME_FR": "Porto",
+    "ADM0CAP": 0,
+    "CAPALT": 0,
+    "ISO_A2": "PT",
+    "ADM1NAME": "Porto",
+    "LATITUDE": 41.151952,
+    "LONGITUDE": -8.621947,
+    "POP_MAX": 1337000,
+    "TIMEZONE": "Europe/Lisbon"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.621947,
+     41.151952
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital",
+    "NAME": "Pristina",
+    "NAMEPAR": null,
+    "NAMEASCII": "Pristina",
+    "NAME_EN": "Pristina",
+    "NAME_FR": "Pristina",
+    "ADM0CAP": 1,
+    "CAPALT": 0,
+    "ISO_A2": "-99",
+    "ADM1NAME": "Pristina",
+    "LATITUDE": 42.66671,
+    "LONGITUDE": 21.165984,
+    "POP_MAX": 465186,
+    "TIMEZONE": "Europe/Belgrade"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     21.165984,
+     42.66671
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital",
+    "NAME": "Abuja",
+    "NAMEPAR": null,
+    "NAMEASCII": "Abuja",
+    "NAME_EN": "Abuja",
+    "NAME_FR": "Abuja",
+    "ADM0CAP": 1,
+    "CAPALT": 0,
+    "ISO_A2": "NG",
+    "ADM1NAME": "Federal Capital Territory",
+    "LATITUDE": 9.085279,
+    "LONGITUDE": 7.531382,
+    "POP_MAX": 1576000,
+    "TIMEZONE": "Africa/Lagos"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     7.489505,
+     9.05462
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital",
+    "NAME": "Yamoussoukro",
+    "NAMEPAR": null,
+    "NAMEASCII": "Yamoussoukro",
+    "NAME_EN": "Yamoussoukro",
+    "NAME_FR": "Yamoussoukro",
+    "ADM0CAP": 1,
+    "CAPALT": 1,
+    "ISO_A2": "CI",
+    "ADM1NAME": "Lacs",
+    "LATITUDE": 6.818381,
+    "LONGITUDE": -5.275503,
+    "POP_MAX": 206499,
+    "TIMEZONE": "Africa/Abidjan"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.275503,
+     6.818381
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital",
+    "NAME": "Sucre",
+    "NAMEPAR": null,
+    "NAMEASCII": "Sucre",
+    "NAME_EN": "Sucre",
+    "NAME_FR": "Sucre",
+    "ADM0CAP": 1,
+    "CAPALT": 0,
+    "ISO_A2": "BO",
+    "ADM1NAME": "Chuquisaca",
+    "LATITUDE": -19.040971,
+    "LONGITUDE": -65.259516,
+    "POP_MAX": 224838,
+    "TIMEZONE": "America/La_Paz"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -65.259516,
+     -19.040971
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital",
+    "NAME": "La Paz",
+    "NAMEPAR": null,
+    "NAMEASCII": "La Paz",
+    "NAME_EN": "La Paz",
+    "NAME_FR": "La Paz",
+    "ADM0CAP": 1,
+    "CAPALT": 0,
+    "ISO_A2": "BO",
+    "ADM1NAME": "La Paz",
+    "LATITUDE": -16.496028,
+    "LONGITUDE": -68.151931,
+    "POP_MAX": 1590000,
+    "TIMEZONE": "America/La_Paz"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -68.151931,
+     -16.496028
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 region capital",
+    "NAME": "Hamilton",
+    "NAMEPAR": null,
+    "NAMEASCII": "Hamilton",
+    "NAME_EN": "Hamilton",
+    "NAME_FR": "Hamilton",
+    "ADM0CAP": 1,
+    "CAPALT": 0,
+    "ISO_A2": "BM",
+    "ADM1NAME": null,
+    "LATITUDE": 32.29419,
+    "LONGITUDE": -64.783937,
+    "POP_MAX": 52320,
+    "TIMEZONE": "Atlantic/Bermuda"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -64.783937,
+     32.29419
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Populated place",
+    "NAME": "Seattle",
+    "NAMEPAR": null,
+    "NAMEASCII": "Seattle",
+    "NAME_EN": "Seattle",
+    "NAME_FR": "Seattle",
+    "ADM0CAP": 0,
+    "CAPALT": 0,
+    "ISO_A2": "US",
+    "ADM1NAME": "Washington",
+    "LATITUDE": 47.571948,
+    "LONGITUDE": -122.341931,
+    "POP_MAX": 3074000,
+    "TIMEZONE": "America/Los_Angeles"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -122.315322,
+     47.600423
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital",
+    "NAME": "Lisbon",
+    "NAMEPAR": "Lisboa",
+    "NAMEASCII": "Lisbon",
+    "NAME_EN": "Lisbon",
+    "NAME_FR": "Lisbonne",
+    "ADM0CAP": 1,
+    "CAPALT": 0,
+    "ISO_A2": "PT",
+    "ADM1NAME": "Lisboa",
+    "LATITUDE": 38.724669,
+    "LONGITUDE": -9.146812,
+    "POP_MAX": 2812000,
+    "TIMEZONE": "Europe/Lisbon"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -9.146812,
+     38.724669
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-1 capital",
+    "NAME": "Kano",
+    "NAMEPAR": null,
+    "NAMEASCII": "Kano",
+    "NAME_EN": "Kano",
+    "NAME_FR": "Kano",
+    "ADM0CAP": 0,
+    "CAPALT": 0,
+    "ISO_A2": "NG",
+    "ADM1NAME": "Kano",
+    "LATITUDE": 12.001923,
+    "LONGITUDE": 8.518092,
+    "POP_MAX": 3140000,
+    "TIMEZONE": "Africa/Lagos"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     8.518092,
+     12.001923
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital",
+    "NAME": "Abidjan",
+    "NAMEPAR": null,
+    "NAMEASCII": "Abidjan",
+    "NAME_EN": "Abidjan",
+    "NAME_FR": "Abidjan",
+    "ADM0CAP": 1,
+    "CAPALT": 0,
+    "ISO_A2": "CI",
+    "ADM1NAME": "Lagunes",
+    "LATITUDE": 5.321943,
+    "LONGITUDE": -4.041994,
+    "POP_MAX": 3802000,
+    "TIMEZONE": "Africa/Abidjan"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -4.020207,
+     5.323126
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital",
+    "NAME": "Washington,  D.C.",
+    "NAMEPAR": null,
+    "NAMEASCII": "Washington, D.C.",
+    "NAME_EN": "Washington",
+    "NAME_FR": "Washington",
+    "ADM0CAP": 1,
+    "CAPALT": 0,
+    "ISO_A2": "US",
+    "ADM1NAME": "District of Columbia",
+    "LATITUDE": 38.901495,
+    "LONGITUDE": -77.011364,
+    "POP_MAX": 4338000,
+    "TIMEZONE": "America/New_York"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -77.011364,
+     38.901495
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital",
+    "NAME": "Mexico City",
+    "NAMEPAR": null,
+    "NAMEASCII": "Mexico City",
+    "NAME_EN": "Mexico City",
+    "NAME_FR": "Mexico",
+    "ADM0CAP": 1,
+    "CAPALT": 0,
+    "ISO_A2": "MX",
+    "ADM1NAME": "Distrito Federal",
+    "LATITUDE": 19.444388,
+    "LONGITUDE": -99.132934,
+    "POP_MAX": 19028000,
+    "TIMEZONE": "America/Mexico_City"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -99.132934,
+     19.444388
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital alt",
+    "NAME": "Lagos",
+    "NAMEPAR": null,
+    "NAMEASCII": "Lagos",
+    "NAME_EN": "Lagos",
+    "NAME_FR": "Lagos",
+    "ADM0CAP": 0,
+    "CAPALT": 1,
+    "ISO_A2": "NG",
+    "ADM1NAME": "Lagos",
+    "LATITUDE": 6.445208,
+    "LONGITUDE": 3.389585,
+    "POP_MAX": 9466000,
+    "TIMEZONE": "Europe/Athens"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     3.389585,
+     6.445208
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "FEATURECLA": "Admin-0 capital",
+    "NAME": "Singapore",
+    "NAMEPAR": null,
+    "NAMEASCII": "Singapore",
+    "NAME_EN": "Singapore",
+    "NAME_FR": "Singapour",
+    "ADM0CAP": 1,
+    "CAPALT": 0,
+    "ISO_A2": "SG",
+    "ADM1NAME": null,
+    "LATITUDE": 1.294979,
+    "LONGITUDE": 103.853875,
+    "POP_MAX": 5183700,
+    "TIMEZONE": "Asia/Singapore"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     103.853875,
+     1.294979
+    ]
+   }
+  }
+ ]
+}

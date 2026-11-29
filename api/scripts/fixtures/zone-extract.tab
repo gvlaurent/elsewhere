@@ -1,0 +1,14 @@
+# Extrait de zone.tab (base tz de l'IANA, domaine public) pour les tests
+BM	+3217-06446	Atlantic/Bermuda
+BO	-1630-06809	America/La_Paz
+CI	+0519-00402	Africa/Abidjan
+MX	+1924-09909	America/Mexico_City	Central Mexico
+MX	+2105-08646	America/Cancun	Quintana Roo
+NG	+0627+00324	Africa/Lagos
+PT	+3843-00908	Europe/Lisbon	Portugal (mainland)
+PT	+3238-01654	Atlantic/Madeira	Madeira Islands
+SG	+0117+10351	Asia/Singapore
+US	+404251-0740023	America/New_York	Eastern (most areas)
+US	+415100-0873900	America/Chicago	Central (most areas)
+US	+340308-1181434	America/Los_Angeles	Pacific
+NR	-0031+16655	Pacific/Nauru

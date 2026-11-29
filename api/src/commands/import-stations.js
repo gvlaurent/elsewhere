@@ -3,9 +3,11 @@
 //
 //   npm run stations:import
 //
-// Elle importe les stations des lieux de départ (config/starting-places.js)
-// depuis Radio Browser, puis affiche ce qu'elle a gardé et écarté, avec la
-// raison, et combien de stations porte chaque thème (ELS-24). Elle ne
+// Elle importe les stations des lieux de départ (config/starting-places.js :
+// six lieux choisis et la capitale de chaque pays, environ 200 lieux,
+// ELS-70) depuis Radio Browser, puis affiche un bilan chiffré, ce qu'elle a
+// gardé et écarté, avec la raison, et combien de stations porte chaque
+// thème (ELS-24). Elle ne
 // contient aucune règle : elle branche le vrai client de l'annuaire et le
 // vrai pool de la base sur le service d'importation, puis met son rapport
 // en forme. La tâche de chaque nuit (ELS-37) appellera le
@@ -18,16 +20,28 @@ import { DISCARD_REASONS } from '../services/station-selection.js';
 
 // Met en forme le rapport du service pour le terminal.
 // Reçoit le rapport { places, countries, themes } de importStations.
-// Renvoie un texte de plusieurs lignes : une par lieu, une par pays, une
-// par thème, puis les totaux.
+// Renvoie un texte de plusieurs lignes : d'abord le bilan (pays demandés,
+// lieux avec au moins une station, stations gardées, ELS-70) et les lieux
+// restés sans station, puis une ligne par lieu, une par pays, une par
+// thème, et les totaux.
 export function formatImportReport({ places, countries, themes }) {
-  const lines = ['Stations par lieu :'];
-  let totalKept = 0;
+  const withStations = places.filter((place) => place.kept > 0);
+  const withoutStations = places.filter((place) => place.kept === 0);
+  const kept = places.reduce((sum, place) => sum + place.kept, 0);
+  const lines = [
+    `Bilan : ${countries.length} pays demandés à Radio Browser, ` +
+      `${withStations.length} lieux sur ${places.length} avec au moins une station, ${kept} stations gardées.`,
+    // Un lieu sans station reste en base, mais GET /api/places ne le
+    // renvoie pas : il n'apparaît nulle part dans l'interface.
+    `Lieux sans station (${withoutStations.length}), absents de l'écran des lieux : ` +
+      (withoutStations.map((place) => `${place.name} (${place.countryCode})`).join(', ') || 'aucun'),
+    '',
+    'Stations par lieu :',
+  ];
   let totalDiscarded = 0;
 
   for (const place of places) {
     const discarded = Object.values(place.discarded).reduce((sum, n) => sum + n, 0);
-    totalKept += place.kept;
     totalDiscarded += discarded;
     const reasons = Object.entries(DISCARD_REASONS).map(([key, label]) => `${label} : ${place.discarded[key]}`).join(', ');
     lines.push(
@@ -51,7 +65,7 @@ export function formatImportReport({ places, countries, themes }) {
     lines.push(`- ${theme.name} : ${theme.stations}`);
   }
 
-  lines.push('', `Total : ${totalKept} stations gardées, ${totalDiscarded} écartées.`);
+  lines.push('', `Total : ${kept} stations gardées, ${totalDiscarded} écartées.`);
   return lines.join('\n');
 }
 

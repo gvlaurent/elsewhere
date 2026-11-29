@@ -1,67 +1,48 @@
-// Rôle : la place des antennes des lieux sur la carte du monde, dans la
-// version ordinateur (ELS-80, ADR-0017). Chaque lieu qui a une position
-// reçoit une antenne à sa place projetée (world-map-grid.js).
+// Rôle : la place des lieux sur la carte du monde, dans la version
+// ordinateur (ELS-80, ADR-0017 ; carte dense, ELS-70, ADR-0019).
 //
-// Deux lieux proches, comme Lagos et Accra (à peine plus d'une case de la
-// carte), auraient des antennes l'une sur l'autre : on ne pourrait plus
-// cliquer que celle du dessus. On repère donc ces paires ici ; le CSS
-// (index.css, .map-antenna) les écarte ensuite, chacune de son côté, juste
-// assez pour que leurs zones cliquables ne se chevauchent pas, à la largeur
-// où la carte est réellement affichée. Si la carte est assez large, le
-// décalage tombe à zéro.
+// Avec la capitale de chaque pays, environ 200 lieux tombent sur une carte
+// de 120 × 46 cases : en Europe, en Afrique de l'Ouest ou dans les
+// Caraïbes, des antennes posées à leur place exacte se chevaucheraient.
+// Chaque lieu est donc rangé dans la case de la grille où il tombe
+// (world-map-grid.js, la même que le dessin de la carte), et les lieux
+// d'une même case forment un seul point, posé au centre de la case. Deux
+// points ne peuvent ainsi jamais se chevaucher, quelle que soit la largeur
+// de la carte : chacun occupe sa propre case.
 import { WORLD_MAP_GRID, projectOnMap } from './world-map-grid.js'
 
-// Largeur de la carte à la plus petite taille de la version ordinateur, en
-// pixels : 1024 px d'écran, moins le menu (240 px) et les marges (96 px).
-const NARROWEST_MAP_PX = 688
-const PX_PER_CELL = NARROWEST_MAP_PX / WORLD_MAP_GRID.columns // ≈ 5,7 px
-
-// Zone cliquable d'une antenne (index.css, .map-antenna__button), en
-// pixels : au-delà des 24 × 24 px demandés (WCAG 2.5.8).
-const BUTTON_WIDTH_PX = 26
-const BUTTON_HEIGHT_PX = 34
-
-// Deux antennes sont « proches » si leurs zones se chevauchent sur la carte
-// la plus étroite : moins d'une largeur de bouton de côté, et moins d'une
-// hauteur de bouton de haut en bas. Exprimé en cases de la carte.
-const CLOSE_X_CELLS = BUTTON_WIDTH_PX / PX_PER_CELL
-const CLOSE_Y_CELLS = BUTTON_HEIGHT_PX / PX_PER_CELL
-
-// Reçoit les lieux de GET /api/places ({ id, latitude, longitude, … }).
-// Renvoie, triées d'ouest en est, les antennes à dessiner :
-// [{ place, x, y, side, gapCells }], où :
-// - x, y : la place du lieu, en fraction de la largeur et de la hauteur ;
-// - side : -1 si l'antenne s'écarte vers la gauche, 1 vers la droite, 0 si
-//   elle reste en place ;
-// - gapCells : l'écart réel avec sa voisine trop proche, en cases (0 sans
-//   voisine). Le CSS en tire le décalage à appliquer.
-// Un lieu sans position, ou hors de la carte, n'a pas d'antenne.
-// Limite connue : les lieux sont écartés deux par deux. Trois lieux serrés
-// demanderaient une autre règle (aucun cas parmi les lieux de départ).
-export function placeMarkers(places) {
-  const markers = places
-    .map((place) => ({ place, point: projectOnMap(place) }))
-    .filter(({ point }) => point !== null)
-    .map(({ place, point }) => ({ place, x: point.x, y: point.y, side: 0, gapCells: 0 }))
-    .sort((a, b) => a.x - b.x)
-
-  for (let i = 0; i < markers.length; i += 1) {
-    const west = markers[i]
-    if (west.side !== 0) continue
-    // La première voisine à l'est, encore libre, qui chevauche celle-ci.
-    const east = markers.slice(i + 1).find((candidate) => candidate.side === 0 && areClose(west, candidate))
-    if (!east) continue
-    const gapCells = (east.x - west.x) * WORLD_MAP_GRID.columns
-    Object.assign(west, { side: -1, gapCells })
-    Object.assign(east, { side: 1, gapCells })
+// Reçoit les lieux de GET /api/places ({ id, latitude, longitude, … }),
+// déjà triés par l'API (par pays, puis par nom).
+// Renvoie les points à dessiner, triés d'ouest en est puis du nord au sud :
+// [{ key, column, row, x, y, places }], où :
+// - key : « colonne-ligne », unique par point (clé React) ;
+// - column, row : la case, en partant de 0 en haut à gauche ;
+// - x, y : le centre de la case, en fraction de la largeur et de la hauteur ;
+// - places : les lieux de la case, dans l'ordre reçu ; le premier est celui
+//   qu'un clic choisit.
+// Un lieu sans position, ou hors de la carte, n'a pas de point (il reste
+// dans le menu « Lieu »).
+export function placeDots(places) {
+  const dots = new Map()
+  for (const place of places) {
+    const point = projectOnMap(place)
+    if (point === null) continue
+    // Math.min : un lieu pile au bord est (180°) ou au bord sud donnerait
+    // une case juste hors de la grille ; il reste dans la dernière.
+    const column = Math.min(Math.floor(point.x * WORLD_MAP_GRID.columns), WORLD_MAP_GRID.columns - 1)
+    const row = Math.min(Math.floor(point.y * WORLD_MAP_GRID.rows), WORLD_MAP_GRID.rows - 1)
+    const key = `${column}-${row}`
+    if (!dots.has(key)) {
+      dots.set(key, {
+        key,
+        column,
+        row,
+        x: (column + 0.5) / WORLD_MAP_GRID.columns,
+        y: (row + 0.5) / WORLD_MAP_GRID.rows,
+        places: [],
+      })
+    }
+    dots.get(key).places.push(place)
   }
-  return markers
-}
-
-// Dit si deux antennes se chevauchent sur la carte la plus étroite. Reçoit
-// les deux antennes ({ x, y } en fractions) ; renvoie un booléen.
-function areClose(a, b) {
-  const dx = Math.abs(a.x - b.x) * WORLD_MAP_GRID.columns
-  const dy = Math.abs(a.y - b.y) * WORLD_MAP_GRID.rows
-  return dx < CLOSE_X_CELLS && dy < CLOSE_Y_CELLS
+  return [...dots.values()].sort((a, b) => a.column - b.column || a.row - b.row)
 }

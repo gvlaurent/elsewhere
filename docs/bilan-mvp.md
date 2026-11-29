@@ -13,7 +13,7 @@ Version en ligne : <https://elsewhere-web-ifej.onrender.com>, vérifiée le 29 n
 | # | Fonction | État | Preuve, ou ce qui manque |
 | --- | --- | --- | --- |
 | F1 | Parcourir les lieux et ouvrir le tableau du direct | **Livré** | ELS-23 (#38, #39) ; titre en cours relevé pendant l'écoute, refusé dans le doute, affiché s'il a moins de 5 minutes : ELS-71 (#42). 6 lieux de départ en ligne. |
-| F2 | Entrer par un thème | **Livré** | ELS-24 (#40) : liste fermée de 11 thèmes, stations de plusieurs lieux, thème vide expliqué avec un thème voisin. Limite : peu de stations par thème (voir section 3, ELS-70). |
+| F2 | Entrer par un thème | **Livré** | ELS-24 (#40) : liste fermée de 11 thèmes, stations de plusieurs lieux, thème vide expliqué avec un thème voisin. Limite : peu de stations par thème (voir section 3) ; ELS-70 ajoute la capitale de chaque pays (mesuré sur schéma jetable le 29/11/2026 : Afrobeats 5, Highlife 2, Cumbia 10, Jazz 119, Fado 1 ; en ligne : à mesurer après l'import). |
 | F3 | Écouter une station et passer à la suivante | **Livré** | ELS-25 et ELS-65 (#43) : lecteur unique, radio suivante dans le lieu ou le thème d'entrée, flux en panne expliqué, écran verrouillé ; ELS-76 (#48) pour les commandes Android. |
 | F4 | Créer un compte et se connecter | **Livré** | ELS-17 (#34) : mot de passe haché (Argon2id), session en base, cookie `HttpOnly`, `Secure`, `SameSite=Lax` ; écrans ELS-21 (#35). |
 | F5 | Garder un moment | **Livré** | API ELS-19 (#37) ; bouton « Garder ce moment », y compris sans compte, moment conservé sans ressaisie : ELS-26 (#43). |
@@ -71,6 +71,7 @@ Le PRD du 30 octobre 2026 fait foi ; ses « écarts connus », en tête, notent 
 | 9 tables, sans `track_plays` | 11/11/2026 | PRD, écart n° 7 et section 7 (ELS-63) |
 | Application web responsive, téléphone et ordinateur, une seule base de code | 11/11/2026 | PRD, écart n° 8 (ELS-64) ; [ADR-0016](adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md) |
 | Carte des lieux et « Surprends-moi » sur ordinateur (F13) | 29/11/2026 | PRD, écart n° 9 ; [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) |
+| La capitale de chaque pays devient un lieu (exception au gel) | 29/11/2026 | PRD, écart n° 10 ; [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md) |
 | Hébergement chez Render, une seule adresse | 28/11/2026 | [ADR-0003](adr/0003-hebergement-sur-render.md) |
 | Gel des fonctionnalités jusqu'au 14/12 | 29/11/2026 | PRD, en tête ; `CONTRIBUTING.md` |
 
@@ -79,7 +80,7 @@ Le PRD du 30 octobre 2026 fait foi ; ses « écarts connus », en tête, notent 
 | Limite | Conséquence | Suite |
 | --- | --- | --- |
 | **L'API est en offre gratuite chez Render** | Elle s'endort sans visite ; la première visite attend son réveil (jusqu'à une minute environ). Depuis ELS-69, l'interface le dit au lieu de renvoyer vers la connexion. | Passage en offre payante par Gabriel avant le 14/12 (`docs/mise-en-production.md`, section 8). |
-| **Peu de stations par thème** | En ligne le 29/11/2026 : Afrobeats n'a aucune station, et 4 thèmes n'en ont qu'une (Highlife, Cumbia, Jazz, Fado). Le thème vide propose son voisin. | ELS-70 (Backlog) : ajouter des villes riches en radios. |
+| **Peu de stations par thème** | En ligne le 29/11/2026 : Afrobeats n'a aucune station, et 4 thèmes n'en ont qu'une (Highlife, Cumbia, Jazz, Fado). Le thème vide propose son voisin. Avec la capitale de chaque pays (ELS-70, exception au gel), mesuré sur schéma jetable le 29/11/2026 : 138 lieux sur 196 ont des stations, 2 618 stations ; Afrobeats 5, Highlife 2, Salsa 24, Cumbia 10, Vallenato 3, Reggaeton 11, Arabesk 3, Türkü 2, Jazz 119, Rock 144, Fado 1. Highlife et Fado restent pauvres. En ligne : à mesurer après l'import. | ELS-70 ([ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)) ; d'autres villes (Kumasi, Ibadan, Medellín) restent hors périmètre. |
 | **Tri musique et parole** | Le filtre des radios musicales repose sur les étiquettes de l'annuaire, imparfaites. | ELS-57 (Backlog). |
 | **Compteur des échecs de connexion en mémoire** | Il repart à zéro au redémarrage de l'API. | ELS-77 (Backlog, Redis). |
 | **Inscription non limitée en nombre** | Un robot peut créer beaucoup de comptes. | ELS-42 (jalon S9). |
@@ -123,4 +124,4 @@ Le plan Linear (projet Elsewhere) prévoit, dans l'ordre des jalons :
 | S10 Dossiers | ELS-46 (dossier de projet), ELS-47 (dossier professionnel) |
 | S11 Révisions et passage | ELS-48 (révisions), ELS-49 (diaporama et vidéo de secours), ELS-50 (jurys blancs et passage) |
 
-Hors jalon, dans le Backlog : ELS-27 (guide du lieu, si le jury demande un agent), ELS-57 (tri musique et parole), ELS-70 (villes riches en radios), ELS-77 (compteur des échecs de connexion dans Redis), ELS-81 (raccourcis vers les lieux et thèmes déjà explorés, F11), ELS-82 (lien « Chercher ce titre » vers YouTube ou Spotify, F12).
+Hors jalon, dans le Backlog : ELS-27 (guide du lieu, si le jury demande un agent), ELS-57 (tri musique et parole), ELS-77 (compteur des échecs de connexion dans Redis), ELS-81 (raccourcis vers les lieux et thèmes déjà explorés, F11), ELS-82 (lien « Chercher ce titre » vers YouTube ou Spotify, F12).

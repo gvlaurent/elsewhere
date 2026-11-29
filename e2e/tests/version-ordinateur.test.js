@@ -68,7 +68,7 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
   });
 
   await test.step('le tableau du direct : l’en-tête à gauche, les stations à droite', async () => {
-    // Sur ordinateur, on y va par l'antenne du lieu et le lien « Voir tout
+    // Sur ordinateur, on y va par le point du lieu et le lien « Voir tout
     // le direct » (ELS-80).
     await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
     await page.getByRole('link', { name: 'Voir tout le direct de Lagos' }).click();
@@ -149,8 +149,9 @@ test('au clavier : d’abord le lien d’évitement, puis le menu, puis le conte
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
   await page.keyboard.press('Tab');
-  // La première antenne de la carte, d'ouest en est (ELS-80).
-  await expect(page.getByRole('main').getByRole('button', { name: 'Choisir Lisbonne, Portugal' })).toBeFocused();
+  // Les points de la carte sont hors de l'ordre de tabulation (ELS-70,
+  // ADR-0019) : le premier arrêt est le menu « Lieu », qui offre le même choix.
+  await expect(page.getByRole('main').getByRole('combobox', { name: 'Lieu' })).toBeFocused();
 });
 
 test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle du téléphone, sans rien couper', async ({ page }) => {
@@ -167,7 +168,7 @@ test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle d
   const tabs = await boxOf(nav);
   expect(tabs.y + tabs.height).toBe(768);
   // La page des lieux redevient celle du téléphone : la liste, sans les
-  // antennes ni les menus (ELS-80).
+  // points de la carte ni les menus (ELS-80).
   await expect(page.getByRole('link', { name: /Lagos, Nigeria/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toHaveCount(0);
 

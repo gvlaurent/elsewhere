@@ -33,6 +33,30 @@ describe('Écran des lieux', () => {
     expect(within(tabs).getByRole('link', { name: 'Lieux' })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('avec environ 200 lieux (ELS-70) : la liste les montre tous, dans l’ordre de l’API (par pays), drapeau ou antenne de repli', async () => {
+    const ABUJA = { ...LAGOS, id: 3, name: 'Abuja' }
+    // L'API trie par pays en français, puis par nom : la page ne retrie pas.
+    const capitals = Array.from({ length: 197 }, (_, index) => ({
+      id: 100 + index,
+      name: `Capitale ${index}`,
+      countryCode: 'ZZ',
+      countryName: `Pays ${String(index).padStart(3, '0')}`,
+      timezone: 'UTC',
+      stationCount: 2,
+    }))
+    stubApi({ 'GET /places': { status: 200, body: { places: [ABUJA, LAGOS, DAKAR, ...capitals] } } })
+    renderApp('/lieux')
+
+    const list = await screen.findByRole('list', { name: 'Lieux en direct' })
+    const links = within(list).getAllByRole('link')
+    expect(links).toHaveLength(200)
+    expect(links.slice(0, 3).map((link) => link.getAttribute('href'))).toEqual(['/lieux/3', '/lieux/2', '/lieux/1'])
+    // Un pays sans drapeau en pixels garde l'antenne de repli : jamais de
+    // faux drapeau.
+    expect(flagOf(links[0])).toBe('NG')
+    expect(flagOf(links[3])).toBeNull()
+  })
+
   it("met l'heure locale à jour chaque minute", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-11-28T21:58:30Z') })
     stubApi({ 'GET /places': { status: 200, body: { places: [DAKAR] } } })

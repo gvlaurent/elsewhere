@@ -90,12 +90,13 @@ export function WaveLogo() {
   return <img src={waveLogoUrl} alt="" className="wave-logo" width="25" height="11" />
 }
 
-// Le mât en pixels d'une antenne posée sur la carte des lieux, sur
-// ordinateur (ELS-80, ADR-0017). Ne reçoit rien ; renvoie l'image (10 × 14
-// pixels, affichée au double). Décorative : le bouton qui l'entoure porte
-// le nom du lieu.
+// Le mât en pixels de l'antenne posée sur le point d'un lieu, sur
+// ordinateur (ELS-80, ADR-0017 ; classe map-dot__mast depuis ELS-70, car
+// l'antenne fait partie du point). Ne reçoit rien ; renvoie l'image
+// (10 × 14 pixels, affichée au double). Décorative : le bouton du point
+// qui l'entoure porte le nom du lieu.
 export function MapAntennaMast() {
-  return <img src={mapAntennaUrl} alt="" className="map-antenna__mast" width="20" height="28" />
+  return <img src={mapAntennaUrl} alt="" className="map-dot__mast" width="20" height="28" />
 }
 
 // Le dé en pixels du bouton « Surprends-moi » (ELS-80), comme sur le
