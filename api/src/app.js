@@ -36,11 +36,20 @@ export function createApp({
   // - X-Content-Type-Options nosniff : le navigateur ne devine pas le type ;
   // - X-Frame-Options DENY : aucune réponse affichée dans le cadre d'un autre
   //   site (protection contre le « clickjacking ») ;
-  // - Referrer-Policy, Strict-Transport-Security et retrait de X-Powered-By.
+  // - Referrer-Policy strict-origin-when-cross-origin : la même que les pages
+  //   de l'interface (render.yaml), une seule politique pour tout le site ;
+  // - Strict-Transport-Security, et retrait de X-Powered-By.
   // Pas de politique de contenu (CSP) : l'API renvoie du JSON, que le
-  // navigateur n'exécute pas, et une CSP stricte rendrait illisible la page
-  // de documentation de l'API. La CSP de l'interface est dans render.yaml.
-  app.use(helmet({ contentSecurityPolicy: false, frameguard: { action: 'deny' } }));
+  // navigateur n'exécute pas ; et une CSP stricte rendrait illisible sa
+  // future page de documentation (ELS-29). La CSP de l'interface est dans
+  // render.yaml.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      frameguard: { action: 'deny' },
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    }),
+  );
 
   // Lit les corps JSON envoyés par le navigateur. Sécurité : la taille est
   // bornée, pour qu'un corps énorme ne puisse pas saturer le serveur.

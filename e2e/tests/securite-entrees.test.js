@@ -6,9 +6,16 @@
 //   la base (injection SQL).
 // Preuve attendue : toute donnée invalide est refusée en 400, avec un
 // message clair en français et la liste des champs fautifs, sans aucune
-// trace technique ; un identifiant non numérique est refusé par la
-// validation (api/src/middlewares/validate.js), avant le contrôleur, donc
-// avant toute requête SQL, et les données restent intactes.
+// trace technique ; un identifiant non numérique ou piégé est refusé en
+// 400 par la validation (api/src/middlewares/validate.js), avant le
+// contrôleur, donc avant toute requête sur la ressource visée (lieu,
+// station, moment), et les données restent intactes.
+// Ce que ce test ne prouve pas : qu'aucune requête SQL ne part. Pour une
+// route protégée, la session est d'abord lue en base (requireAuth), avant
+// la validation ; c'est une lecture paramétrée de la table des sessions,
+// où l'identifiant piégé n'entre pas. Que les données reçues n'entrent
+// jamais dans le texte SQL est prouvé côté API (requêtes paramétrées,
+// users-repository.test.js).
 import { test, expect, registerMember } from '../support/fixtures.js';
 
 // Signes d'une fuite technique dans une réponse : une pile d'appels
@@ -45,7 +52,7 @@ test('un JSON mal formé est refusé en 400 avec un message clair', async ({ req
   expect(body.error.message).toBe('JSON mal formé');
 });
 
-test('un identifiant non numérique ou piégé est refusé en 400 avant d’atteindre la base', async ({ page }) => {
+test('un identifiant non numérique ou piégé est refusé en 400 avant toute requête sur la ressource, et les données restent intactes', async ({ page }) => {
   const request = page.request;
   // Membre connecté : la suppression d'un moment demande une session, qui
   // est vérifiée avant la validation de l'identifiant.

@@ -10,11 +10,6 @@
 // n'existe nulle part (RFC 2606) : même par erreur, aucun test ne peut
 // joindre une vraie radio.
 
-// Le texte « StreamTitle » que chaque flux simulé annonce (métadonnées ICY).
-// L'API le lit avec un faux client ICY (voir servers/start-api.js), puis le
-// classe avec sa vraie règle (title-classifier.js) : « - » devient « – ».
-// null : la radio ne transmet aucun titre lisible.
-
 // Un texte piégé : du HTML et du script, comme un pirate pourrait en glisser
 // dans le nom d'une station de l'annuaire ou dans les métadonnées d'un flux.
 // Chaque morceau appelle alert() : s'il était exécuté, une boîte de
@@ -28,8 +23,14 @@ export const XSS = {
   keptTitle: '<img src=x onerror=alert("titre")> – <script>alert("morceau")</script>',
 };
 
-// Les lieux, avec leurs stations. themes : les slugs de la liste fermée
-// (config/themes.js de l'API) auxquels la station est rattachée.
+// Les lieux, avec leurs stations. Pour chaque station :
+// - streamTitle : le texte « StreamTitle » que son flux simulé annonce
+//   (métadonnées ICY). L'API le lit avec un faux client ICY (voir
+//   servers/start-api.js), puis le classe avec sa vraie règle
+//   (title-classifier.js) : « - » devient « – ». null : la radio ne
+//   transmet aucun titre lisible ;
+// - themes : les slugs de la liste fermée (config/themes.js de l'API)
+//   auxquels la station est rattachée.
 export const PLACES = [
   {
     name: 'Lagos',

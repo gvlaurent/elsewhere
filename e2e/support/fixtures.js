@@ -5,6 +5,7 @@
 // - le son simulé (voir simulateAudio) ;
 // - des raccourcis pour créer un membre ou garder un moment par l'API.
 import { test as base, expect } from '@playwright/test';
+import { hasDatabase } from './environment.js';
 import { PLACES, TEST_PASSWORD, uniqueEmail } from './test-data.js';
 
 export { expect };
@@ -56,7 +57,7 @@ export const test = base.extend({
     // fixture soit écrit entre accolades, même vide ; ESLint s'en méfie.
     // eslint-disable-next-line no-empty-pattern
     async ({}, use, testInfo) => {
-      testInfo.skip(!process.env.DATABASE_URL, NO_DATABASE);
+      testInfo.skip(!hasDatabase, NO_DATABASE);
       await use();
     },
     { auto: true },
@@ -85,13 +86,19 @@ export async function registerMember(request, prefix) {
 
 // Retrouve l'identifiant d'une station du jeu de données par son nom, comme
 // l'interface : liste des lieux, puis tableau du direct du bon lieu.
-// Reçoit un objet request et le nom de la station ; renvoie son id.
+// Reçoit un objet request et le nom de la station ; renvoie son id. Un nom
+// absent du jeu de données, ou de l'API, fait échouer le test avec un
+// message qui le nomme.
 export async function findStationId(request, stationName) {
   const place = PLACES.find((candidate) => candidate.stations.some((s) => s.name === stationName));
+  expect(place, `station « ${stationName} » absente de support/test-data.js`).toBeDefined();
   const { places } = await (await request.get('/api/places')).json();
-  const placeId = places.find((candidate) => candidate.name === place.name).id;
+  const placeId = places.find((candidate) => candidate.name === place.name)?.id;
+  expect(placeId, `lieu « ${place.name} » absent de GET /api/places`).toBeDefined();
   const board = await (await request.get(`/api/places/${placeId}/stations`)).json();
-  return board.stations.find((station) => station.name === stationName).id;
+  const stationId = board.stations.find((station) => station.name === stationName)?.id;
+  expect(stationId, `station « ${stationName} » absente du tableau du direct`).toBeDefined();
+  return stationId;
 }
 
 // Garde un moment par l'API pour le membre connecté sur cet objet request,

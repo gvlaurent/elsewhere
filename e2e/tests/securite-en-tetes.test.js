@@ -54,7 +54,9 @@ test('l’API pose ses en-têtes de sécurité de base, sans annoncer son outil'
     const headers = (await request.get(path)).headers();
     expect(headers['x-content-type-options'], path).toBe('nosniff');
     expect(headers['x-frame-options'], path).toBe('DENY');
-    expect(headers['referrer-policy'], path).toBe('no-referrer');
+    // La même politique que les pages de l'interface (render.yaml) : une
+    // seule pour tout le site, même si Render ajoute ses en-têtes à /api.
+    expect(headers['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
     expect(headers['x-powered-by'], path).toBeUndefined();
   }
 });
@@ -117,14 +119,13 @@ test('avec les en-têtes de render.yaml, on écoute une radio en HTTPS sans aucu
   expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
 
   // La politique est bien active : un script écrit dans la page par un
-  // pirate n'est pas exécuté, et le navigateur signale le blocage.
-  const injectedRan = await page.evaluate(async () => {
+  // pirate n'est pas exécuté, et le navigateur signale le blocage. Le
+  // signalement est asynchrone : on attend l'événement au lieu d'un délai fixe.
+  await page.evaluate(() => {
     const script = document.createElement('script');
     script.textContent = 'window.__injected = true';
     document.body.append(script);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    return window.__injected === true;
   });
-  expect(injectedRan).toBe(false);
-  expect(await page.evaluate(() => window.__cspViolations)).toEqual([expect.stringMatching(/^script-src/)]);
+  await expect.poll(() => page.evaluate(() => window.__cspViolations)).toEqual([expect.stringMatching(/^script-src/)]);
+  expect(await page.evaluate(() => window.__injected === true)).toBe(false);
 });

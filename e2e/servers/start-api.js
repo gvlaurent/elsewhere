@@ -21,9 +21,8 @@ import { randomUUID } from 'node:crypto';
 import { createApp } from '../../api/src/app.js';
 import { startTestDatabase } from '../../api/src/db/start-database-for-tests.js';
 import { createNowPlayingService } from '../../api/src/services/now-playing-service.js';
+import { API_PORT } from '../support/environment.js';
 import { PLACES } from '../support/test-data.js';
-
-const port = Number(process.env.E2E_API_PORT ?? 3100);
 
 // Écrit le jeu de données dans le schéma jetable. Reçoit le pool (dont
 // chaque connexion vise ce schéma) ; ne renvoie rien.
@@ -69,45 +68,63 @@ async function readSimulatedStreamTitle(streamUrl) {
 }
 
 // Ce que l'arrêt doit défaire : startTestDatabase y range l'effacement du
-// schéma et la fermeture du pool.
+// schéma et la fermeture du pool, dès que le schéma est créé.
 const cleanups = [];
+let server = null;
 
-// Contournement : startTestDatabase attend le contexte d'un test node:test,
-// dont elle n'utilise que after(fn) pour programmer l'effacement du schéma.
-// On lui passe un objet qui offre ce seul after(), pour réutiliser l'outil
-// d'ADR-0002 tel quel plutôt que d'en écrire une copie.
-const db = await startTestDatabase({ after: (cleanup) => cleanups.push(cleanup) });
-await seed(db);
-
-const app = createApp({
-  db,
-  nowPlaying: createNowPlayingService({ readStreamTitle: readSimulatedStreamTitle }),
-});
-const server = app.listen(port);
-await once(server, 'listening');
-console.log(`API de test à l'écoute sur http://localhost:${port} (schéma jetable)`);
-
-// Arrête l'API et efface le schéma jetable. Appelée une seule fois, au
-// premier signal d'arrêt. Ne reçoit rien ; termine le processus.
+// Arrête l'API et efface le schéma jetable. Appelée une seule fois : au
+// premier signal d'arrêt, ou après un échec du démarrage. Reçoit le code de
+// sortie (0 par défaut) ; termine le processus.
 let stopping = false;
-async function stop() {
+async function stop(exitCode = 0) {
   if (stopping) return;
   stopping = true;
-  // closeAllConnections : les connexions restées ouvertes par le navigateur
-  // (keep-alive) ne doivent pas retarder l'arrêt.
-  server.closeAllConnections();
-  server.close();
+  if (server) {
+    // closeAllConnections : les connexions restées ouvertes par le
+    // navigateur (keep-alive) ne doivent pas retarder l'arrêt.
+    server.closeAllConnections();
+    server.close();
+  }
   try {
     // Asynchrone : DROP SCHEMA … CASCADE, puis fermeture du pool.
     for (const cleanup of cleanups) await cleanup();
-    console.log('Schéma jetable effacé.');
+    if (cleanups.length > 0) console.log('Schéma jetable effacé.');
   } catch (error) {
-    // Sécurité : seul le message part dans le journal, jamais l'adresse de
-    // la base (qui contient son mot de passe).
-    console.error('Effacement du schéma jetable impossible :', error.message);
-    process.exitCode = 1;
+    // Sécurité : seul un message court part dans le journal, jamais la pile
+    // ni l'erreur brute de pg, qui peut citer l'hôte de la base.
+    console.error('Effacement du schéma jetable impossible :', error.code ?? 'erreur inconnue');
+    exitCode = 1;
   }
-  process.exit();
+  process.exit(exitCode);
 }
-process.on('SIGTERM', stop);
-process.on('SIGINT', stop);
+
+// Enregistrés avant toute création : un arrêt demandé pendant les
+// migrations efface quand même le schéma déjà créé.
+process.on('SIGTERM', () => stop());
+process.on('SIGINT', () => stop());
+
+try {
+  // Contournement : startTestDatabase attend le contexte d'un test
+  // node:test, dont elle n'utilise que after(fn) pour programmer
+  // l'effacement du schéma. On lui passe un objet qui offre ce seul
+  // after(), pour réutiliser l'outil d'ADR-0002 plutôt que d'en écrire une
+  // copie.
+  const db = await startTestDatabase({ after: (cleanup) => cleanups.push(cleanup) });
+  await seed(db);
+
+  const app = createApp({
+    db,
+    nowPlaying: createNowPlayingService({ readStreamTitle: readSimulatedStreamTitle }),
+  });
+  server = app.listen(API_PORT);
+  // Asynchrone : attend « listening », ou rejette sur « error » (port pris).
+  await once(server, 'listening');
+  console.log(`API de test à l'écoute sur http://localhost:${API_PORT} (schéma jetable)`);
+} catch (error) {
+  // Migrations, données ou port en échec : on efface ce qui a été créé et
+  // on sort en erreur, pour que Playwright n'attende pas l'API pour rien.
+  // Sécurité : le code de l'erreur (ex. 42P01, EADDRINUSE) suffit à
+  // comprendre ; son message brut peut citer l'hôte de la base.
+  console.error('Démarrage de l’API de test impossible :', error.code ?? error.name);
+  await stop(1);
+}

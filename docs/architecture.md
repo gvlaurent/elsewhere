@@ -171,6 +171,7 @@ e2e/
 ├── servers/
 │   └── start-api.js          schéma jetable (outil d'ADR-0002) + jeu de données + faux client ICY ; efface le schéma à l'arrêt
 ├── support/
+│   ├── environment.js        ports réservés (API 3100, interface 4173) et présence de la base, écrits une seule fois
 │   ├── test-data.js          lieux, stations, thèmes et titres de test, dont les textes piégés (XSS)
 │   └── fixtures.js           saut sans base, son simulé, membre et moment créés par l'API
 └── tests/
@@ -391,6 +392,7 @@ api/src/
 │   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici ; pathId, l'identifiant d'une adresse (lieux, stations)
 │   ├── user-agent.js         nom envoyé aux services extérieurs (Radio Browser, serveurs de flux)
 │   ├── session.js            durée de la session, nom et options du cookie
+│   ├── session.test.js       le cookie reste Secure, HttpOnly et SameSite=Lax quel que soit NODE_ENV (ELS-28)
 │   ├── starting-places.js    les 6 lieux de départ, leur fuseau et leurs alias (ELS-22)
 │   ├── starting-places.test.js
 │   ├── themes.js             les 11 thèmes : nom, étiquettes Radio Browser, voisin (ELS-24), figés en profondeur
@@ -555,7 +557,7 @@ flowchart LR
 
 ### En-têtes de sécurité (ELS-28)
 
-`helmet` est branché en premier dans `app.js` : chaque réponse de l'API, erreurs comprises, porte `X-Content-Type-Options: nosniff` (le navigateur ne devine pas le type), `X-Frame-Options: DENY` (aucune réponse dans le cadre d'un autre site), `Referrer-Policy: no-referrer` et `Strict-Transport-Security`, et n'annonce plus `X-Powered-By: Express`. **Pas de politique de contenu (CSP) sur l'API** : elle renvoie du JSON, que le navigateur n'exécute pas, et une CSP stricte rendrait illisible la page de documentation de l'API. La CSP stricte est celle de l'interface, dans `render.yaml` ([ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md)).
+`helmet` est branché en premier dans `app.js` : chaque réponse de l'API, erreurs comprises, porte `X-Content-Type-Options: nosniff` (le navigateur ne devine pas le type), `X-Frame-Options: DENY` (aucune réponse dans le cadre d'un autre site), `Referrer-Policy: strict-origin-when-cross-origin` (la même que les pages de l'interface dans `render.yaml` : une seule politique pour tout le site) et `Strict-Transport-Security`, et n'annonce plus `X-Powered-By: Express`. **Pas de politique de contenu (CSP) sur l'API** : elle renvoie du JSON, que le navigateur n'exécute pas ; et une CSP stricte rendrait illisible sa future page de documentation (ELS-29). La CSP stricte est celle de l'interface, dans `render.yaml` ([ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md)).
 
 ### Authentification et sessions
 

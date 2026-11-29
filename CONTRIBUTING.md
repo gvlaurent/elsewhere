@@ -77,6 +77,6 @@ Trois séries de tests, toutes rejouées par la CI à chaque push (voir `docs/pl
 
 - `api/` : `npm run lint` puis `npm test` (tests unitaires et d'intégration avec la base jetable) ;
 - `web/` : `npm run lint`, `npm test`, puis `npm run build` ;
-- `e2e/` : `npm test`, les tests de bout en bout et de sécurité dans Chromium (ELS-28). Un changement d'écran, de parcours ou de règle de sécurité les met à jour dans la même PR.
+- `e2e/` : `npm run lint` puis `npm test`, les tests de bout en bout et de sécurité dans Chromium (ELS-28). Un changement d'écran, de parcours ou de règle de sécurité les met à jour dans la même PR.
 
 La case « tests » de la Definition of Done n'est cochée que si les trois séries passent en CI.

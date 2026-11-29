@@ -4,24 +4,12 @@
 // de téléphone, comme le ferait un auditeur.
 //
 // Lancement : npm test dans e2e/ (voir docs/plan-de-tests.md).
-import { existsSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
+import { API_PORT, WEB_PORT, hasDatabase } from './support/environment.js';
 
-// En local, l'adresse de la base est dans api/.env, comme pour l'API. En
-// CI, elle arrive par le secret DATABASE_URL. Sécurité : ce fichier n'est
-// jamais affiché, seulement chargé dans les variables du processus.
-const API_ENV_FILE = new URL('../api/.env', import.meta.url);
-if (existsSync(API_ENV_FILE)) process.loadEnvFile(API_ENV_FILE);
-
-// Sans base, l'API ne peut pas démarrer : on ne lance aucun serveur, et
-// chaque fichier de test se saute lui-même avec un message (voir
-// support/fixtures.js), au lieu d'échouer.
-export const hasDatabase = Boolean(process.env.DATABASE_URL);
-
-// Ports réservés aux tests, différents de ceux du développement (3000 et
-// 5173) : on peut lancer les tests pendant que l'application tourne.
-const API_PORT = 3100;
-const WEB_PORT = 4173;
+// Les ports et la présence de la base (DATABASE_URL, lue au besoin dans
+// api/.env) sont réglés dans support/environment.js. Sans base, aucun
+// serveur n'est lancé, et chaque test se saute lui-même (support/fixtures.js).
 
 export default defineConfig({
   testDir: './tests',
@@ -60,7 +48,6 @@ export default defineConfig({
           command: 'node --env-file-if-exists=.env ../e2e/servers/start-api.js',
           cwd: '../api',
           url: `http://localhost:${API_PORT}/api/health`,
-          env: { E2E_API_PORT: String(API_PORT) },
           // Les migrations sur Supabase prennent quelques secondes.
           timeout: 120_000,
           reuseExistingServer: false,
