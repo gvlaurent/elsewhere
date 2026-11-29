@@ -1,6 +1,6 @@
 # ADR-0015 : l'interface reprend le style pixel art du prototype, avec des variables CSS, des illustrations versionnées et un écran d'entrée montré une fois par séance
 
-Date : 29 novembre 2026 (ELS-78). Statut : accepté. Sur ordinateur, l'écran d'entrée s'affiche désormais à chaque ouverture par `/` : voir l'[ADR-0017](0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) (ELS-80), qui remplace sur ce point la règle « une seule fois par séance ».
+Date : 29 novembre 2026 (ELS-78). Statut : accepté. Sur ordinateur, l'écran d'entrée s'affiche désormais à chaque ouverture par `/` : voir l'[ADR-0017](0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) (ELS-80), qui remplace sur ce point la règle « une seule fois par séance ». Les drapeaux de tous les pays, servis à la demande, sont décidés dans l'[ADR-0020](0020-drapeaux-en-pixels-de-tous-les-pays-tires-de-flag-icons.md) (ELS-85), qui remplace sur ce point « Ajouter un pays aux lieux de départ » (Conséquences).
 
 ## Contexte
 

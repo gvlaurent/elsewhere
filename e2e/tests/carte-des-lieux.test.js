@@ -4,8 +4,8 @@
 // - l'écran d'entrée s'affiche à chaque ouverture par « / » (et non plus
 //   une fois par séance, comme sur téléphone) ;
 // - la carte du monde prend toute la largeur, sans faire défiler la page,
-//   avec un point-bouton par lieu qui a une position, et l'antenne animée
-//   au survol et sur le lieu choisi (ELS-70, ADR-0019) ;
+//   avec un point-bouton par lieu qui a une position, et les ondes animées
+//   au survol et sur le lieu choisi (ELS-70, ELS-83, ADR-0019) ;
 // - un clic sur le point de Lagos choisit Lagos dans le menu « Lieu » ;
 // - choisir une radio ne lance aucun son, « Écouter » la lance et fait
 //   apparaître le bandeau de lecture ;
@@ -65,7 +65,7 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  await test.step('un point par lieu qui a une position, d’ouest en est, hors de l’ordre de tabulation ; l’antenne et la bulle au survol', async () => {
+  await test.step('un point par lieu qui a une position, d’ouest en est, hors de l’ordre de tabulation ; l’animation et la bulle au survol', async () => {
     const dots = page.getByRole('list', { name: 'Lieux sur la carte' }).getByRole('button');
     // Le lieu piégé des tests de sécurité n'a pas de position : pas de point.
     await expect(dots).toHaveCount(2);
@@ -77,12 +77,12 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     const map = await boxOf(page.locator('.places-map'));
     const lagosBox = await boxOf(dots.nth(1));
     expect(Math.abs(lagosBox.width - map.width / 120)).toBeLessThanOrEqual(1);
-    // Aucune antenne animée tant que rien n'est choisi ni survolé.
-    await expect(page.locator('.map-dot__antenna')).toHaveCount(0);
+    // Aucune animation tant que rien n'est choisi ni survolé.
+    await expect(page.locator('.map-dot__signal')).toHaveCount(0);
 
     await dots.nth(1).hover();
     await expect(page.getByRole('tooltip')).toContainText('Lagos, Nigeria');
-    await expect(page.locator('.map-dot__antenna')).toHaveCount(1);
+    await expect(page.locator('.map-dot__signal')).toHaveCount(1);
   });
 
   await test.step('un clic sur le point de Lagos choisit Lagos ; le focus passe au menu « Radio »', async () => {
@@ -90,9 +90,9 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     await expect(placeMenu.locator('option:checked')).toHaveText('Nigeria — Lagos');
     await expect(radioMenu).toBeFocused();
     await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toHaveAttribute('aria-pressed', 'true');
-    // L'antenne reste sur le lieu choisi quand la souris s'en va.
+    // L'animation reste sur le lieu choisi quand la souris s'en va.
     await page.mouse.move(5, 5);
-    await expect(page.locator('.map-dot--selected .map-dot__antenna')).toBeVisible();
+    await expect(page.locator('.map-dot--selected .map-dot__signal')).toBeVisible();
     // La page n'a pas changé d'adresse.
     await expect(page).toHaveURL(/\/lieux$/);
     // Plus de lien vers le tableau du direct : tout se fait ici (ELS-86).
