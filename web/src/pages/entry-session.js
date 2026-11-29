@@ -1,8 +1,10 @@
-// Rôle : la règle d'affichage de l'écran d'entrée (ELS-78, ADR-0015).
-// L'écran d'entrée, repris du prototype, ne s'affiche qu'une fois par
-// séance, et seulement quand on ouvre Elsewhere par « / » : jamais sur un
-// lien direct (/lieux/3, /passeport…), jamais quand on revient à « / »
-// depuis un autre écran (retour d'une connexion, par exemple).
+// Rôle : la règle d'affichage de l'écran d'entrée (ELS-78, ADR-0015 ;
+// ELS-80, ADR-0017). L'écran d'entrée, repris du prototype, ne s'affiche
+// que quand on ouvre Elsewhere par « / » : jamais sur un lien direct
+// (/lieux/3, /passeport…), jamais quand on revient à « / » depuis un autre
+// écran (retour d'une connexion, par exemple). Sur téléphone, une seule
+// fois par séance ; sur ordinateur (64rem de large et plus, comme le menu
+// latéral), à chaque ouverture par « / », choix de Gabriel (ELS-80).
 //
 // « Séance » = l'onglet du navigateur : sessionStorage est vidé quand on
 // ferme l'onglet, et n'est pas partagé avec les autres onglets.
@@ -15,10 +17,15 @@ const ENTRY_SEEN_KEY = 'elsewhere.entrySeen'
 const FIRST_LOCATION_KEY = 'default'
 
 // Dit s'il faut montrer l'écran d'entrée. Reçoit la clé de l'adresse
-// actuelle (useLocation().key) ; renvoie un booléen. Appelée seulement
-// pour l'adresse « / » (App.jsx).
-export function shouldShowEntry(locationKey) {
+// actuelle (useLocation().key) et { isDesktop } : true dans la version
+// ordinateur (useDesktop), lue une seule fois, à l'arrivée sur « / ».
+// Renvoie un booléen. Appelée seulement pour l'adresse « / » (App.jsx).
+export function shouldShowEntry(locationKey, { isDesktop = false } = {}) {
   if (locationKey !== FIRST_LOCATION_KEY) return false
+  // Sur ordinateur, l'écran est montré à chaque ouverture : la séance n'est
+  // pas consultée. Il reste noté vu (markEntrySeen) : si la fenêtre passe
+  // ensuite en largeur de téléphone, il ne revient pas dans la séance.
+  if (isDesktop) return true
   return !hasSeenEntry()
 }
 

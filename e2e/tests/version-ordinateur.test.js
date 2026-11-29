@@ -59,18 +59,19 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
     await expect(page.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeVisible();
   });
 
-  await test.step('les lieux en deux colonnes : la carte du monde à gauche, la liste à droite', async () => {
-    const map = await boxOf(page.locator('.world-map--hero'));
-    const list = await boxOf(page.getByRole('list', { name: 'Lieux en direct' }));
-    expect(map.x + map.width).toBeLessThanOrEqual(list.x);
-    // Les deux colonnes sont côte à côte, à la même hauteur.
-    expect(list.y).toBeLessThan(map.y + map.height);
+  await test.step('les lieux : la carte du monde en grand, la barre « Lieux en direct » dessous (ELS-80)', async () => {
+    const map = await boxOf(page.locator('.places-map'));
+    const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
+    expect(picker.y).toBeGreaterThanOrEqual(map.y + map.height);
     // La carte est grande : plus large que tout l'écran d'un téléphone.
     expect(map.width).toBeGreaterThan(430);
   });
 
   await test.step('le tableau du direct : l’en-tête à gauche, les stations à droite', async () => {
-    await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
+    // Sur ordinateur, on y va par l'antenne du lieu et le lien « Voir tout
+    // le direct » (ELS-80).
+    await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
+    await page.getByRole('link', { name: 'Voir tout le direct de Lagos' }).click();
     const heading = await boxOf(page.getByRole('heading', { level: 1, name: 'Lagos' }));
     const board = await boxOf(page.getByRole('list', { name: 'Radios en direct à Lagos' }));
     expect(heading.x + heading.width).toBeLessThanOrEqual(board.x);
@@ -133,7 +134,7 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
 
 test('au clavier : d’abord le lien d’évitement, puis le menu, puis le contenu', async ({ page }) => {
   await page.goto('/lieux');
-  await expect(page.getByRole('link', { name: /Lagos, Nigeria/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toBeVisible();
 
   // Le lien d'évitement est caché jusqu'à ce qu'il reçoive le focus.
   await page.keyboard.press('Tab');
@@ -148,13 +149,14 @@ test('au clavier : d’abord le lien d’évitement, puis le menu, puis le conte
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('main').getByRole('link').first()).toBeFocused();
+  // La première antenne de la carte, d'ouest en est (ELS-80).
+  await expect(page.getByRole('main').getByRole('button', { name: 'Choisir Lisbonne, Portugal' })).toBeFocused();
 });
 
 test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle du téléphone, sans rien couper', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
   await page.goto('/lieux');
-  await expect(page.getByRole('link', { name: /Lagos, Nigeria/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toBeVisible();
 
   // 1024 px : encore la version ordinateur (menu à gauche).
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -164,6 +166,10 @@ test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle d
   await page.setViewportSize({ width: 1023, height: 768 });
   const tabs = await boxOf(nav);
   expect(tabs.y + tabs.height).toBe(768);
+  // La page des lieux redevient celle du téléphone : la liste, sans les
+  // antennes ni les menus (ELS-80).
+  await expect(page.getByRole('link', { name: /Lagos, Nigeria/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toHaveCount(0);
 
   // Un écran de 1280 × 800 zoomé à 200 % se comporte comme une fenêtre de
   // 640 × 400 : la version téléphone, sans défilement de côté.

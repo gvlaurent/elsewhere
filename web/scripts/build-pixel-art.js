@@ -5,6 +5,9 @@
 // - antenna.svg : la petite antenne et ses ondes, vignette neutre de la
 //   carte de la station (elle ne représente aucun lieu réel) ;
 // - wave-logo.svg : le logo en forme d'onde, à côté du nom Elsewhere ;
+// - map-antenna.svg : l'antenne d'un lieu posée sur la carte, sur
+//   ordinateur (ELS-80, ADR-0017) : le mât seul, ses ondes sont en CSS ;
+// - dice.svg : le dé du bouton « Surprends-moi » (ELS-80) ;
 // - flags/<code>.svg : les drapeaux des six pays des lieux de départ
 //   (api/src/config/starting-places.js), en pixels, nommés par leur code
 //   ISO 3166-1 en minuscules (co, gh, ng, pt, sn, tr).
@@ -25,13 +28,11 @@
 // Aucune dépendance : seulement Node.js.
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import process from 'node:process'
+// La grille de la carte est partagée avec la page des lieux, qui pose les
+// antennes par-dessus (ELS-80) : les deux suivent la même projection.
+import { WORLD_MAP_GRID, cellCenter } from '../src/map/world-map-grid.js'
 
 const OUTPUT_DIR = new URL('../src/assets/pixel/', import.meta.url)
-
-// La grille de la carte : 120 colonnes de 3 degrés de longitude, et les
-// latitudes de 81° N à 57° S (46 lignes de 3°). L'Antarctique et le
-// Grand Nord, presque vides de radios, sont coupés, comme sur le prototype.
-const MAP = { columns: 120, cellDegrees: 3, northLatitude: 81, rows: 46 }
 
 // Les trois bleus clairs de la carte du prototype, mélangés pour imiter
 // son grain. Purement décoratifs : la carte ne porte aucune information.
@@ -80,6 +81,47 @@ const ANTENNA_LEFT_HALF = [
   '............',
   '..rrrrrrrrrr',
 ]
+
+// L'antenne d'un lieu sur la carte (ELS-80), 10 × 14 pixels : la lumière
+// en haut, puis le mât en treillis. Seule la moitié gauche est dessinée,
+// comme pour la grande antenne. Les ondes ne sont pas dessinées ici : elles
+// s'animent en CSS autour de la lumière (index.css, .map-antenna).
+const MAP_ANTENNA_LEFT_HALF = [
+  '....L',
+  '...LC',
+  '....L',
+  '....D',
+  '....D',
+  '...DB',
+  '...D.',
+  '..DBD',
+  '..D..',
+  '.DBDB',
+  '.D...',
+  'DBDBD',
+  'D....',
+  'D....',
+]
+
+// Le dé du bouton « Surprends-moi » (ELS-80), 12 × 12 pixels : contour et
+// points bleus (la face « 3 »), face blanche. Sa palette est la sienne.
+const DICE = {
+  palette: { B: '#126cc5', W: '#ffffff' },
+  rows: [
+    '.BBBBBBBBBB.',
+    'BWWWWWWWWWWB',
+    'BWBBWWWWWWWB',
+    'BWBBWWWWWWWB',
+    'BWWWWWWWWWWB',
+    'BWWWWBBWWWWB',
+    'BWWWWBBWWWWB',
+    'BWWWWWWWWWWB',
+    'BWWWWWWWBBWB',
+    'BWWWWWWWBBWB',
+    'BWWWWWWWWWWB',
+    '.BBBBBBBBBB.',
+  ],
+}
 
 // Hauteur, en pixels, de chaque barre du logo en forme d'onde (13 barres,
 // centrées verticalement sur 11 pixels de haut ; une hauteur impaire
@@ -240,19 +282,19 @@ function round(value) {
 }
 
 // La carte du monde. Reçoit les polygones des terres ; renvoie le SVG.
-// Chaque case est « terre » si son centre est sur la terre.
+// Chaque case est « terre » si son centre est sur la terre (cellCenter,
+// la même grille que celle des antennes des lieux).
 function buildWorldMap(polygons) {
   const pixels = []
-  for (let row = 0; row < MAP.rows; row += 1) {
-    const latitude = MAP.northLatitude - (row + 0.5) * MAP.cellDegrees
-    for (let column = 0; column < MAP.columns; column += 1) {
-      const longitude = -180 + (column + 0.5) * MAP.cellDegrees
+  for (let row = 0; row < WORLD_MAP_GRID.rows; row += 1) {
+    for (let column = 0; column < WORLD_MAP_GRID.columns; column += 1) {
+      const { longitude, latitude } = cellCenter(column, row)
       if (isLand([longitude, latitude], polygons)) {
         pixels.push({ x: column, y: row, color: MAP_COLORS[shadeFor(column, row)] })
       }
     }
   }
-  return toSvg(MAP.columns, MAP.rows, pixels, 0.8)
+  return toSvg(WORLD_MAP_GRID.columns, WORLD_MAP_GRID.rows, pixels, 0.8)
 }
 
 // Complète chaque moitié gauche par son miroir. Reçoit les lignes ;
@@ -295,8 +337,9 @@ function buildWaveLogo() {
   return toSvg(WAVE_BARS.length * 2 - 1, height, pixels)
 }
 
-// Point d'entrée : lit le GeoJSON donné en argument, écrit les neuf SVG :
-// la carte du monde, l'antenne, le logo en onde et les six drapeaux.
+// Point d'entrée : lit le GeoJSON donné en argument, écrit les onze SVG :
+// la carte du monde, l'antenne, le logo en onde, l'antenne de la carte, le
+// dé et les six drapeaux.
 async function main() {
   const geojsonPath = process.argv[2]
   if (!geojsonPath) {
@@ -308,6 +351,8 @@ async function main() {
   await writeFile(new URL('world-map.svg', OUTPUT_DIR), buildWorldMap(polygons))
   await writeFile(new URL('antenna.svg', OUTPUT_DIR), buildSprite(mirrorRows(ANTENNA_LEFT_HALF)))
   await writeFile(new URL('wave-logo.svg', OUTPUT_DIR), buildWaveLogo())
+  await writeFile(new URL('map-antenna.svg', OUTPUT_DIR), buildSprite(mirrorRows(MAP_ANTENNA_LEFT_HALF)))
+  await writeFile(new URL('dice.svg', OUTPUT_DIR), buildSprite(DICE.rows, DICE.palette))
   const flagsDir = new URL('flags/', OUTPUT_DIR)
   await mkdir(flagsDir, { recursive: true })
   for (const [code, { palette, rows }] of Object.entries(FLAGS)) {
