@@ -2,12 +2,14 @@
 
 > **Source et statut.** Copie fidèle du document Claude Docs « PRD Elsewhere — version solo certification CDA » (version 1 du 30 octobre 2026), importée dans le dépôt le 11 novembre 2026 (ELS-62). Ce fichier fait désormais foi : toute modification du périmètre passe par une pull request.
 >
+> **Gel des fonctionnalités : depuis le 29 novembre 2026 (ELS-30), jusqu'à la soutenance du 14 décembre 2026.** Seules les corrections de défauts, la documentation et les réglages de mise en ligne entrent dans le code (`CONTRIBUTING.md`). Bilan livré / reporté : [`docs/bilan-mvp.md`](bilan-mvp.md).
+>
 > **Écarts connus avec les décisions prises depuis le 30 octobre**, à arbitrer dans des tickets dédiés. En attendant, la décision du Journal Elsewhere ou du ticket Linear l'emporte sur le texte ci-dessous :
 >
 > 1. **Radios musicales uniquement** (décision du 10 novembre). Le PRD parle des « radios du monde entier » sans restriction.
 > 2. ~~**Persona principal**~~ : **tranché le 11 novembre 2026** (ELS-63). Julien reste le persona principal, Aminata la secondaire, comme dans la section 3.
 > 3. **Calendrier (section 10)** : le PRD place le développement entre le 5 janvier et le 8 février. Le projet Linear prévoit un produit minimum codé et déployé pour la soutenance du 14 décembre (jalons S1 à S4), avec le déploiement continu dès le S1 (ELS-15).
-> 4. **Guide du lieu (J4, chatbot RAG)** : hors périmètre ici, mais planifié en S4 (ELS-27, exigence Jedha) et présent dans les maquettes (ELS-7).
+> 4. ~~**Guide du lieu (J4, chatbot RAG)**~~ : **tranché le 29 novembre 2026** (ELS-75). Ni Jedha ni le référentiel CDA ne l'exigent : il n'est plus planifié en S4 et ne fait pas partie du MVP du 14 décembre. Il devient une piste après le MVP (ELS-27, Backlog), sauf si le jury du RNCP demande un agent (section 8). L'écran 13 des maquettes (ELS-7) reste un dessin, non codé.
 > 5. **Métadonnées (section 6)** : le test est fait (ELS-5). Un tiers des radios musicales donnent un vrai titre, et la règle actuelle afficherait 29 % de faux titres. La classification stricte est codée (ELS-71, [ADR-0010](adr/0010-titre-releve-pendant-l-ecoute.md)) : le titre est relevé pendant l'écoute, et refusé dans le doute.
 > 6. ~~**Questions ouvertes (section 11)**~~ : **tranché le 11 novembre 2026** (ELS-66). L'annuaire est choisi (Radio Browser, ELS-6). Le projet est présenté en solo au jury RNCP ; seule la présentation Jedha de 5 minutes du 14 décembre se fait en équipe (voir la section 1). Les dates du jury et la question de l'agent restent ouvertes en section 11.
 > 7. ~~**Modèle de données (section 7)**~~ : **tranché le 11 novembre 2026** (ELS-63). 9 tables, `track_plays` remplacé par deux colonnes de `stations`. La section 7 est à jour.
@@ -112,7 +114,7 @@ Les stories J et A ne couvrent ni les listes (F8), ni le cache (F9), ni l'admin 
 
 ### Hors périmètre de la version solo
 
-Guide du lieu, chatbot avec RAG (J4) — demandé par Jedha pour la soutenance d'équipe du 14 décembre, non exigé par le référentiel CDA ; option si le temps le permet. Récapitulatif hebdomadaire par e-mail (J8, A5), badge « un de vos artistes passe » (A6), tampons du passeport (A9), partage public (J10), abonnement (A10), lieu de la semaine (J9). Ces fonctionnalités restent dans le projet d'équipe ; elles pourront être ajoutées après la certification.
+Guide du lieu, chatbot avec RAG (J4) — ni Jedha ni le référentiel CDA ne l'exigent (décision du 29 novembre 2026) ; piste après le MVP (ELS-27), sauf si le jury du RNCP demande un agent. Récapitulatif hebdomadaire par e-mail (J8, A5), badge « un de vos artistes passe » (A6), tampons du passeport (A9), partage public (J10), abonnement (A10), lieu de la semaine (J9). Ces fonctionnalités restent dans le projet d'équipe ; elles pourront être ajoutées après la certification.
 
 ## 6. Hypothèse critique : les métadonnées
 
@@ -155,7 +157,7 @@ Cela fait 9 tables liées, avec deux relations plusieurs à plusieurs (`station_
 | 2. Concevoir et développer une application sécurisée organisée en couches | Analyse des besoins, maquettes, modélisation de la base, accès aux données, composants métier | Personas et user stories, modèle de données (section 7), API Express en couches, cache et tâche planifiée (F9) |
 | 3. Préparer le déploiement d'une application sécurisée | Plan de tests, environnement de déploiement, mise en production continue | Tests automatisés de l'API, intégration continue, déploiement automatique, documentation de mise en production |
 
-À vérifier dans la page Notion « Comment les projets répondent aux critères du jury (CDA) » : back-end à soi, quatre tables liées, agent, intégration continue, environnements de prévisualisation, retour arrière. **Point ouvert : l'agent.** Si le jury l'exige, il faudra réintroduire une forme simple du guide IA (J4). Décision prise : l'agent RAG relève de la soutenance Jedha, pas du RNCP ; il reste hors périmètre de la version solo.
+À vérifier dans la page Notion « Comment les projets répondent aux critères du jury (CDA) » : back-end à soi, quatre tables liées, agent, intégration continue, environnements de prévisualisation, retour arrière. **Point ouvert : l'agent.** Si le jury l'exige, il faudra réintroduire une forme simple du guide IA (J4). Décision du 29 novembre 2026 : aucune exigence de Jedha ni du référentiel CDA ; l'agent RAG reste hors périmètre de la version solo, et devient une piste après le MVP (ELS-27) si le jury du RNCP le demande.
 
 ## 9. Ordre de développement
 

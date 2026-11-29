@@ -219,8 +219,9 @@ for (const screen of SCREENS) {
 // page (style-src … inline). Choix : ne pas affaiblir la politique de tout
 // le site pour une page de documentation ; ce test vérifie que ce blocage
 // connu ne touche que des styles, jamais un script ni un autre site.
-// À vérifier en préproduction : Render pose-t-il vraiment ces en-têtes sur
-// /api/docs/ ? (voir docs/plan-de-tests.md).
+// Vérifié en préproduction le 29/11/2026 (ELS-75) : Render ne pose pas ces
+// en-têtes sur /api/docs/. Ce test reste, contre un changement de
+// comportement de Render (voir docs/plan-de-tests.md).
 test('pire cas, non documenté par Render (render.yaml appliqué à /api/*) : la documentation /api/docs/ s’affiche, seuls ses styles écrits dans la page sont bloqués, et aucun autre site n’est appelé', async ({ page, baseURL }) => {
   await applyRenderHeaders(page, baseURL);
   await recordCspViolations(page);

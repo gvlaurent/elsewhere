@@ -1,0 +1,126 @@
+# Bilan du MVP d'Elsewhere
+
+État au 29 novembre 2026, jour du gel des fonctionnalités (ELS-30). Ce document dit **ce qui est livré, ce qui manque, ce qui est reporté et pourquoi**, pour la soutenance Jedha du 14 décembre 2026 et pour le jury du titre CDA (RNCP37873, mars 2027). Chaque ligne renvoie à sa preuve : le ticket Linear, la pull request fusionnée (`gh pr list --state merged`), le code ou le PRD ([`docs/prd.md`](prd.md), section 5).
+
+Version en ligne : <https://elsewhere-web-ifej.onrender.com>, vérifiée le 29 novembre 2026 par `npm run verifier:en-ligne` (7 vérifications sur 7, voir [`docs/mise-en-production.md`](mise-en-production.md)).
+
+**Légende.** **Livré** : codé, testé, fusionné sur `main` et en ligne. **Partiel** : une partie est livrée, ce qui manque est dit. **Reporté** : prévu, pas codé ; le ticket du Backlog ou du plan Linear est cité (ou « sans ticket »). **Hors périmètre** : écarté de la version solo par le PRD.
+
+## 1. Les fonctions du PRD
+
+### Must — le socle
+
+| # | Fonction | État | Preuve, ou ce qui manque |
+| --- | --- | --- | --- |
+| F1 | Parcourir les lieux et ouvrir le tableau du direct | **Livré** | ELS-23 (#38, #39) ; titre en cours relevé pendant l'écoute, refusé dans le doute, affiché s'il a moins de 5 minutes : ELS-71 (#42). 6 lieux de départ en ligne. |
+| F2 | Entrer par un thème | **Livré** | ELS-24 (#40) : liste fermée de 11 thèmes, stations de plusieurs lieux, thème vide expliqué avec un thème voisin. Limite : peu de stations par thème (voir section 3, ELS-70). |
+| F3 | Écouter une station et passer à la suivante | **Livré** | ELS-25 et ELS-65 (#43) : lecteur unique, radio suivante dans le lieu ou le thème d'entrée, flux en panne expliqué, écran verrouillé ; ELS-76 (#48) pour les commandes Android. |
+| F4 | Créer un compte et se connecter | **Livré** | ELS-17 (#34) : mot de passe haché (Argon2id), session en base, cookie `HttpOnly`, `Secure`, `SameSite=Lax` ; écrans ELS-21 (#35). |
+| F5 | Garder un moment | **Livré** | API ELS-19 (#37) ; bouton « Garder ce moment », y compris sans compte, moment conservé sans ressaisie : ELS-26 (#43). |
+| F6 | Historique d'écoute et passeport par pays | **Livré** | ELS-20 et ELS-21 partie 2 (#41) : passeport par pays, page d'un pays, « Mes moments », privé. |
+| F7 | Consentement, export et suppression des données | **Partiel** | Consentement livré (ELS-18, #35). **Manquent l'export et la suppression du compte** : ELS-40 (jalon S8). |
+
+### Should — les ajouts pour le référentiel
+
+| # | Fonction | État | Preuve, ou ce qui manque |
+| --- | --- | --- | --- |
+| F8 | Listes personnalisées | **Reporté** | ELS-34, ELS-35, ELS-36 (jalon S6). Les tables `lists` et `list_stations` existent déjà (ELS-13, #30), sans route ni écran. |
+| F9 | Cache des stations rafraîchi chaque nuit | **Partiel** | Le cache est rempli par une commande lancée à la main (`npm run stations:import`, ELS-22, #36). **Manquent la tâche de chaque nuit et le repli si l'annuaire tombe** : ELS-37 (jalon S7). |
+| F10 | Rôles et espace administrateur | **Reporté** | ELS-38 (jalon S7). La colonne `role` existe en base (ELS-13), sans écran ni route. |
+| F11 | Raccourcis vers les lieux et thèmes déjà explorés | **Reporté, sans ticket** | Aucun ticket Linear à ce jour. |
+| F12 | Lien « Chercher ce titre » | **Reporté, sans ticket** | Aucun ticket Linear à ce jour. |
+| F13 | Carte des lieux et « Surprends-moi » sur ordinateur | **Livré** | ELS-80 (#51), sur la version ordinateur d'ELS-79 (#50) et l'habillage pixel art d'ELS-78 (#49). Décision de Gabriel du 29/11/2026 (ADR-0017). |
+
+### Stories complémentaires (C)
+
+| # | Story | État | Preuve, ou ce qui manque |
+| --- | --- | --- | --- |
+| C1 | Se déconnecter, réinitialiser son mot de passe | **Partiel** | Déconnexion qui supprime la session en base : livrée (ELS-17, #34). **Réinitialisation par e-mail** : ELS-39 (jalon S8). |
+| C2 | Consentement clair à l'inscription | **Livré** | ELS-18 (#35) : case jamais pré-cochée, date prise par le serveur, aucune question sur l'origine. |
+| C3 | Modifier son e-mail et son mot de passe | **Reporté** | ELS-39 (jalon S8). |
+| C4 à C7 | Listes : créer, ranger, écouter, accès privé (403) | **Reporté** | ELS-34, ELS-35, ELS-36 (jalon S6). |
+| C8, C9 | Signaler une station ; modération par l'admin | **Reporté** | ELS-38 (jalon S7). |
+| C10, C11 | Mise à jour de chaque nuit ; appli qui tient si l'annuaire tombe | **Reporté** | ELS-37 (jalon S7). En attendant, l'interface ne lit que le cache : elle ne dépend pas de Radio Browser pendant l'écoute. |
+| C12 | API documentée, entrées validées | **Livré** | Validation et erreurs centrales : ELS-16 (#28) ; documentation OpenAPI vérifiée par les tests et page `/api/docs/` : ELS-29 (#44). |
+| C13 | Tests avant chaque déploiement, retour arrière | **Partiel** | Livré : CI à 3 travaux (ELS-14, #31 ; ELS-28, #46), tous trois exigés avant fusion sur `main` (vérifié le 29/11/2026), et déploiement seulement si la CI est verte (ELS-15, #32, #33). Le retour arrière est **documenté** (bouton « Rollback » de Render, `docs/mise-en-production.md`) **mais pas encore essayé** : ELS-43 (jalon S9). |
+
+### Hors périmètre de la version solo
+
+| Story | État |
+| --- | --- |
+| J4 — Guide du lieu (chatbot RAG) | **Hors périmètre du MVP**. Décision du 29/11/2026 : ni Jedha ni le référentiel CDA ne l'exigent ; piste après le MVP (ELS-27, Backlog), sauf si le jury du RNCP demande un agent (PRD, écart n° 4 et section 8). |
+| J8, A5 (récapitulatif par e-mail), A6 (badge artiste), A9 (tampons du passeport), J10 (partage public), A10 (abonnement), J9 (lieu de la semaine) | **Hors périmètre** (PRD, section 5). Aucun ticket. |
+
+### Ajouté au MVP par ELS-30
+
+- **ELS-69** : si le serveur ne répond pas quand on ouvre le site (souvent le réveil de l'API gratuite), « Mon compte », le passeport et « Mes moments » disent « Serveur injoignable. Réessayez dans un instant. » avec un bouton « Réessayer », au lieu de renvoyer un membre vers la connexion. Un vrai 401 garde le comportement de visiteur.
+- **ELS-75** : la vérification des en-têtes de `/api/docs/` en préproduction est consignée (`docs/plan-de-tests.md`).
+
+## 2. Ce qui a changé depuis le PRD
+
+Le PRD du 30 octobre 2026 fait foi ; ses « écarts connus », en tête, notent les décisions prises depuis. Résumé :
+
+| Décision | Date | Où elle est écrite |
+| --- | --- | --- |
+| Radios **musicales** uniquement | 10/11/2026 | PRD, écart n° 1 |
+| Julien persona principal, Aminata secondaire | 11/11/2026 | PRD, écart n° 2 (ELS-63) |
+| Produit minimum codé et en ligne pour le 14/12, déploiement continu dès le premier jalon (et non entre janvier et février) | — | PRD, écart n° 3 (ELS-15) |
+| Guide du lieu (J4) : piste après le MVP, plus exigé par Jedha | 29/11/2026 | PRD, écart n° 4 (ELS-27, ELS-75) |
+| Titre en cours relevé pendant l'écoute, classé strictement, refusé dans le doute | — | PRD, écart n° 5 ; [ADR-0010](adr/0010-titre-releve-pendant-l-ecoute.md) |
+| Annuaire Radio Browser ; projet présenté en solo au RNCP | 11/11/2026 | PRD, écart n° 6 (ELS-6, ELS-66) ; [ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md) |
+| 9 tables, sans `track_plays` | 11/11/2026 | PRD, écart n° 7 et section 7 (ELS-63) |
+| Application web responsive, téléphone et ordinateur, une seule base de code | 11/11/2026 | PRD, écart n° 8 (ELS-64) ; [ADR-0016](adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md) |
+| Carte des lieux et « Surprends-moi » sur ordinateur (F13) | 29/11/2026 | PRD, écart n° 9 ; [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) |
+| Hébergement chez Render, une seule adresse | 28/11/2026 | [ADR-0003](adr/0003-hebergement-sur-render.md) |
+| Gel des fonctionnalités jusqu'au 14/12 | 29/11/2026 | PRD, en tête ; `CONTRIBUTING.md` |
+
+## 3. Défauts connus et limites
+
+| Limite | Conséquence | Suite |
+| --- | --- | --- |
+| **L'API est en offre gratuite chez Render** | Elle s'endort sans visite ; la première visite attend son réveil (jusqu'à une minute environ). Depuis ELS-69, l'interface le dit au lieu de renvoyer vers la connexion. | Passage en offre payante par Gabriel avant le 14/12 (`docs/mise-en-production.md`, section 8). |
+| **Peu de stations par thème** | En ligne le 29/11/2026 : Afrobeats n'a aucune station, et 4 thèmes n'en ont qu'une (Highlife, Cumbia, Jazz, Fado). Le thème vide propose son voisin. | ELS-70 (Backlog) : ajouter des villes riches en radios. |
+| **Tri musique et parole** | Le filtre des radios musicales repose sur les étiquettes de l'annuaire, imparfaites. | ELS-57 (Backlog). |
+| **Compteur des échecs de connexion en mémoire** | Il repart à zéro au redémarrage de l'API. | ELS-77 (Backlog, Redis). |
+| **Inscription non limitée en nombre** | Un robot peut créer beaucoup de comptes. | ELS-42 (jalon S9). |
+| **Station disparue de l'annuaire** | Elle reste dans le cache jusqu'à une nouvelle importation. | ELS-37 (jalon S7). |
+| **Retour arrière non essayé** | Documenté, jamais exercé en vrai. | ELS-43 (jalon S9). |
+
+**Ce qui n'est pas testé automatiquement** (détail dans [`docs/plan-de-tests.md`](plan-de-tests.md)) :
+
+- **Les vrais téléphones** : essais à la main le 29/11/2026 sur iPhone et Android en préproduction ; tout marchait sauf la pause sur l'écran verrouillé d'Android, corrigée par ELS-76 (#48). **Un nouvel essai sur Android, et un contrôle sur iPhone, sont attendus** (pas de date consignée).
+- **Les vrais flux** des radios et leur son réel ; les métadonnées réelles, mesurées une fois par ELS-5.
+- **Le son sous Safari** et les autres navigateurs (Firefox, Safari) : les tests de bout en bout tournent dans Chromium seulement (ADR-0013). Safari n'est essayé qu'à la main, sur iPhone.
+- **La charge** et **l'accessibilité automatique** : vérifiées à la main (RGAA, maquettes ELS-7) ; l'audit complet est ELS-42.
+- **La version en ligne** : vérifiée par le script d'ELS-30, lancé à la main ([ADR-0018](adr/0018-verification-en-ligne-a-la-main-apres-chaque-mise-en-ligne.md)), pas par la CI.
+
+## 4. Les chiffres du jour
+
+Comptés le 29 novembre 2026 sur la branche d'ELS-30 (donc `main` après sa fusion) :
+
+| Mesure | Nombre | Comment le recompter |
+| --- | --- | --- |
+| Tests de l'API (unitaires et d'intégration avec la base) | **288** | `cd api && npm test` |
+| Tests de l'interface (unitaires et d'écrans) | **247** | `cd web && npm test` |
+| Tests de bout en bout (Playwright), dont 10 sans navigateur pour la vérification en ligne | **32** | `cd e2e && npm test` |
+| Décisions d'architecture (ADR) | **18** | `ls docs/adr` |
+| Migrations de la base | **4** | `ls api/src/db/migrations` |
+| Routes documentées dans OpenAPI | **15 chemins, 16 opérations** | `api/openapi.yaml` (la page `/api/docs/` elle-même n'y figure pas) |
+| Pull requests fusionnées | **51** | `gh pr list --state merged` |
+| Vérifications en ligne réussies | **7 sur 7** | `cd e2e && npm run verifier:en-ligne` |
+
+## 5. Après le 14 décembre : vers la version complète du RNCP (mars 2027)
+
+Le plan Linear (projet Elsewhere) prévoit, dans l'ordre des jalons :
+
+| Jalon | Tickets |
+| --- | --- |
+| S5 Soutenance Jedha | ELS-31 (diaporama), ELS-32 (deux répétitions chronométrées), ELS-33 (soutenance) |
+| S6 Listes | ELS-34 (API des listes), ELS-35 (règle d'accès et test 403), ELS-36 (écrans des listes) |
+| S7 Cache et admin | ELS-37 (tâche de chaque nuit, repli si l'annuaire tombe), ELS-38 (rôle admin, signalement, modération) |
+| S8 Données et qualité | ELS-39 (réinitialisation du mot de passe, modification de l'e-mail), ELS-40 (export et suppression du compte), ELS-41 (plan de tests complet et jeu d'essai) |
+| S9 Production et gel | ELS-42 (accessibilité RGAA, mentions légales, en-têtes), ELS-43 (production, retour arrière testé), ELS-44 (veille technologique et sécurité), ELS-45 (gel du code) |
+| S10 Dossiers | ELS-46 (dossier de projet), ELS-47 (dossier professionnel) |
+| S11 Révisions et passage | ELS-48 (révisions), ELS-49 (diaporama et vidéo de secours), ELS-50 (jurys blancs et passage) |
+
+Hors jalon, dans le Backlog : ELS-27 (guide du lieu, si le jury demande un agent), ELS-57 (tri musique et parole), ELS-70 (villes riches en radios), ELS-77 (compteur des échecs de connexion dans Redis). F11 et F12 n'ont pas encore de ticket.

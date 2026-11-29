@@ -2,7 +2,7 @@
 
 Discover radio stations from all over the world, and keep track of what you listen to.
 
-> **Status: in progress.** Built solo, end to end, by Gabriel Laurent. A first usable version is due on December 14, 2026; the complete version is my project for the French state qualification in application development (RNCP37873, level 6) in March 2027.
+> **Status: in progress.** Built solo, end to end, by Gabriel Laurent. A first usable version is due on December 14, 2026; the complete version is my project for the French state qualification in application development (RNCP37873, level 6) in March 2027. Features are frozen until December 14, 2026: only bug fixes, documentation and deployment settings go in.
 
 <p>
   <img src="docs/images/els-80-lieux-ecoute-1280x800.png" width="56%" alt="Elsewhere on a computer: a side menu on the left; a pixel world map with a small pixel antenna on each place, the Lagos one highlighted with a bubble giving its local time and its 10 live stations; below the map, the place menu set to Lagos, Nigeria and the station menu set to Air Gospel, with Listen, Surprise me and a link to the Lagos live board; at the bottom, the play bar with Air Gospel and its current title">
@@ -85,6 +85,8 @@ flowchart LR
     RC -- "copies stations<br/>(nightly sync later)" --> RB
     E28a["End-to-end tests (ELS-28): Playwright<br/>drives Chromium on a phone screen<br/>and a desktop screen, API on a<br/>throwaway schema, security tests,<br/>HTML report published by CI"]:::code
     E28a -. "drives, like a listener" .-> W
+    E30a["Online check (ELS-30): npm run<br/>verifier:en-ligne, read-only, run by hand<br/>after each deploy: API, data, docs,<br/>headers from render.yaml, deep links"]:::code
+    E30a -. "reads the live version" .-> W
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
     classDef decide fill:#d0ebff,stroke:#1c7ed6,color:#000
@@ -104,6 +106,7 @@ Green blocks are built, blue ones are decided but not built yet. Built so far:
 - **Player**: one audio element shared by every screen, which reads the station's HTTPS stream directly, never through the API, starts only after a tap or a click, moves to the next station of the place or theme you came from, explains a broken stream and offers the next station, shows the station on the phone's lock screen, and polls the now-playing title every 30 seconds while playing.
 - **Keep a moment, even without an account**: the moment waits in the browser tab while you sign up, then is saved without retyping anything.
 - **Private passport**: a member's moments grouped by country with one SQL `GROUP BY`, the moments of one country, all moments, and deleting a moment after confirmation.
+- **Server unreachable on load** (ELS-69): if the API does not answer when the site opens (often the free API waking up), the account and private screens say so with a "Try again" button, instead of sending a member to the log-in screen.
 
 The data model (conceptual and logical models, data dictionary) is in [`docs/donnees.md`](docs/donnees.md) (in French). Four views (business, functional, application, infrastructure), the status of each block (built, decided, still open) and the request walkthroughs are in [`docs/architecture.md`](docs/architecture.md) (in French). It is updated in every pull request that changes the architecture.
 
@@ -163,6 +166,8 @@ npm test                          # then npm run report to open the HTML report
 ```
 
 The test plan, in French, is in [`docs/plan-de-tests.md`](docs/plan-de-tests.md).
+
+How a change goes live on Render, how to check the live version (`cd e2e && npm run verifier:en-ligne`) and how to roll back: [`docs/mise-en-production.md`](docs/mise-en-production.md) (in French). What the MVP delivers and what is postponed, as of the feature freeze of 29 November 2026: [`docs/bilan-mvp.md`](docs/bilan-mvp.md) (in French).
 
 ## Author
 

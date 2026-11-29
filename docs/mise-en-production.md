@@ -1,0 +1,156 @@
+# Mise en production d'Elsewhere
+
+État au 29 novembre 2026 (ELS-30). Ce document dit **comment une modification du code arrive en ligne, comment vérifier qu'elle marche, et comment revenir en arrière**. Il sert de preuve pour le bloc 3 du titre CDA, « Préparer le déploiement d'une application sécurisée » : environnement de déploiement, mise en production continue, documentation de mise en production. Les choix sont expliqués dans [ADR-0003](adr/0003-hebergement-sur-render.md) (hébergement chez Render) et [ADR-0018](adr/0018-verification-en-ligne-a-la-main-apres-chaque-mise-en-ligne.md) (vérification en ligne).
+
+Adresse en ligne (préproduction, celle de la soutenance) : <https://elsewhere-web-ifej.onrender.com>.
+
+## 1. La chaîne complète, du push à la mise en ligne
+
+Personne ne dépose de fichier à la main sur un serveur : tout part de GitHub, et chaque étape peut arrêter la suivante.
+
+```mermaid
+flowchart TD
+    A["Push sur la branche du ticket"] --> B["CI GitHub Actions, 3 travaux :<br/>API (lint + tests), Interface (lint + tests + construction),<br/>Bout en bout (Playwright)"]
+    B -- "rouge" --> X1["Fusion refusée<br/>(protection de main)"]
+    B -- "verte" --> C["Pull request relue,<br/>fusion en squash sur main"]
+    C --> D["CI rejouée sur main"]
+    D -- "rouge" --> X2["Render ne déploie rien :<br/>l'ancienne version reste en ligne"]
+    D -- "verte" --> E["Render construit les deux services<br/>(autoDeployTrigger: checksPass)"]
+    E -- "construction en échec" --> X3["Ancienne version en ligne"]
+    E --> F["API : npm run db:migrate,<br/>puis npm start"]
+    F -- "migration en échec :<br/>le serveur ne démarre pas" --> X4["Ancienne version en ligne"]
+    F --> G["Render vérifie GET /api/health"]
+    G -- "pas de 200" --> X5["Ancienne version en ligne"]
+    G -- "200" --> H["Bascule : la nouvelle version<br/>reçoit les visites"]
+    H --> I["Vérification en ligne à la main :<br/>npm run verifier:en-ligne (e2e/)"]
+
+    classDef stop fill:#ffe3e3,stroke:#c92a2a,color:#000
+    class X1,X2,X3,X4,X5 stop
+```
+
+1. **Push** : chaque ticket a sa branche (`CONTRIBUTING.md`). Chaque push lance la CI (`.github/workflows/ci.yml`) sur une machine neuve, en trois travaux : « API (lint et tests) », « Interface (lint et construction) » et « Bout en bout (Playwright) ». Les tests qui touchent la base tournent chez Supabase dans un schéma jetable ([ADR-0002](adr/0002-tests-de-base-dans-un-schema-jetable.md)) ; ils ne touchent jamais les vraies tables.
+2. **Fusion** : jamais de push direct sur `main`. La pull request n'est fusionnée qu'avec une CI verte et toutes les cases de sa Definition of Done cochées.
+3. **Render attend la CI verte** : les deux services ont `autoDeployTrigger: checksPass` dans `render.yaml`. Render ne déploie un commit de `main` que si tous ses contrôles GitHub sont verts (story C13).
+4. **Construction** : `npm ci` pour l'API ; `npm ci && npm run build` pour l'interface (Vite produit des fichiers statiques dans `web/dist/`).
+5. **Migration au démarrage** : l'API démarre par `npm run db:migrate && npm start`. L'offre gratuite de Render n'a pas de commande d'avant-déploiement : la migration tourne donc au démarrage. Elle ne fait rien si la base est à jour. Si elle échoue, elle est annulée en entier et le serveur ne démarre pas.
+6. **Vérification de santé** : Render appelle `GET /api/health` sur la nouvelle version (`healthCheckPath`). Tant qu'elle ne répond pas 200, il ne bascule pas.
+7. **Bascule** : la nouvelle version reçoit les visites ; l'ancienne s'arrête.
+8. **Vérification en ligne** : à la main, avec le script de la section 7.
+
+**Si une étape échoue, l'ancienne version reste en ligne.** Une CI rouge, une construction cassée, une migration qui échoue ou une API qui ne répond pas à `/api/health` laissent en place la dernière version qui marchait. Render affiche l'échec dans l'onglet « Events » du service, avec son journal.
+
+## 2. Ce qui tourne en ligne
+
+| Élément | Où | Rôle |
+| --- | --- | --- |
+| `elsewhere-api` | Render, service web Node 24, Francfort, **offre gratuite** | L'API Express. Adresse propre : `https://elsewhere-api-ypk5.onrender.com` (le navigateur ne l'appelle jamais directement). |
+| `elsewhere-web` | Render, site statique | L'interface React construite par Vite. C'est la seule adresse que connaît le navigateur. |
+| Base PostgreSQL | Supabase (Irlande) | Les 9 tables du modèle, les sessions et le suivi des migrations. Supabase sert **seulement de base** : son API automatique est fermée par la sécurité au niveau des lignes (RLS) ; l'authentification et les règles d'accès sont dans l'API. |
+| Flux des radios | Chez chaque radio | Le navigateur lit le son directement, en HTTPS seulement (ADR-0005, ADR-0011). |
+
+Les deux services sont décrits dans [`render.yaml`](../render.yaml), un « Blueprint » : Render lit ce fichier et crée ou met à jour les services. Changer l'hébergement, c'est donc changer ce fichier par une pull request, relue et testée comme le code.
+
+**Une seule adresse pour le navigateur.** Le site statique a deux règles de réécriture, lues dans l'ordre :
+
+1. `/api/*` est transmis à l'API (`https://elsewhere-api-ypk5.onrender.com/api/*`). L'interface appelle `/api/…` sur sa propre adresse : pas d'autorisation entre deux sites (CORS) à ouvrir, et le cookie de session reste sur un seul site.
+2. Toute autre adresse renvoie `index.html` : c'est React qui affiche le bon écran. Une adresse profonde comme `/passeport`, ouverte directement ou rechargée, ne donne donc pas une erreur 404.
+
+**Les en-têtes de sécurité.** Render pose sur les pages de l'interface les en-têtes écrits dans `render.yaml` : une politique de contenu stricte (`Content-Security-Policy` : seuls les scripts et les appels d'Elsewhere, le son des radios en HTTPS), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` et `Referrer-Policy: strict-origin-when-cross-origin`. L'API pose les siens avec `helmet` (sans politique de contenu, voir `docs/architecture.md`). Vérifié en ligne le 29 novembre 2026 : Render ne pose pas la politique de contenu de l'interface sur `/api/docs/` (ELS-75, `docs/plan-de-tests.md`).
+
+## 3. Variables d'environnement
+
+Les valeurs ne sont **jamais** écrites dans le dépôt ni dans ce document : seulement les noms.
+
+| Variable | Service | Où elle est réglée | Rôle |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | API | Tableau de bord de Render (`sync: false` dans `render.yaml` : Render la demande à la création) ; secret GitHub `DATABASE_URL` pour la CI ; `api/.env` sur le poste | Adresse de la base Supabase, mot de passe compris : c'est le seul secret. |
+| `DATABASE_CA_CERT` | API | `render.yaml` (valeur écrite : un chemin) ; `.github/workflows/ci.yml` ; `api/.env` | Chemin du certificat public de Supabase, versionné dans `api/certs/`. Pas un secret. |
+| `NODE_VERSION` | API et interface | `render.yaml` | Version de Node utilisée par Render pour construire et lancer. |
+| `PORT` | API | Posée par Render ; `api/.env` en local | Port d'écoute de l'API (3000 par défaut en local). |
+| `API_PROXY_TARGET` | Interface, développement et tests seulement | `e2e/playwright.config.js` | Où Vite relaie `/api` en local ; inutile en ligne (c'est la réécriture de Render). |
+
+L'application ne lit pas `NODE_ENV` : aucune règle de sécurité ne dépend du mode de Node (le cookie de session reste `Secure` partout, testé par `api/src/config/session.test.js`).
+
+Le modèle à copier sur un poste est [`api/.env.example`](../api/.env.example). Une variable ajoutée y est décrite dans la même pull request (Definition of Done). `api/.env` est ignoré par Git.
+
+## 4. Les migrations de la base
+
+- **Uniquement vers l'avant.** Une migration est un fichier SQL numéroté (`api/src/db/migrations/001_…` à `004_…`), appliqué une seule fois et jamais modifié ensuite ([ADR-0001](adr/0001-migrations-en-sql-pur.md)). La table `schema_migrations` garde la liste de celles déjà passées.
+- **Appliquées au démarrage de l'API**, à chaque mise en ligne (section 1, étape 5). Personne ne lance de migration à la main contre la base en ligne.
+- **Testées avant** : chaque série de tests rejoue toutes les migrations de zéro dans un schéma jetable, et la migration 004 est aussi rejouée sur une base qui contient déjà des lieux.
+- **Une migration ratée** est annulée en entier (elle tourne dans une transaction) : la base reste dans l'état d'avant, le serveur ne démarre pas, l'ancienne version reste en ligne. On corrige par une nouvelle pull request.
+
+## 5. Revenir en arrière
+
+- **Le code** : dans le tableau de bord de Render, service concerné, onglet « Events » (liste des déploiements), bouton **« Rollback »** sur un déploiement précédent qui marchait. Render relance cette version sans reconstruire depuis GitHub. Render peut désactiver le déploiement automatique après un retour arrière : vérifier ce réglage, puis corriger `main` par une pull request (par exemple un `git revert` du commit fautif), qui repassera par la CI.
+- **La base** : une migration déjà appliquée **n'est pas défaite**. Pour revenir sur un changement de structure, on écrit une **nouvelle migration** qui le corrige. C'est pourquoi les migrations d'Elsewhere ajoutent sans retirer (la 004 ajoute deux colonnes facultatives) : une version précédente du code continue de marcher avec la base plus récente.
+
+## 6. Le catalogue des stations
+
+L'importation (`npm run stations:import`, [ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md)) recopie depuis Radio Browser les stations des lieux de départ (`api/src/config/starting-places.js`) et les rattache aux thèmes. Elle n'a pas de route HTTP et ne tourne pas toute seule (la tâche de chaque nuit viendra avec ELS-37).
+
+- **Quand la relancer** : après avoir recréé la base, après un changement de la liste des lieux ou des thèmes (`config/starting-places.js`, `config/themes.js`), ou pour rafraîchir le catalogue (des radios ferment, d'autres ouvrent).
+- **Comment** : depuis un poste, dans `api/`, avec dans `api/.env` la `DATABASE_URL` de la base visée, puis `npm run stations:import`. Elle peut être relancée sans risque : une station déjà présente est mise à jour, pas dupliquée. Elle affiche ce qu'elle a gardé et écarté, et pourquoi.
+- **Qui** : Gabriel seulement. Les agents de code ne lancent ni migration ni importation contre la base en ligne.
+
+## 7. Vérifier la version en ligne après chaque mise en ligne
+
+Le script `e2e/scripts/verifier-en-ligne.js` vérifie, en quelques secondes, que la version servie par Render marche ([ADR-0018](adr/0018-verification-en-ligne-a-la-main-apres-chaque-mise-en-ligne.md)) :
+
+```bash
+cd e2e
+npm run verifier:en-ligne                      # la préproduction
+npm run verifier:en-ligne -- https://autre.adresse.exemple
+```
+
+Il ne fait **que des lectures** (GET et HEAD) : aucun compte créé, aucune donnée écrite, aucun secret. Il attend d'abord que l'API se réveille (offre gratuite, jusqu'à 2 minutes, avec un message), puis vérifie :
+
+| Vérification | Ce qui est attendu |
+| --- | --- |
+| `GET /api/health` | 200 : l'API répond, à travers la réécriture de Render. |
+| `GET /api/places` | Au moins un lieu, chacun avec sa latitude et sa longitude en nombres (la carte des lieux, ELS-80). |
+| `GET /api/themes` | La liste des thèmes. |
+| `GET /api/docs/` | 200, **sans** `Content-Security-Policy` (ELS-75). |
+| `GET /api/openapi.json` | 200, un document OpenAPI. |
+| `HEAD /` | Les en-têtes de `render.yaml`, valeur exacte, lus dans le fichier plutôt que recopiés. |
+| `GET /passeport` | La même page que l'accueil (réécriture vers `index.html`). |
+
+Il affiche un tableau « vérification / résultat », à coller dans la pull request, et sort en erreur (code 1) si une vérification échoue. Sa logique (`e2e/support/online-checks.js`) est testée sans réseau dans la série de bout en bout (`e2e/tests/verification-en-ligne.test.js`). Le script lui-même ne tourne pas en CI : il dépend d'Internet et de Render, et la CI passe **avant** la mise en ligne.
+
+Ce que le script ne vérifie pas : le son réel d'une radio, l'inscription et la connexion (ce serait écrire dans la base en ligne). Ceux-là se vérifient à la main dans le navigateur, sur téléphone et sur ordinateur, avant une démonstration.
+
+## 8. L'offre de Render et la mise en veille
+
+L'API est en **offre gratuite** (`plan: free` dans `render.yaml`). Render l'endort après une période sans visite ; la visite suivante la réveille, ce qui prend de quelques dizaines de secondes à environ une minute. Pendant ce réveil, l'interface s'affiche, et si l'API ne répond pas encore, les écrans le disent (« Serveur injoignable. Réessayez dans un instant. », avec un bouton « Réessayer », ELS-69) au lieu de renvoyer un membre vers la connexion. Le site statique de l'interface ne s'endort pas.
+
+**Passer à l'offre payante** (à faire par Gabriel avant le 14 décembre 2026, pas dans ce ticket) : dans `render.yaml`, service `elsewhere-api`, remplacer `plan: free` par une offre payante (par exemple `plan: starter`), par une pull request. À la fusion, Render applique le Blueprint et **la facturation commence**. L'API ne s'endort plus. Le choix de l'offre et son prix se vérifient sur la page des tarifs de Render au moment du changement.
+
+## 9. Recréer l'environnement de zéro
+
+Si les services ou la base sont perdus, tout se recrée depuis le dépôt :
+
+1. **Base** : créer un projet Supabase. Noter l'adresse « Session pooler » (Connect → Session pooler, port 5432) et vérifier que le certificat de `api/certs/supabase-ca.crt` est toujours celui de Supabase (Project Settings → Database → SSL Configuration).
+2. **Secret de la CI** : sur GitHub, Settings → Secrets and variables → Actions, mettre à jour `DATABASE_URL`.
+3. **Services** : dans Render, New → Blueprint, choisir le dépôt GitHub. Render lit `render.yaml`, crée `elsewhere-api` et `elsewhere-web`, et demande la valeur de `DATABASE_URL` (le seul `sync: false`).
+4. **Adresse de l'API** : Render peut ajouter un suffixe au nom de l'API (aujourd'hui `-ypk5`). Si l'adresse change, mettre à jour la destination de la réécriture `/api/*` dans `render.yaml`, par une pull request.
+5. **Première migration** : rien à lancer. Au premier démarrage, l'API applique les migrations 001 à 004 sur la base vide.
+6. **Catalogue** : lancer l'importation depuis un poste (section 6), avec la nouvelle `DATABASE_URL` dans `api/.env`.
+7. **Vérification** : `npm run verifier:en-ligne -- <nouvelle adresse>` dans `e2e/` (section 7), puis un essai à la main : écouter une radio, créer un compte, garder un moment.
+8. **Protection de `main`** : vérifier sur GitHub que les trois contrôles de la CI, dont « Bout en bout (Playwright) », sont exigés avant fusion.
+
+## 10. Marquer la version de la soutenance
+
+Après la fusion d'ELS-30 sur `main`, Gabriel marque la version avec une étiquette Git (pas fait par un agent) :
+
+```bash
+git switch main
+git pull
+git tag -a v0.1.0 -m "MVP présenté à la soutenance Jedha du 14 décembre 2026 (ELS-30)"
+git push origin v0.1.0
+```
+
+L'étiquette désigne pour toujours le commit de cette version : on peut la retrouver, la comparer à la version complète du RNCP, ou y revenir.
+
+## 11. Le gel des fonctionnalités
+
+Depuis ELS-30 et jusqu'au 14 décembre 2026, aucune fonction nouvelle n'entre dans le code : seulement des corrections de défauts, de la documentation et des réglages de mise en ligne. Voir `CONTRIBUTING.md`, section « Gel des fonctionnalités », et le bilan du MVP ([`docs/bilan-mvp.md`](bilan-mvp.md)).

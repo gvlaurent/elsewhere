@@ -81,3 +81,15 @@ Trois séries de tests, toutes rejouées par la CI à chaque push (voir `docs/pl
 - `e2e/` : `npm run lint` puis `npm test`, les tests de bout en bout et de sécurité dans Chromium (ELS-28). Un changement d'écran, de parcours ou de règle de sécurité les met à jour dans la même PR.
 
 La case « tests » de la Definition of Done n'est cochée que si les trois séries passent en CI.
+
+## Gel des fonctionnalités (jusqu'au 14 décembre 2026)
+
+Depuis le 29 novembre 2026 (ELS-30) et jusqu'à la soutenance Jedha du 14 décembre 2026, **aucune fonction nouvelle n'entre dans le code**. La version en ligne est celle qui sera présentée : on la stabilise, on ne l'agrandit plus.
+
+Seules ces pull requests sont acceptées :
+
+- **les corrections de défauts** (`fix`), chacune avec un test qui reproduit le défaut ;
+- **la documentation** (`docs`) ;
+- **les réglages de mise en ligne** (`chore`) : `render.yaml`, la CI, les variables d'environnement, l'offre de Render (voir `docs/mise-en-production.md`).
+
+Toute idée nouvelle, même petite, devient un ticket du Backlog dans Linear, à reprendre après le 14 décembre. Ce qui est livré et ce qui est reporté est dans `docs/bilan-mvp.md`.
