@@ -9,8 +9,10 @@ import { PixelFlag } from './PixelArt.jsx'
 import { PlayStationButton } from './PlayStationButton.jsx'
 
 // Reçoit :
-// - station = { id, name, title, placeName?, countryName? } : title vaut
-//   null quand l'API n'a pas de titre récent ; placeName et countryName ne
+// - station = { id, name, title, countryCode, placeName?, countryName? } :
+//   title vaut null quand l'API n'a pas de titre récent ; countryCode (code
+//   pays ISO, à deux lettres) donne le drapeau en pixels de la vignette, ou
+//   la petite antenne s'il manque (ELS-78) ; placeName et countryName ne
 //   sont affichés que s'ils sont fournis (un thème mêle plusieurs lieux, le
 //   tableau d'un lieu n'en a pas besoin) ;
 // - entry : la liste d'entrée de l'écran (player/entry-list.js). Sans elle,

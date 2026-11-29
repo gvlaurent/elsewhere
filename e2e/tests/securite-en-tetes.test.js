@@ -110,67 +110,83 @@ test('render.yaml donne à l’interface une politique de contenu stricte et les
   expect(csp).not.toContain('unsafe-eval');
 });
 
-test('avec les en-têtes de render.yaml, on écoute une radio en HTTPS sans aucun blocage, et un script injecté est bloqué', async ({ page, baseURL }) => {
-  await applyRenderHeaders(page, baseURL);
-  // Le flux de la radio (domaine .invalid) est servi par le test : un son
-  // muet, lu par le vrai élément audio du navigateur.
-  await page.route('https://flux.e2e.invalid/**', (route) =>
-    route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav(20) }),
-  );
-  await recordCspViolations(page);
+// Les deux tests suivants tournent sur les deux mises en page : le
+// téléphone (réglage par défaut de playwright.config.js) et l'ordinateur
+// (ELS-79, ADR-0016 : menu latéral, deux colonnes, barre de lecture en
+// bas). La version ordinateur ne doit, elle non plus, rien demander que la
+// politique de contenu interdise.
+const SCREENS = [
+  { label: 'sur téléphone', use: {} },
+  { label: 'en grand écran (1280 × 800)', use: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false } },
+];
 
-  await page.goto('/lieux');
-  await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
-  await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
-  await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
-  // Le vrai son est arrivé : l'élément audio a envoyé « playing ».
-  await expect(page.getByText('En direct', { exact: true })).toBeVisible();
-  await expect(page.getByText('Burna Boy – Last Last')).toBeVisible();
-  await page.goto('/themes');
-  await expect(page.getByRole('link', { name: 'Jazz · 2' })).toBeVisible();
+for (const screen of SCREENS) {
+  test.describe(screen.label, () => {
+    test.use(screen.use);
 
-  expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+    test('avec les en-têtes de render.yaml, on écoute une radio en HTTPS sans aucun blocage, et un script injecté est bloqué', async ({ page, baseURL }) => {
+      await applyRenderHeaders(page, baseURL);
+      // Le flux de la radio (domaine .invalid) est servi par le test : un son
+      // muet, lu par le vrai élément audio du navigateur.
+      await page.route('https://flux.e2e.invalid/**', (route) =>
+        route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav(20) }),
+      );
+      await recordCspViolations(page);
 
-  // La politique est bien active : un script écrit dans la page par un
-  // pirate n'est pas exécuté, et le navigateur signale le blocage. Le
-  // signalement est asynchrone : on attend l'événement au lieu d'un délai fixe.
-  await page.evaluate(() => {
-    const script = document.createElement('script');
-    script.textContent = 'window.__injected = true';
-    document.body.append(script);
+      await page.goto('/lieux');
+      await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
+      await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
+      await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
+      // Le vrai son est arrivé : l'élément audio a envoyé « playing ».
+      await expect(page.getByText('En direct', { exact: true })).toBeVisible();
+      await expect(page.getByText('Burna Boy – Last Last')).toBeVisible();
+      await page.goto('/themes');
+      await expect(page.getByRole('link', { name: 'Jazz · 2' })).toBeVisible();
+
+      expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+
+      // La politique est bien active : un script écrit dans la page par un
+      // pirate n'est pas exécuté, et le navigateur signale le blocage. Le
+      // signalement est asynchrone : on attend l'événement au lieu d'un délai fixe.
+      await page.evaluate(() => {
+        const script = document.createElement('script');
+        script.textContent = 'window.__injected = true';
+        document.body.append(script);
+      });
+      await expect.poll(() => page.evaluate(() => window.__cspViolations)).toEqual([expect.stringMatching(/^script-src/)]);
+      expect(await page.evaluate(() => window.__injected === true)).toBe(false);
+    });
+
+    // ELS-78 : l'habillage en pixel art (images, animations, carte du monde)
+    // ne doit rien demander que la politique de contenu interdise : aucune
+    // police ni image d'un autre site, aucun style écrit dans la page.
+    test('avec les en-têtes de render.yaml, l’écran d’entrée et le lecteur s’affichent sans aucun blocage, illustrations comprises', async ({ page, baseURL }) => {
+      await applyRenderHeaders(page, baseURL);
+      await page.route('https://flux.e2e.invalid/**', (route) =>
+        route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav(20) }),
+      );
+      await recordCspViolations(page);
+
+      await page.goto('/');
+      // L'image de l'antenne est bien chargée : un blocage la laisserait vide.
+      const antenna = page.locator('img.antenna-island');
+      await expect(antenna).toBeVisible();
+      await expect.poll(() => antenna.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+      await passEntryScreen(page);
+
+      await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
+      await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
+      await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
+      await expect(page.getByText('En direct', { exact: true })).toBeVisible();
+      // Les dessins du lecteur (carte du monde, vignette de la station) aussi.
+      for (const image of await page.locator('img.world-map, img.pixel-antenna, img.pixel-flag').all()) {
+        await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
+      }
+
+      expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+    });
   });
-  await expect.poll(() => page.evaluate(() => window.__cspViolations)).toEqual([expect.stringMatching(/^script-src/)]);
-  expect(await page.evaluate(() => window.__injected === true)).toBe(false);
-});
-
-// ELS-78 : l'habillage en pixel art (images, animations, carte du monde)
-// ne doit rien demander que la politique de contenu interdise : aucune
-// police ni image d'un autre site, aucun style écrit dans la page.
-test('avec les en-têtes de render.yaml, l’écran d’entrée et le lecteur s’affichent sans aucun blocage, illustrations comprises', async ({ page, baseURL }) => {
-  await applyRenderHeaders(page, baseURL);
-  await page.route('https://flux.e2e.invalid/**', (route) =>
-    route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav(20) }),
-  );
-  await recordCspViolations(page);
-
-  await page.goto('/');
-  // L'image de l'antenne est bien chargée : un blocage la laisserait vide.
-  const antenna = page.locator('img.antenna-island');
-  await expect(antenna).toBeVisible();
-  await expect.poll(() => antenna.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
-  await passEntryScreen(page);
-
-  await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
-  await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
-  await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
-  await expect(page.getByText('En direct', { exact: true })).toBeVisible();
-  // Les dessins du lecteur (carte du monde, vignette de la station) aussi.
-  for (const image of await page.locator('img.world-map, img.pixel-antenna, img.pixel-flag').all()) {
-    await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
-  }
-
-  expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
-});
+}
 
 // Pire cas : si Render applique aussi la règle « path: /* » de render.yaml
 // aux réponses de l'API relayées sous /api/*, ce que sa documentation ne

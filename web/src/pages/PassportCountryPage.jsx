@@ -114,7 +114,7 @@ function CountryMoments({ countryName, moments, onDeleted }) {
   return (
     // « Moments, Nigeria » plutôt que « au Nigeria » : la préposition
     // change d'un pays à l'autre (en France, aux Comores).
-    <ul className="card-list" aria-label={`Moments, ${countryName}`}>
+    <ul className="card-list moment-list" aria-label={`Moments, ${countryName}`}>
       {moments.map((moment) => (
         <MomentRow key={moment.id} moment={moment} onDeleted={onDeleted} />
       ))}

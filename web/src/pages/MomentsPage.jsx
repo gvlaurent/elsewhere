@@ -67,7 +67,7 @@ function MomentList({ moments, onDeleted }) {
       {moments.length === 0 ? (
         <EmptyMoments title="Aucun moment gardé pour l’instant." />
       ) : (
-        <ul className="card-list" aria-label="Tous mes moments">
+        <ul className="card-list moment-list" aria-label="Tous mes moments">
           {moments.map((moment) => (
             <MomentRow key={moment.id} moment={moment} onDeleted={onDeleted} />
           ))}

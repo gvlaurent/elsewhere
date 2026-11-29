@@ -27,7 +27,10 @@ const FAILURE_TEXT = {
 }
 
 // Ne reçoit rien. Renvoie l'écran du lecteur, ou un message et un lien vers
-// les lieux quand aucune radio n'est en cours.
+// les lieux quand aucune radio n'est en cours. Sur ordinateur (ELS-79), la
+// carte du monde et la carte de la station passent à gauche, le titre, les
+// commandes et « Garder ce moment » à droite (player-layout, index.css),
+// dans l'ordre du téléphone ; sur téléphone, les enveloppes ne changent rien.
 export function PlayerPage() {
   const player = usePlayer()
   // Appelé même sans radio : un moment en attente (retour d'inscription)
@@ -63,52 +66,57 @@ export function PlayerPage() {
           pixels, puis la carte blanche de la station. Sa vignette est le
           drapeau en pixels de son pays (l'antenne si le pays n'a pas de
           drapeau dessiné), jamais une image inventée du lieu. */}
-      <WorldMap className="world-map--player" />
-      <div className="station-card">
-        <div className="station-card__art">
-          <PixelFlag countryCode={station.countryCode} size={72} />
+      <div className="player-layout">
+        <div className="player-layout__visual">
+          <WorldMap className="world-map--player" />
+          <div className="station-card">
+            <div className="station-card__art">
+              <PixelFlag countryCode={station.countryCode} size={72} />
+            </div>
+            <header className="screen-header station-card__text">
+              <h1>{station.name}</h1>
+              <StationPlace station={station} />
+              <SoundWave />
+            </header>
+          </div>
         </div>
-        <header className="screen-header station-card__text">
-          <h1>{station.name}</h1>
-          <StationPlace station={station} />
-          <SoundWave />
-        </header>
+        <div className="player-layout__panel">
+          {status === 'error' && <StreamFailure player={player} />}
+          {status === 'blocked' && <SoundBlocked player={player} />}
+
+          <NowPlayingTitle nowPlaying={player.nowPlaying} isPlaying={status === 'playing'} />
+
+          <div className="player-controls">
+            {/* Le son ne démarre qu'au toucher de ce bouton (ELS-65). Pendant
+                l'écoute, il prend la lueur pulsée du prototype (is-playing). */}
+            <button
+              type="button"
+              className={status === 'playing' ? 'player-toggle is-playing' : 'player-toggle'}
+              aria-label={toggleLabel(station.name, isOn)}
+              onClick={isOn ? player.pause : player.resume}
+            >
+              <Icon name={isOn ? 'pause' : 'play'} size={36} />
+            </button>
+            {player.nextInEntry && (
+              <button type="button" className="player-next" onClick={player.next}>
+                <span className="player-next__circle">
+                  <Icon name="next" size={24} />
+                </span>
+                Radio suivante
+              </button>
+            )}
+          </div>
+          {/* L'état écrit en toutes lettres et annoncé (table commune). */}
+          <p role="status" className="player-state">
+            {STATUS_TEXT[status] ?? ''}
+          </p>
+
+          <KeepMomentPanel
+            keeping={keeping}
+            onKeep={() => keeping.keep({ station, entry, title: player.nowPlaying?.title ?? null })}
+          />
+        </div>
       </div>
-
-      {status === 'error' && <StreamFailure player={player} />}
-      {status === 'blocked' && <SoundBlocked player={player} />}
-
-      <NowPlayingTitle nowPlaying={player.nowPlaying} isPlaying={status === 'playing'} />
-
-      <div className="player-controls">
-        {/* Le son ne démarre qu'au toucher de ce bouton (ELS-65). Pendant
-            l'écoute, il prend la lueur pulsée du prototype (is-playing). */}
-        <button
-          type="button"
-          className={status === 'playing' ? 'player-toggle is-playing' : 'player-toggle'}
-          aria-label={toggleLabel(station.name, isOn)}
-          onClick={isOn ? player.pause : player.resume}
-        >
-          <Icon name={isOn ? 'pause' : 'play'} size={36} />
-        </button>
-        {player.nextInEntry && (
-          <button type="button" className="player-next" onClick={player.next}>
-            <span className="player-next__circle">
-              <Icon name="next" size={24} />
-            </span>
-            Radio suivante
-          </button>
-        )}
-      </div>
-      {/* L'état écrit en toutes lettres et annoncé (table commune). */}
-      <p role="status" className="player-state">
-        {STATUS_TEXT[status] ?? ''}
-      </p>
-
-      <KeepMomentPanel
-        keeping={keeping}
-        onKeep={() => keeping.keep({ station, entry, title: player.nowPlaying?.title ?? null })}
-      />
     </>
   )
 }
