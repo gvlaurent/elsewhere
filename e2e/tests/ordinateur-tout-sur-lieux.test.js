@@ -98,6 +98,18 @@ test.describe('en 1280 × 800', () => {
       await expect(page).toHaveURL(/\/lieux$/);
     });
 
+    await test.step('le moment garde le thème du filtre : « Thème d’entrée : Jazz » dans « Mes moments » (ELS-87)', async () => {
+      const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+      await nav.getByRole('link', { name: 'Passeport' }).click();
+      await page.getByRole('link', { name: 'Tous mes moments' }).click();
+      const moments = page.getByRole('list', { name: 'Tous mes moments' }).getByRole('listitem');
+      await expect(moments).toHaveCount(1);
+      await expect(moments.first()).toContainText('Lagos Jazz Club');
+      await expect(moments.first()).toContainText('Thème d’entrée : Jazz');
+      // Le bandeau garde la radio pendant la navigation.
+      await expect(bar).toContainText('Lagos Jazz Club');
+    });
+
     await test.step('au clavier, l’ordre du bandeau : lecture, radio suivante absente (une seule radio Jazz à Lagos), garder', async () => {
       await bar.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' }).focus();
       await page.keyboard.press('Tab');
@@ -156,3 +168,25 @@ test.describe('en 1440 × 900', () => {
     });
   });
 });
+
+test.describe('plus de page Thèmes sur ordinateur (ELS-87), en 1280 × 800', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+
+  test('pas d’onglet Thèmes, et /themes/jazz ramène à la page Lieux avec Jazz choisi', async ({ page }) => {
+    await page.goto('/themes/jazz');
+    await expect(page).toHaveURL(/\/lieux$/);
+    await expect(page.getByRole('combobox', { name: 'Thème' }).locator('option:checked')).toHaveText('Jazz');
+    await expect(page.getByRole('combobox', { name: 'Lieu' }).locator('option')).toHaveText([
+      'Choisir un lieu', 'Nigeria — Lagos', 'Portugal — Lisbonne',
+    ]);
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await expect(nav.getByRole('link')).toHaveText(['Lieux', 'Passeport', 'Compte']);
+    await expect(page.locator('a[href^="/themes"]')).toHaveCount(0);
+
+    // /themes seul : la page Lieux, sans thème choisi.
+    await page.goto('/themes');
+    await expect(page).toHaveURL(/\/lieux$/);
+    await expect(page.getByRole('combobox', { name: 'Thème' }).locator('option:checked')).toHaveText('Tous les thèmes');
+  });
+});
+

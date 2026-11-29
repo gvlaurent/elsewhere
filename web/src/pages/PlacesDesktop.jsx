@@ -85,10 +85,14 @@ const NO_PLACES = []
 // du lieu : « Radio suivante » restera dans ce lieu, comme depuis le
 // tableau du direct. Partagée par « Écouter » et « Surprends-moi ». À
 // appeler pendant le clic. Reçoit le lecteur (usePlayer), le tableau du
-// direct du lieu ({ place, stations }) et l'identifiant de la radio ; ne
-// renvoie rien (rien ne se passe si la radio n'est pas dans le lieu).
-function playFromBoard(player, board, stationId) {
-  const entry = placeEntry(board.place, board.stations)
+// direct du lieu ({ place, stations }), l'identifiant de la radio et le
+// slug du thème du filtre (ou null) : il voyage avec la liste d'entrée et
+// devient le thème d'un moment gardé (ELS-87). C'est le thème du
+// lancement qui compte : changer le filtre ensuite ne change pas la radio
+// qui joue. Ne renvoie rien (rien ne se passe si la radio n'est pas dans
+// le lieu).
+function playFromBoard(player, board, stationId, themeSlug) {
+  const entry = placeEntry(board.place, board.stations, themeSlug)
   const playable = entry.stations.find((station) => station.id === stationId)
   if (playable) player.play(playable, entry)
 }
@@ -146,6 +150,12 @@ export function PlacesDesktop({ status, places, error, retry }) {
   const loadedPlaces = status === 'success' ? places : NO_PLACES
   const location = useLocation()
   const [themeSlug, setThemeSlug] = useState(null)
+  // Le thème d'une adresse /themes/:slug ouverte directement (ELS-87),
+  // transmis par desktop-redirects.jsx (state.themeSlug), en attente de la
+  // liste des thèmes : il n'est appliqué que s'il y figure.
+  const [requestedTheme, setRequestedTheme] = useState(() =>
+    typeof location.state?.themeSlug === 'string' ? location.state.themeSlug : null,
+  )
   // Le lieu choisi. Au départ, celui d'une adresse /lieux/:id ouverte
   // directement, que desktop-redirects.jsx transmet dans l'état de
   // navigation ; il n'est pris que s'il est dans la liste (voir place).
@@ -165,6 +175,15 @@ export function PlacesDesktop({ status, places, error, retry }) {
   // La dernière liste filtrée déjà comparée au lieu choisi (voir plus bas).
   const [checkedThemeList, setCheckedThemeList] = useState(null)
   const themes = useApiData(getThemes)
+  // Liste des thèmes lue (ou en erreur) : le thème demandé est choisi s'il
+  // existe, sinon le filtre reste « Tous les thèmes ». Une seule fois,
+  // pendant l'affichage (même modèle que le lieu remis à vide plus bas).
+  if (requestedTheme !== null && themes.status !== 'loading') {
+    setRequestedTheme(null)
+    if (themes.status === 'success' && themes.data.some((theme) => theme.slug === requestedTheme)) {
+      setThemeSlug(requestedTheme)
+    }
+  }
   const themePlaces = useApiData(loadThemePlaces, themeSlug)
   const surpriseDraw = useSurpriseDraw(themeSlug)
   const player = usePlayer()
@@ -262,7 +281,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
   // « Écouter » : lance la radio choisie dans le lecteur commun. Le son
   // démarre ici, pendant le clic, et nulle part ailleurs.
   function listen() {
-    if (boardData && chosenStation) playFromBoard(player, boardData, chosenStation.id)
+    if (boardData && chosenStation) playFromBoard(player, boardData, chosenStation.id, themeSlug)
   }
 
   // « Surprends-moi » : joue le tirage lu d'avance (un lieu qui a des
@@ -292,7 +311,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
     if (!menuPlaces.some((candidate) => candidate.id === draw.place.id)) setDrawnPlace(draw.place)
     choosePlace(draw.place.id)
     setStationId(draw.stationId)
-    playFromBoard(player, draw, draw.stationId)
+    playFromBoard(player, draw, draw.stationId, themeSlug)
     surpriseDraw.renew()
   }
 

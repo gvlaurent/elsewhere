@@ -4,18 +4,24 @@
 // jamais une station venue d'ailleurs (ADR-0011).
 //
 // Une liste d'entrée a la forme :
-// { kind: 'place' | 'theme', id ou slug, name, path, stations }
+// { kind: 'place' | 'theme', id ou slug, name, path, stations, themeSlug? }
+// - themeSlug (lieu seulement, ELS-87) : le thème choisi dans le filtre de
+//   la page Lieux sur ordinateur au lancement de la radio, ou null. Il
+//   devient le thème d'entrée d'un moment gardé (ADR-0021) ;
 // - path : l'écran d'où l'on vient, pour le lien « ← Dakar » du lecteur ;
 // - stations : [{ id, name, streamUrl, placeName, countryCode, countryName,
 //   timezone }], ce dont le lecteur a besoin pour jouer, afficher l'heure
 //   locale et le drapeau du pays (ELS-78).
 
 // Fabrique la liste d'entrée d'un lieu. Reçoit le lieu ({ id, name,
-// countryCode, countryName, timezone }) et ses stations telles que les renvoie l'API
-// (sans lieu : il est le même pour toutes). Renvoie la liste d'entrée.
-export function placeEntry(place, stations) {
+// countryCode, countryName, timezone }), ses stations telles que les
+// renvoie l'API (sans lieu : il est le même pour toutes) et, en option, le
+// slug du thème du filtre (ELS-87 : page Lieux de l'ordinateur ; null
+// ailleurs). Renvoie la liste d'entrée.
+export function placeEntry(place, stations, themeSlug = null) {
   return {
     kind: 'place',
+    themeSlug,
     id: place.id,
     name: place.name,
     path: `/lieux/${place.id}`,
