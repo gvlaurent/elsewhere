@@ -14,7 +14,10 @@ import { login, logout, me, register } from '../controllers/auth-controller.js';
 // 254 caractères : la longueur maximale d'une adresse e-mail.
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
-const registerBody = z.object({
+// Corps de l'inscription et de la connexion. Exportés pour que
+// openapi.test.js vérifie que les exemples de api/openapi.yaml passent
+// cette validation (ELS-29).
+export const registerBody = z.object({
   email,
   // 12 caractères au moins : sans second facteur, la longueur est la
   // meilleure défense. 128 au plus, pour qu'un texte énorme ne coûte pas
@@ -25,7 +28,7 @@ const registerBody = z.object({
   consent: z.literal(true, { error: 'Le consentement est obligatoire pour créer un compte' }),
 });
 
-const loginBody = z.object({
+export const loginBody = z.object({
   email,
   // Aucune règle de longueur minimale à la connexion : la réponse ne doit
   // rien apprendre à un attaquant sur les règles des mots de passe.

@@ -1,0 +1,1084 @@
+# Rôle : documentation de l'API d'Elsewhere au format OpenAPI 3.1 (story
+# C12, ELS-29). Écrite à la main, pas générée depuis le code (ADR-0014).
+# Lue par src/config/openapi-document.js, servie en JSON par
+# GET /api/openapi.json et affichée en page lisible par GET /api/docs/.
+#
+# Elle ne peut pas vieillir en silence : src/openapi.test.js fait échouer
+# npm test si une route montée dans Express n'est pas décrite ici (ou
+# l'inverse), si la sécurité décrite ne suit pas requireAuth, si ce
+# document n'est plus un OpenAPI valide, ou si les exemples des comptes et
+# des moments ne correspondent plus à la validation Zod.
+#
+# Les exemples viennent du code et des tests (Lagos, Cool FM, Dakar…), pas
+# de l'imagination. Un titre en cours ou gardé est soit null (« titre
+# indisponible »), soit un exemple de la forme « Artiste – Titre » : jamais
+# de faux titre (PRD, principe n° 2).
+openapi: 3.1.0
+info:
+  title: API d'Elsewhere
+  version: 0.1.0
+  summary: Les radios du monde, ce qui passe en ce moment dans un lieu ou un genre.
+  description: |
+    API Express d'Elsewhere, organisée en couches (routes → contrôleurs →
+    services → accès aux données). Toutes les adresses commencent par `/api`.
+
+    **Écouter ne demande pas de compte.** Seules les routes qui gardent ou
+    relisent des données personnelles (moments, passeport, `me`) exigent une
+    session : un cookie `elsewhere_session` posé à l'inscription ou à la
+    connexion, `HttpOnly`, `Secure`, `SameSite=Lax`, limité à `/api`.
+
+    **Format commun des erreurs.** Toute erreur repart en JSON
+    `{ "error": { "message", "details" } }`. `details` liste les champs
+    refusés par la validation (400), vide sinon. En plus des réponses
+    décrites route par route, n'importe quelle route peut répondre :
+
+    - 400 « JSON mal formé » si le corps n'est pas du JSON valide ;
+    - 413 ou 415 « Requête refusée » si le corps dépasse 100 ko ou est mal encodé ;
+    - 500 « Erreur interne du serveur », sans aucun détail technique.
+
+    **Jamais de faux titre.** Un titre (`title`, `trackTitle`) vaut `null`
+    quand il est indisponible, trop ancien (plus de 5 minutes) ou douteux.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /
+    description: Même adresse que la page (en local par Vite, en préproduction par Render).
+tags:
+  - name: Santé
+    description: L'API répond-elle ?
+  - name: Comptes
+    description: Inscription avec consentement, connexion, déconnexion (F4, C1, C2).
+  - name: Lieux
+    description: Entrée par un lieu et tableau du direct (F1). Publiques.
+  - name: Thèmes
+    description: Entrée par un genre musical, liste fermée de 11 thèmes (F2). Publiques.
+  - name: Stations
+    description: Titre en cours d'une station, relevé pendant l'écoute. Publique.
+  - name: Moments
+    description: Garder, lister et supprimer ses moments (F5, F6). Session exigée.
+  - name: Passeport
+    description: Les moments rangés par pays (F6). Session exigée.
+  - name: Documentation
+    description: Ce document lui-même (C12).
+
+paths:
+  /api/health:
+    get:
+      tags: [Santé]
+      operationId: getHealth
+      summary: Vérifier que l'API répond
+      description: |
+        Répond sans interroger la base, pour qu'un incident de base ne fasse
+        pas croire que l'API est arrêtée. Render l'appelle avant de basculer
+        sur une nouvelle version.
+      responses:
+        '200':
+          description: L'API tourne.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+              example:
+                status: ok
+
+  /api/auth/register:
+    post:
+      tags: [Comptes]
+      operationId: register
+      summary: Créer un compte
+      description: |
+        Crée un compte de membre et ouvre sa session (cookie posé). Le
+        consentement doit être donné par le membre lui-même : seul `true`
+        est accepté. L'e-mail est mis en minuscules et débarrassé de ses
+        espaces avant d'être vérifié.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterBody'
+            examples:
+              inscription:
+                summary: Inscription de Julien
+                value:
+                  email: julien@example.com
+                  password: radio de Lagos le soir
+                  consent: true
+      responses:
+        '201':
+          description: Compte créé ; le cookie de session est posé.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SetSessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+              example:
+                user:
+                  id: 1
+                  email: julien@example.com
+                  role: member
+                  consentAt: '2026-11-27T10:00:00.000Z'
+                  createdAt: '2026-11-27T10:00:00.000Z'
+        '400':
+          description: |
+            Données invalides. Exemple réel : la réponse au corps
+            `{ "email": "pas-un-email", "password": "court", "consent": false }`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                champsRefuses:
+                  summary: E-mail invalide, mot de passe trop court, consentement absent
+                  value:
+                    error:
+                      message: Requête invalide
+                      details:
+                        - location: body
+                          field: email
+                          message: adresse e-mail invalide
+                        - location: body
+                          field: password
+                          message: 'Trop petit : chaîne de caractères doit avoir >=12 caractères'
+                        - location: body
+                          field: consent
+                          message: Le consentement est obligatoire pour créer un compte
+        '409':
+          description: Un compte existe déjà avec cet e-mail (majuscules et espaces ignorés).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Un compte existe déjà avec cet e-mail
+                  details: []
+
+  /api/auth/login:
+    post:
+      tags: [Comptes]
+      operationId: login
+      summary: Se connecter
+      description: |
+        Ouvre une nouvelle session (cookie posé, valable 30 jours). Au-delà de
+        10 échecs en 15 minutes pour un même e-mail, toute tentative est
+        refusée (429), même avec le bon mot de passe.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginBody'
+            examples:
+              connexion:
+                summary: Connexion de Julien
+                value:
+                  email: julien@example.com
+                  password: radio de Lagos le soir
+      responses:
+        '200':
+          description: Connecté ; un nouveau cookie de session est posé.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SetSessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: |
+            E-mail inconnu ou mot de passe faux : le même message dans les deux
+            cas, pour ne pas révéler quels e-mails ont un compte.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: E-mail ou mot de passe incorrect
+                  details: []
+        '429':
+          description: Trop d'échecs de connexion pour cet e-mail (plus de 10 en 15 minutes).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Trop de tentatives de connexion. Réessaie dans 15 minutes.
+                  details: []
+
+  /api/auth/logout:
+    post:
+      tags: [Comptes]
+      operationId: logout
+      summary: Se déconnecter
+      description: |
+        Supprime la session en base et efface le cookie. Ne demande pas de
+        session valide : sans cookie, la réponse est la même.
+      responses:
+        '204':
+          description: Session supprimée, cookie effacé.
+
+  /api/auth/me:
+    get:
+      tags: [Comptes]
+      operationId: me
+      summary: Savoir qui est connecté
+      description: Appelée par l'interface à son chargement.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Le membre connecté.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/places:
+    get:
+      tags: [Lieux]
+      operationId: listPlaces
+      summary: Lister les lieux
+      description: Les lieux qui ont au moins une station active, triés par nom.
+      responses:
+        '200':
+          description: La liste des lieux.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [places]
+                properties:
+                  places:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlaceSummary'
+              example:
+                places:
+                  - id: 1
+                    name: Dakar
+                    countryCode: SN
+                    countryName: Sénégal
+                    timezone: Africa/Dakar
+                    stationCount: 2
+
+  /api/places/{id}/stations:
+    get:
+      tags: [Lieux]
+      operationId: getPlaceBoard
+      summary: Tableau du direct d'un lieu
+      description: |
+        Le lieu et chacune de ses stations actives avec son titre en cours :
+        `title` est le dernier titre relevé s'il a moins de 5 minutes, sinon
+        `null` (« titre indisponible »). Les stations masquées n'y sont pas.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Le lieu et ses stations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [place, stations]
+                properties:
+                  place:
+                    $ref: '#/components/schemas/Place'
+                  stations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BoardStation'
+              example:
+                place:
+                  id: 1
+                  name: Dakar
+                  countryCode: SN
+                  countryName: Sénégal
+                  timezone: Africa/Dakar
+                stations:
+                  - id: 7
+                    name: Radio Teranga
+                    streamUrl: https://stream.example/1
+                    homepageUrl: null
+                    title: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Lieu introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Lieu introuvable
+                  details: []
+
+  /api/themes:
+    get:
+      tags: [Thèmes]
+      operationId: listThemes
+      summary: Lister les thèmes
+      description: |
+        Les 11 thèmes de la liste fermée, dans l'ordre de l'écran, thèmes vides
+        compris, avec le nombre de stations actives de chacun.
+      responses:
+        '200':
+          description: La liste des thèmes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [themes]
+                properties:
+                  themes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Theme'
+              example:
+                themes:
+                  - slug: afrobeats
+                    name: Afrobeats
+                    stationCount: 1
+                  - slug: highlife
+                    name: Highlife
+                    stationCount: 1
+                  - slug: fado
+                    name: Fado
+                    stationCount: 0
+
+  /api/themes/{slug}/stations:
+    get:
+      tags: [Thèmes]
+      operationId: getThemeStations
+      summary: Stations d'un thème
+      description: |
+        Les stations actives du thème, chacune avec son lieu, son fuseau et
+        son titre en cours (ou `null`). Si le thème n'a aucune station,
+        `neighbor` propose un thème voisin qui en a ; sinon il vaut `null`.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: Le thème, en minuscules, chiffres et tirets.
+          schema:
+            $ref: '#/components/schemas/ThemeSlug'
+          example: highlife
+      responses:
+        '200':
+          description: Le thème, ses stations et, s'il est vide, son voisin.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [theme, stations, neighbor]
+                properties:
+                  theme:
+                    $ref: '#/components/schemas/Theme'
+                  stations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ThemeStation'
+                  neighbor:
+                    oneOf:
+                      - $ref: '#/components/schemas/Theme'
+                      - type: 'null'
+              examples:
+                avecStations:
+                  summary: Un thème qui a des stations
+                  value:
+                    theme:
+                      slug: jazz
+                      name: Jazz
+                      stationCount: 1
+                    stations:
+                      - id: 3
+                        name: Joy FM
+                        streamUrl: https://stream.example/3
+                        homepageUrl: null
+                        placeName: Accra
+                        countryName: Ghana
+                        timezone: Africa/Accra
+                        title: null
+                    neighbor: null
+                themeVide:
+                  summary: Un thème vide, et son voisin
+                  value:
+                    theme:
+                      slug: fado
+                      name: Fado
+                      stationCount: 0
+                    stations: []
+                    neighbor:
+                      slug: arabesk
+                      name: Arabesk
+                      stationCount: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Le slug est bien formé mais n'est pas dans la liste fermée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Thème introuvable
+                  details: []
+
+  /api/stations/{id}/now-playing:
+    get:
+      tags: [Stations]
+      operationId: getStationNowPlaying
+      summary: Titre en cours d'une station
+      description: |
+        Appelée par le lecteur toutes les 30 secondes pendant l'écoute. L'API
+        relit le flux de la station au plus une fois toutes les 25 secondes,
+        et ne garde le texte lu que s'il est classé « Artiste – Titre ». Seul
+        l'identifiant est lu : le flux est toujours celui de la base.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Le titre en cours, ou null s'il est indisponible.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NowPlaying'
+              examples:
+                titreLisible:
+                  summary: Un titre lisible (exemple)
+                  value:
+                    stationId: 7
+                    title: Youssou N'Dour – Birima
+                    readAt: '2026-11-27T10:00:00.000Z'
+                titreIndisponible:
+                  summary: Titre indisponible
+                  value:
+                    stationId: 7
+                    title: null
+                    readAt: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Station inconnue ou masquée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Station introuvable
+                  details: []
+
+  /api/moments:
+    post:
+      tags: [Moments]
+      operationId: keepMoment
+      summary: Garder un moment
+      description: |
+        Garde la station écoutée. Le navigateur n'envoie que la station, le
+        thème d'entrée et le titre qu'il affichait (`seenTitle`). Le serveur
+        calcule tout le reste : copies du nom de la station et du lieu, heure
+        locale, et titre gardé. Ce titre est celui que le serveur a lu
+        lui-même, s'il a moins de 5 minutes **et** s'il est égal à
+        `seenTitle` ; sinon `trackTitle` vaut `null`. Tout autre champ est
+        ignoré.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeepMomentBody'
+            examples:
+              parUnTheme:
+                summary: Entré par le thème highlife, titre affiché à l'écran
+                value:
+                  stationId: 7
+                  themeSlug: highlife
+                  seenTitle: Fela Kuti - Zombie
+              parUnLieuSansTitre:
+                summary: Entré par un lieu, « titre indisponible » à l'écran
+                value:
+                  stationId: 7
+                  themeSlug: null
+                  seenTitle: null
+      responses:
+        '201':
+          description: Moment gardé.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [moment]
+                properties:
+                  moment:
+                    $ref: '#/components/schemas/Moment'
+              example:
+                moment:
+                  id: 1
+                  stationId: 7
+                  themeId: 2
+                  stationName: Cool FM
+                  placeName: Lagos
+                  countryCode: NG
+                  countryName: Nigeria
+                  themeName: Highlife
+                  trackTitle: Fela Kuti - Zombie
+                  keptAt: '2026-11-27T10:00:00.000Z'
+                  localTime: '2026-11-27T11:00:00'
+        '400':
+          description: |
+            Données invalides. Exemple réel : la réponse au corps
+            `{ "stationId": "abc", "themeSlug": "../auth", "seenTitle": 42 }`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                champsRefuses:
+                  summary: Trois champs de mauvaise forme
+                  value:
+                    error:
+                      message: Requête invalide
+                      details:
+                        - location: body
+                          field: stationId
+                          message: 'Entrée invalide : nombre attendu, chaîne de caractères reçu'
+                        - location: body
+                          field: themeSlug
+                          message: Thème mal formé
+                        - location: body
+                          field: seenTitle
+                          message: 'Entrée invalide : chaîne de caractères attendu, nombre reçu'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: |
+            La station n'existe pas ou est masquée, ou le thème n'est pas dans
+            la liste fermée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                station:
+                  summary: Station inconnue ou masquée
+                  value:
+                    error:
+                      message: Station introuvable
+                      details: []
+                theme:
+                  summary: Thème hors de la liste
+                  value:
+                    error:
+                      message: Thème introuvable
+                      details: []
+    get:
+      tags: [Moments]
+      operationId: listMoments
+      summary: Lister mes moments
+      description: Les moments du membre connecté, du plus récent au plus ancien. Jamais ceux d'un autre.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Les moments du membre, éventuellement aucun.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [moments]
+                properties:
+                  moments:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Moment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/moments/{id}:
+    delete:
+      tags: [Moments]
+      operationId: deleteMoment
+      summary: Supprimer un de mes moments
+      description: |
+        Supprime le moment s'il appartient au membre connecté. Le moment d'un
+        autre membre répond 404, comme un moment qui n'existe pas : on
+        n'apprend rien sur les moments des autres.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '204':
+          description: Moment supprimé.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Moment inexistant ou appartenant à un autre membre.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Moment introuvable
+                  details: []
+
+  /api/passport:
+    get:
+      tags: [Passeport]
+      operationId: getPassport
+      summary: Mon passeport
+      description: |
+        Les pays où le membre a gardé des moments, du plus récemment visité au
+        plus ancien, avec le nombre de moments. Calculé à chaque lecture à
+        partir des moments (ADR-0012). Liste vide sans moment.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Les pays du passeport.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [countries]
+                properties:
+                  countries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PassportCountry'
+              example:
+                countries:
+                  - countryCode: NG
+                    countryName: Nigeria
+                    momentCount: 2
+                    lastKeptAt: '2026-11-27T10:00:00.000Z'
+                    lastLocalTime: '2026-11-27T11:00:00'
+                  - countryCode: SN
+                    countryName: Sénégal
+                    momentCount: 1
+                    lastKeptAt: '2026-11-25T10:00:00.000Z'
+                    lastLocalTime: '2026-11-25T10:00:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/passport/{countryCode}:
+    get:
+      tags: [Passeport]
+      operationId: getPassportCountry
+      summary: Mes moments dans un pays
+      description: |
+        Les moments du membre dans ce pays, du plus récent au plus ancien, au
+        même format que `GET /api/moments`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: countryCode
+          in: path
+          required: true
+          description: Code ISO du pays, deux lettres ; accepté en minuscules.
+          schema:
+            type: string
+            pattern: '^[A-Za-z]{2}$'
+          example: NG
+      responses:
+        '200':
+          description: Le pays et ses moments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [country, moments]
+                properties:
+                  country:
+                    type: object
+                    required: [countryCode, countryName]
+                    properties:
+                      countryCode:
+                        $ref: '#/components/schemas/CountryCode'
+                      countryName:
+                        type: string
+                  moments:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Moment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Le membre n'a aucun moment dans ce pays.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Pays absent de votre passeport
+                  details: []
+
+  /api/openapi.json:
+    get:
+      tags: [Documentation]
+      operationId: getOpenApiDocument
+      summary: Ce document, en JSON
+      description: |
+        Le document OpenAPI brut, converti du fichier `api/openapi.yaml`. La
+        page lisible est servie à `/api/docs/`.
+      responses:
+        '200':
+          description: Le document OpenAPI 3.1.
+          content:
+            application/json:
+              schema:
+                type: object
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: elsewhere_session
+      description: |
+        Jeton de session posé par l'inscription ou la connexion, valable 30
+        jours. `HttpOnly` : le JavaScript de la page ne peut pas le lire ; le
+        navigateur l'envoie seul avec chaque appel à `/api`.
+
+  headers:
+    SetSessionCookie:
+      description: 'Cookie de session : elsewhere_session=…; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000'
+      schema:
+        type: string
+
+  parameters:
+    PathId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant, des chiffres seulement, entier positif.
+      schema:
+        type: string
+        pattern: '^\d+$'
+      example: '7'
+
+  responses:
+    BadRequest:
+      description: Données invalides ; chaque champ refusé est listé dans `details`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            identifiantInvalide:
+              summary: Un identifiant qui n'est pas fait de chiffres
+              value:
+                error:
+                  message: Requête invalide
+                  details:
+                    - location: params
+                      field: id
+                      message: 'Identifiant invalide : des chiffres seulement'
+    Unauthorized:
+      description: Pas de session valide (pas de cookie, jeton inconnu ou expiré).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              message: Connexion requise
+              details: []
+
+  schemas:
+    Error:
+      type: object
+      description: Format commun de toutes les erreurs de l'API.
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [message, details]
+          properties:
+            message:
+              type: string
+              description: Message en français, sans détail technique.
+            details:
+              type: array
+              description: Champs refusés par la validation (400) ; vide sinon.
+              items:
+                type: object
+                required: [location, field, message]
+                properties:
+                  location:
+                    type: string
+                    enum: [params, query, body]
+                  field:
+                    type: [string, 'null']
+                    description: Le champ fautif, ou null quand c'est l'ensemble qui est faux.
+                  message:
+                    type: string
+
+    RegisterBody:
+      type: object
+      required: [email, password, consent]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+        consent:
+          type: boolean
+          const: true
+          description: Case cochée par le membre lui-même (C2).
+
+    LoginBody:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+
+    User:
+      type: object
+      description: Un compte, sans son mot de passe ni son empreinte.
+      required: [id, email, role, consentAt, createdAt]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [member, admin]
+        consentAt:
+          type: string
+          format: date-time
+          description: Date du consentement, prise par le serveur.
+        createdAt:
+          type: string
+          format: date-time
+
+    UserResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+
+    CountryCode:
+      type: string
+      pattern: '^[A-Z]{2}$'
+      description: Code ISO 3166-1 du pays, deux lettres majuscules.
+
+    Place:
+      type: object
+      required: [id, name, countryCode, countryName, timezone]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        countryCode:
+          $ref: '#/components/schemas/CountryCode'
+        countryName:
+          type: string
+        timezone:
+          type: string
+          description: Fuseau horaire IANA, pour l'heure locale.
+
+    PlaceSummary:
+      allOf:
+        - $ref: '#/components/schemas/Place'
+        - type: object
+          required: [stationCount]
+          properties:
+            stationCount:
+              type: integer
+              minimum: 1
+              description: Nombre de stations actives du lieu.
+
+    Title:
+      type: [string, 'null']
+      description: |
+        Titre en cours, « Artiste – Titre », ou null s'il est indisponible :
+        jamais inventé.
+
+    Station:
+      type: object
+      required: [id, name, streamUrl, homepageUrl, title]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        streamUrl:
+          type: string
+          format: uri
+          description: Flux en HTTPS, lu directement par le navigateur.
+        homepageUrl:
+          type: [string, 'null']
+        title:
+          $ref: '#/components/schemas/Title'
+
+    BoardStation:
+      description: Une station du tableau du direct d'un lieu.
+      allOf:
+        - $ref: '#/components/schemas/Station'
+
+    ThemeStation:
+      description: Une station d'un thème, avec son lieu et son fuseau (pour l'heure locale du lecteur).
+      allOf:
+        - $ref: '#/components/schemas/Station'
+        - type: object
+          required: [placeName, countryName, timezone]
+          properties:
+            placeName:
+              type: string
+            countryName:
+              type: string
+            timezone:
+              type: string
+
+    ThemeSlug:
+      type: string
+      maxLength: 64
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+
+    Theme:
+      type: object
+      required: [slug, name, stationCount]
+      properties:
+        slug:
+          $ref: '#/components/schemas/ThemeSlug'
+        name:
+          type: string
+        stationCount:
+          type: integer
+          minimum: 0
+
+    NowPlaying:
+      type: object
+      required: [stationId, title, readAt]
+      properties:
+        stationId:
+          type: integer
+        title:
+          $ref: '#/components/schemas/Title'
+        readAt:
+          type: [string, 'null']
+          format: date-time
+          description: Heure de la lecture qui a donné ce titre, ou null.
+
+    KeepMomentBody:
+      type: object
+      required: [stationId]
+      properties:
+        stationId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        themeSlug:
+          description: Thème d'entrée ; absent ou null si l'auditeur est entré par un lieu.
+          oneOf:
+            - $ref: '#/components/schemas/ThemeSlug'
+            - type: 'null'
+        seenTitle:
+          type: [string, 'null']
+          maxLength: 500
+          description: Titre affiché à l'écran au moment du toucher ; absent ou null si « titre indisponible ».
+
+    Moment:
+      type: object
+      description: Un moment gardé. Il garde une copie de la station, du lieu et du thème.
+      required:
+        - id
+        - stationId
+        - themeId
+        - stationName
+        - placeName
+        - countryCode
+        - countryName
+        - themeName
+        - trackTitle
+        - keptAt
+        - localTime
+      properties:
+        id:
+          type: integer
+        stationId:
+          type: [integer, 'null']
+          description: null si la station a depuis été supprimée du catalogue.
+        themeId:
+          type: [integer, 'null']
+        stationName:
+          type: string
+        placeName:
+          type: string
+        countryCode:
+          $ref: '#/components/schemas/CountryCode'
+        countryName:
+          type: string
+        themeName:
+          type: [string, 'null']
+          description: null quand l'auditeur est entré par un lieu.
+        trackTitle:
+          $ref: '#/components/schemas/Title'
+        keptAt:
+          type: string
+          format: date-time
+          description: Instant exact où le moment a été gardé.
+        localTime:
+          type: string
+          description: Heure qu'il était sur place, sans fuseau (AAAA-MM-JJTHH:MM:SS).
+          examples:
+            - '2026-11-27T11:00:00'
+
+    PassportCountry:
+      type: object
+      required: [countryCode, countryName, momentCount, lastKeptAt, lastLocalTime]
+      properties:
+        countryCode:
+          $ref: '#/components/schemas/CountryCode'
+        countryName:
+          type: string
+        momentCount:
+          type: integer
+          minimum: 1
+        lastKeptAt:
+          type: string
+          format: date-time
+        lastLocalTime:
+          type: string
+          description: Heure sur place du dernier moment, sans fuseau.
