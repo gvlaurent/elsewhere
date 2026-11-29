@@ -117,8 +117,13 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses antennes, l
     await expect.poll(async () => (await playedSources(page)).length).toBe(before + 1);
     // Les deux menus montrent ce qui a été tiré, et la barre le joue.
     await expect(placeMenu.locator('option:checked')).not.toHaveText('Choisir un lieu');
-    const chosen = await radioMenu.locator('option:checked').getAttribute('value');
-    expect(Number(chosen)).toBeGreaterThan(0);
+    // Le menu « Radio » lit le tableau du lieu tiré : il montre un court
+    // instant « Chargement des radios… » (valeur vide). On attend la radio
+    // au lieu de lire le menu une seule fois (échec intermittent vu le
+    // 29/11/2026, ELS-30).
+    await expect
+      .poll(async () => Number(await radioMenu.locator('option:checked').getAttribute('value')))
+      .toBeGreaterThan(0);
     await expect(bar).toBeVisible();
   });
 });

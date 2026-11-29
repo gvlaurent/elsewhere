@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -162,9 +162,11 @@ flowchart LR
 
 Le détail des outils et de leurs versions est dans `docs/els-11-environnement.md`.
 
-**L'intégration continue** (`.github/workflows/ci.yml`) rejoue à chaque push, sur une machine neuve de GitHub Actions, ce qu'on lance en local, en trois travaux : ESLint et les tests pour l'API ; ESLint, les tests et la construction pour l'interface ; et, depuis ELS-28, les tests de bout en bout (« Bout en bout (Playwright) »), qui publient leur rapport HTML en artefact. Les tests de base visent Supabase dans un schéma jetable, avec l'adresse de la base rangée dans le secret GitHub `DATABASE_URL` ; sans ce secret, ils sont sautés. Une PR ne peut être fusionnée que si les contrôles exigés sont verts (règle de protection de `main` : le contrôle « Bout en bout » est à y ajouter). Les niveaux de tests et les tests de sécurité sont décrits dans [`docs/plan-de-tests.md`](plan-de-tests.md).
+**L'intégration continue** (`.github/workflows/ci.yml`) rejoue à chaque push, sur une machine neuve de GitHub Actions, ce qu'on lance en local, en trois travaux : ESLint et les tests pour l'API ; ESLint, les tests et la construction pour l'interface ; et, depuis ELS-28, les tests de bout en bout (« Bout en bout (Playwright) »), qui publient leur rapport HTML en artefact. Les tests de base visent Supabase dans un schéma jetable, avec l'adresse de la base rangée dans le secret GitHub `DATABASE_URL` ; sans ce secret, ils sont sautés. Une PR ne peut être fusionnée que si les contrôles exigés sont verts (règle de protection de `main` : les trois travaux sont exigés, vérifié le 29 novembre 2026). Les niveaux de tests et les tests de sécurité sont décrits dans [`docs/plan-de-tests.md`](plan-de-tests.md).
 
 **L'hébergement** est décrit dans `render.yaml` ([ADR-0003](adr/0003-hebergement-sur-render.md)) : l'API (`elsewhere-api`, Node 24, Francfort) et l'interface (`elsewhere-web`, site statique) sont chez Render. Le navigateur ne connaît qu'une adresse, celle de l'interface : Render y transmet `/api/*` à l'API, comme Vite le fait en développement. Les deux services ne se déploient qu'après une CI verte sur `main` ; l'API lance la migration de la base à son démarrage. Adresse de préproduction : <https://elsewhere-web-ifej.onrender.com>. Le site statique de l'interface reçoit de Render ses en-têtes de sécurité (`headers` dans `render.yaml`, ELS-28) : une politique de contenu (CSP) qui n'autorise que les scripts et les appels d'Elsewhere, et le son des radios en HTTPS, plus la protection contre l'affichage dans un cadre.
+
+**La mise en production** (ELS-30) est décrite pour le jury dans [`docs/mise-en-production.md`](mise-en-production.md) : la chaîne du push à la bascule, ce qui se passe quand une étape échoue (l'ancienne version reste en ligne), les variables d'environnement par leur nom, les migrations vers l'avant, le retour arrière, l'importation des stations, l'offre de Render et la recréation de zéro. Après chaque mise en ligne, `npm run verifier:en-ligne` (dans `e2e/`) vérifie la version servie par Render, en lectures seulement ([ADR-0018](adr/0018-verification-en-ligne-a-la-main-apres-chaque-mise-en-ligne.md)) ; vérifié le 29 novembre 2026 : 7 sur 7, et Render ne pose pas la politique de contenu de l'interface sur `/api/docs/` (ELS-75). **Le MVP est gelé** depuis ELS-30 jusqu'au 14 décembre 2026 (`CONTRIBUTING.md`) ; ce qui est livré et reporté est dans [`docs/bilan-mvp.md`](bilan-mvp.md).
 
 **Les tests de bout en bout** (ELS-28, [ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md)) vivent dans leur propre dossier. Playwright y démarre la vraie API sur un schéma jetable, avec un jeu de données de test et un faux client ICY, puis l'interface construite, et pilote Chromium en écran de téléphone, et en grand écran pour la version ordinateur (ELS-79) :
 
@@ -177,7 +179,10 @@ e2e/
 ├── support/
 │   ├── environment.js        ports réservés (API 3100, interface 4173) et présence de la base, écrits une seule fois
 │   ├── test-data.js          lieux, stations, thèmes et titres de test, dont les textes piégés (XSS)
-│   └── fixtures.js           saut sans base, son simulé, membre et moment créés par l'API, passage de l'écran d'entrée (ELS-78)
+│   ├── fixtures.js           saut sans base, son simulé, membre et moment créés par l'API, passage de l'écran d'entrée (ELS-78)
+│   └── online-checks.js      logique de la vérification en ligne : 7 lectures, en-têtes lus dans render.yaml, attente du réveil (ELS-30)
+├── scripts/
+│   └── verifier-en-ligne.js  npm run verifier:en-ligne [-- adresse] : vérifie la version servie par Render, à la main après chaque mise en ligne (ELS-30, ADR-0018)
 └── tests/
     ├── parcours-principal.test.js   écouter, garder un moment sans compte, s'inscrire, passeport, supprimer, se déconnecter
     ├── entree-par-theme.test.js     un thème, ses stations, la radio suivante reste dans le thème
@@ -187,7 +192,8 @@ e2e/
     ├── securite-acces.test.js       sans compte : rien de privé ; un membre B face aux moments de A
     ├── securite-session.test.js     cookie HttpOnly, SameSite=Lax, Secure ; inutilisable après déconnexion
     ├── securite-entrees.test.js     400 propres, sans trace technique ; identifiant piégé refusé avant la base
-    └── securite-en-tetes.test.js    en-têtes de l'API ; CSP de render.yaml rejouée, son compris, sur téléphone et en grand écran, et sur /api/docs/ (pire cas)
+    ├── securite-en-tetes.test.js    en-têtes de l'API ; CSP de render.yaml rejouée, son compris, sur téléphone et en grand écran, et sur /api/docs/ (pire cas, absent en préproduction le 29/11, ELS-75)
+    └── verification-en-ligne.test.js   la vérification en ligne sans réseau : chaque panne repérée, seulement des GET et HEAD (ELS-30)
 ```
 
 ## L'interface React
@@ -230,7 +236,7 @@ flowchart LR
 | `/moments` | Mes moments : tous les moments, du plus récent au plus ancien, suppression confirmée (F6) | 10, 11 |
 | toute autre | Page introuvable | |
 
-- **Qui est connecté** : au chargement, `AuthProvider` appelle `GET /api/auth/me` (200 : le membre ; 401 : personne). Le cookie de session est `HttpOnly` : seule l'API sait s'il est valide. Les écrans de compte affichent « Chargement… » jusqu'à la réponse, puis redirigent si besoin. Une réponse de `/me` arrivée après une connexion ou une inscription réussie est ignorée. L'onglet « Compte » mène au compte ou à la connexion selon la réponse.
+- **Qui est connecté** : au chargement, `AuthProvider` appelle `GET /api/auth/me` (200 : le membre ; 401 : personne). Le cookie de session est `HttpOnly` : seule l'API sait s'il est valide. Les écrans de compte affichent « Chargement… » jusqu'à la réponse, puis redirigent si besoin. Une réponse de `/me` arrivée après une connexion ou une inscription réussie est ignorée. Si `/me` ne répond pas (réseau, erreur 5xx, API gratuite qui se réveille), ce n'est pas un visiteur : `AuthProvider` expose `loadError` et `retryLoad()`, et « Mon compte » et les écrans privés affichent `SessionLoadError` (« Serveur injoignable. Réessayez dans un instant. » pour le réseau ou une erreur 5xx, « Impossible de lire votre session. Réessayez dans un instant. » pour une autre réponse inattendue, annoncé, avec « Réessayer »), sans renvoyer vers la connexion, et l'onglet « Compte » mène alors au compte, pas à la connexion ; les écrans publics restent utilisables (ELS-69). L'onglet « Compte » mène au compte ou à la connexion selon la réponse.
 - **Les erreurs de l'API** sont placées par `forms/form-errors.js` : un champ fautif (400, ou 409 pour l'e-mail déjà inscrit) a son message sous le champ, relié par `aria-describedby`, et reçoit le focus ; les autres (401, 429, 500, réseau coupé) s'affichent en tête du formulaire, dans une zone `role="alert"` lue par les lecteurs d'écran. Les erreurs sont vidées à chaque envoi (une erreur identique est ainsi annoncée de nouveau), et celle d'un champ disparaît dès qu'on le modifie.
 - **Les écrans qui lisent l'API** (lieux, tableau du direct, passeport, un pays du passeport, mes moments) passent par le crochet `useApiData` ; les trois écrans privés l'appellent à travers `useMemberData`, qui confie un 401 à la garde `MembersOnly` : « Chargement… » annoncé (`role="status"`), puis l'erreur avec un bouton « Réessayer », ou les données. Une réponse qui arrive après un changement de lieu est ignorée. Un lieu inconnu (404) affiche « Lieu introuvable » ; une adresse qui ne contient pas que des chiffres (`/lieux/abc`, `/lieux/..`) l'affiche aussi, sans même appeler l'API. L'écran garde toujours un titre `<h1>`, y compris pendant le chargement, et lui donne le focus à l'ouverture d'un lieu : le lecteur d'écran annonce le nouvel écran.
 - **L'heure locale** est calculée par le navigateur avec `Intl.DateTimeFormat` et le fuseau IANA du lieu ; elle avance au début de chaque minute, sans rappeler l'API ([ADR-0007](adr/0007-lieux-et-tableau-du-direct.md)).
@@ -266,8 +272,9 @@ web/src/
 │   └── moments-api.test.js
 ├── auth/
 │   ├── auth-context.js       le contexte et le crochet useAuth()
-│   ├── AuthProvider.jsx      demande /api/auth/me au chargement, garde le membre
-│   └── AuthProvider.test.jsx une réponse tardive de /me n'efface pas un membre qui vient d'entrer
+│   ├── AuthProvider.jsx      demande /api/auth/me au chargement, garde le membre ; distingue 401 et panne (loadError, retryLoad, ELS-69)
+│   ├── AuthProvider.test.jsx une réponse tardive de /me n'efface pas un membre qui vient d'entrer
+│   └── session-load-error.test.jsx   serveur injoignable au chargement : message selon le statut, « Réessayer », pas de renvoi vers la connexion (écran ni onglet) ; 401 = visiteur (ELS-69)
 ├── components/
 │   ├── Layout.jsx            mise en page commune : lien d'évitement, barre d'onglets, écran, mini-lecteur (ELS-79 : dans cet ordre de lecture)
 │   ├── Layout.test.jsx       onglets selon qui est connecté, page introuvable, une seule navigation, lien d'évitement (ELS-79)
@@ -290,6 +297,7 @@ web/src/
 │   ├── PixelArt.test.jsx     un drapeau pour chacun des six pays, l'antenne pour un code inconnu ou absent
 │   ├── PlacesMap.jsx         carte des lieux sur ordinateur : une antenne-bouton par lieu, bulle au survol et au focus (ELS-80)
 │   ├── MembersOnly.jsx       garde des écrans privés : rien sans compte ni après un 401 (ELS-20)
+│   ├── SessionLoadError.jsx  « Serveur injoignable » et « Réessayer » quand /me n'a pas répondu, sur LoadError (ELS-69)
 │   ├── SignInRequired.jsx    message « connectez-vous », liens connexion et inscription (ELS-20)
 │   ├── MomentRow.jsx         ligne de moment partagée, suppression confirmée (ELS-20)
 │   └── EmptyMoments.jsx      historique vide : comment le remplir (ELS-20)

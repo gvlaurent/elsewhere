@@ -1,6 +1,6 @@
 # ELS-7 — Maquettes du MVP et enchaînement des écrans
 
-Maquettes mobiles (390 × 844) du produit minimum présenté à la soutenance Jedha du 14 décembre 2026. Elles traduisent le périmètre Must du PRD (F1 à F7), le guide du lieu demandé par Jedha (J4) et la décision du 10 novembre : Elsewhere ne propose que des radios musicales.
+Maquettes mobiles (390 × 844) du produit minimum présenté à la soutenance Jedha du 14 décembre 2026. Elles traduisent le périmètre Must du PRD (F1 à F7), le guide du lieu (J4, alors demandé par Jedha ; depuis le 29/11/2026, piste après le MVP : voir l'écart n° 4 du PRD) et la décision du 10 novembre : Elsewhere ne propose que des radios musicales.
 
 - **Maquettes (Figma)** : https://www.figma.com/design/Xb3pF4tQ0bo3WLuQrk5iLU
 - **Schéma de navigation (FigJam)** : https://www.figma.com/board/7qL2rGfQvIQdi2996D029e

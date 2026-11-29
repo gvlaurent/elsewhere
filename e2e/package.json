@@ -7,7 +7,8 @@
     "test": "playwright test",
     "test:ui": "playwright test --ui",
     "report": "playwright show-report",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "verifier:en-ligne": "node scripts/verifier-en-ligne.js"
   },
   "engines": {
     "node": ">=24"

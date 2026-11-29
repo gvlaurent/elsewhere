@@ -11,7 +11,7 @@
 //   marche avec eux, écoute comprise, et que la politique de contenu bloque
 //   bien un script injecté.
 import { readFile } from 'node:fs/promises';
-import { parse } from 'yaml';
+import { readExpectedHeaders } from '../support/online-checks.js';
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
 
 // Le vrai lecteur audio du navigateur, pour vérifier que la politique de
@@ -19,11 +19,11 @@ import { test, expect, passEntryScreen } from '../support/fixtures.js';
 test.use({ simulatedAudio: false });
 
 // Lit les en-têtes que Render pose sur les pages de l'interface. Ne reçoit
-// rien ; renvoie un objet { nom: valeur }.
+// rien ; renvoie un objet { nom: valeur }. La lecture de render.yaml est
+// écrite une seule fois, dans support/online-checks.js : la vérification en
+// ligne (ELS-30) compare la version servie par Render à ces mêmes en-têtes.
 async function readInterfaceHeaders() {
-  const blueprint = parse(await readFile(new URL('../../render.yaml', import.meta.url), 'utf8'));
-  const web = blueprint.services.find((service) => service.name === 'elsewhere-web');
-  return Object.fromEntries((web.headers ?? []).map((header) => [header.name, header.value]));
+  return readExpectedHeaders(await readFile(new URL('../../render.yaml', import.meta.url), 'utf8'));
 }
 
 // Fabrique un son WAV muet de quelques secondes, servi à la place du flux
@@ -219,8 +219,9 @@ for (const screen of SCREENS) {
 // page (style-src … inline). Choix : ne pas affaiblir la politique de tout
 // le site pour une page de documentation ; ce test vérifie que ce blocage
 // connu ne touche que des styles, jamais un script ni un autre site.
-// À vérifier en préproduction : Render pose-t-il vraiment ces en-têtes sur
-// /api/docs/ ? (voir docs/plan-de-tests.md).
+// Vérifié en préproduction le 29/11/2026 (ELS-75) : Render ne pose pas ces
+// en-têtes sur /api/docs/. Ce test reste, contre un changement de
+// comportement de Render (voir docs/plan-de-tests.md).
 test('pire cas, non documenté par Render (render.yaml appliqué à /api/*) : la documentation /api/docs/ s’affiche, seuls ses styles écrits dans la page sont bloqués, et aucun autre site n’est appelé', async ({ page, baseURL }) => {
   await applyRenderHeaders(page, baseURL);
   await recordCspViolations(page);
