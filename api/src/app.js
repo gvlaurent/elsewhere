@@ -3,6 +3,7 @@
 // d'utiliser l'application sans ouvrir de port.
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 import { createRoutes } from './routes/index.js';
 import { notFound } from './middlewares/not-found.js';
 import { errorHandler } from './middlewares/error-handler.js';
@@ -29,6 +30,17 @@ export function createApp({
   // (cache de 25 s, lectures en cours, limite de lectures simultanées) est
   // commune à toutes les requêtes de cette application (ADR-0010).
   app.locals.nowPlaying = nowPlaying;
+
+  // En-têtes de sécurité (ELS-28, ADR-0013), branchés en premier pour
+  // accompagner toutes les réponses, erreurs comprises. Sécurité :
+  // - X-Content-Type-Options nosniff : le navigateur ne devine pas le type ;
+  // - X-Frame-Options DENY : aucune réponse affichée dans le cadre d'un autre
+  //   site (protection contre le « clickjacking ») ;
+  // - Referrer-Policy, Strict-Transport-Security et retrait de X-Powered-By.
+  // Pas de politique de contenu (CSP) : l'API renvoie du JSON, que le
+  // navigateur n'exécute pas, et une CSP stricte rendrait illisible la page
+  // de documentation de l'API. La CSP de l'interface est dans render.yaml.
+  app.use(helmet({ contentSecurityPolicy: false, frameguard: { action: 'deny' } }));
 
   // Lit les corps JSON envoyés par le navigateur. Sécurité : la taille est
   // bornée, pour qu'un corps énorme ne puisse pas saturer le serveur.
