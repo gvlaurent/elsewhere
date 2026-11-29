@@ -27,7 +27,7 @@
 // écrit en base. Sur ordinateur, elle place l'antenne du lieu sur la carte
 // du monde (ELS-80, ADR-0017).
 //
-import { normalizeText } from '../services/station-selection.js';
+import { normalizeText } from '../lib/normalize-text.js';
 import { CAPITALS } from './capitals.js';
 
 // Object.freeze : la liste ne peut pas être modifiée par erreur ailleurs.

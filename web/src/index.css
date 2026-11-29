@@ -1565,7 +1565,7 @@ html:has(.entry--leaving) {
 }
 
 /* Le mât, en pixels nets, posé en bas de l'antenne. */
-.map-antenna__mast {
+.map-dot__mast {
   display: block;
   image-rendering: pixelated;
 }

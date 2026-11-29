@@ -262,6 +262,19 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     expect(await within(radioMenu()).findByRole('option', { name: 'Beat FM' })).toBeInTheDocument()
   })
 
+  it('le lien vers le tableau du direct élide « de » devant une voyelle : « d’Abuja »', async () => {
+    const abuja = { ...LAGOS, id: 5, name: 'Abuja', latitude: 9.08, longitude: 7.53 }
+    const user = userEvent.setup()
+    await openDesktopPlaces({
+      'GET /places': { status: 200, body: { places: [abuja, LAGOS] } },
+      'GET /places/5/stations': { status: 200, body: { place: boardPlace(abuja), stations: [BEAT_FM] } },
+    })
+
+    await user.selectOptions(placeMenu(), 'Nigeria — Abuja')
+
+    expect(screen.getByRole('link', { name: 'Voir tout le direct d’Abuja' })).toHaveAttribute('href', '/lieux/5')
+  })
+
   it('un lieu sans radio en direct le dit', async () => {
     const user = userEvent.setup()
     await openDesktopPlaces()
@@ -383,15 +396,39 @@ describe('Page des lieux sur ordinateur : « Surprends-moi »', () => {
     expect(play).not.toHaveBeenCalled()
   })
 
-  it('si le tirage n’a pas pu être lu, le bouton reste en attente et le dit', async () => {
+  it('si le tirage n’a pas pu être lu, le bouton le dit et permet de réessayer sans recharger, sans aucun son', async () => {
     const { play } = stubAudio()
-    stubApi({ ...API, 'GET /places/random': SERVER_ERROR })
+    let failing = true
+    const fetchMock = stubApi({ ...API, 'GET /places/random': () => (failing ? SERVER_ERROR : API['GET /places/random']) })
     renderPlacesDesktop([DAKAR, LAGOS])
 
-    expect(await screen.findByText('Impossible de préparer le tirage. Rechargez la page pour réessayer.')).toBeInTheDocument()
-    expect(surpriseButton()).toHaveAttribute('aria-disabled', 'true')
-    fireEvent.click(surpriseButton())
+    const retryButton = await screen.findByRole('button', { name: 'Réessayer le tirage' })
+    expect(retryButton).not.toHaveAttribute('aria-disabled')
+    expect(retryButton).toHaveAccessibleDescription('Le tirage n’a pas pu être préparé.')
+
+    failing = false
+    fireEvent.click(retryButton)
+    // Réessayer relit un tirage, sans rien jouer.
     expect(play).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(drawRequests(fetchMock)).toHaveLength(2))
+    await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
+
+    fireEvent.click(surpriseButton())
+    expect(play).toHaveBeenCalledTimes(1)
+  })
+
+  it('un lieu tiré absent de la liste chargée : la radio joue, et le menu « Lieu » montre ce lieu', async () => {
+    const { play } = stubAudio()
+    stubApi(API)
+    // La liste a été lue avant l'importation : Lagos n'y est pas.
+    renderPlacesDesktop([DAKAR])
+    await vi.waitFor(() => expect(surpriseButton()).not.toHaveAttribute('aria-disabled'))
+
+    fireEvent.click(surpriseButton())
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos')
+    expect(screen.getByRole('link', { name: 'Voir tout le direct de Lagos' })).toHaveAttribute('href', '/lieux/2')
   })
 
   it('n’existe pas sur téléphone, où la page ne change pas', async () => {

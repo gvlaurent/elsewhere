@@ -195,8 +195,8 @@ for (const screen of SCREENS) {
       // survol d'un point ou pour le lieu choisi (ELS-70) : on survole Lagos.
       if (screen.desktop) {
         await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).hover();
-        await expect(page.locator('img.map-antenna__mast')).toHaveCount(1);
-        for (const image of await page.locator('img.map-antenna__mast, img.pixel-dice').all()) {
+        await expect(page.locator('img.map-dot__mast')).toHaveCount(1);
+        for (const image of await page.locator('img.map-dot__mast, img.pixel-dice').all()) {
           await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
         }
       }

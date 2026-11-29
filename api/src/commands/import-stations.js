@@ -38,12 +38,10 @@ export function formatImportReport({ places, countries, themes }) {
     '',
     'Stations par lieu :',
   ];
-  let totalKept = 0;
   let totalDiscarded = 0;
 
   for (const place of places) {
     const discarded = Object.values(place.discarded).reduce((sum, n) => sum + n, 0);
-    totalKept += place.kept;
     totalDiscarded += discarded;
     const reasons = Object.entries(DISCARD_REASONS).map(([key, label]) => `${label} : ${place.discarded[key]}`).join(', ');
     lines.push(
@@ -67,7 +65,7 @@ export function formatImportReport({ places, countries, themes }) {
     lines.push(`- ${theme.name} : ${theme.stations}`);
   }
 
-  lines.push('', `Total : ${totalKept} stations gardées, ${totalDiscarded} écartées.`);
+  lines.push('', `Total : ${kept} stations gardées, ${totalDiscarded} écartées.`);
   return lines.join('\n');
 }
 

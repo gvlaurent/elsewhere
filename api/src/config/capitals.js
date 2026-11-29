@@ -105,7 +105,7 @@ export const CAPITALS = Object.freeze([
   {"name":"Pyongyang","countryCode":"KP","countryName":"Corée du Nord","timezone":"Asia/Pyongyang","latitude":39.02,"longitude":125.75,"stateAliases":["Pyongyang"]},
   {"name":"Séoul","countryCode":"KR","countryName":"Corée du Sud","timezone":"Asia/Seoul","latitude":37.57,"longitude":127,"stateAliases":["Seoul"]},
   {"name":"Koweït","countryCode":"KW","countryName":"Koweït","timezone":"Asia/Kuwait","latitude":29.37,"longitude":47.98,"stateAliases":["Kuwait City"]},
-  {"name":"Noursoultan","countryCode":"KZ","countryName":"Kazakhstan","timezone":"Asia/Qostanay","latitude":51.18,"longitude":71.43,"stateAliases":["Nur-Sultan","Astana","Noursoultan"]},
+  {"name":"Astana","countryCode":"KZ","countryName":"Kazakhstan","timezone":"Asia/Almaty","latitude":51.18,"longitude":71.43,"stateAliases":["Nur-Sultan","Astana","Noursoultan"]},
   {"name":"Vientiane","countryCode":"LA","countryName":"Laos","timezone":"Asia/Vientiane","latitude":17.97,"longitude":102.6,"stateAliases":["Vientiane"]},
   {"name":"Beyrouth","countryCode":"LB","countryName":"Liban","timezone":"Asia/Beirut","latitude":33.87,"longitude":35.51,"stateAliases":["Beirut","Beyrouth"]},
   {"name":"Castries","countryCode":"LC","countryName":"Sainte-Lucie","timezone":"America/St_Lucia","latitude":14,"longitude":-61,"stateAliases":["Castries"]},

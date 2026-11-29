@@ -31,16 +31,11 @@ export const DISCARD_REASONS = Object.freeze({
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Met un texte sous une forme comparable : sans accents, en minuscules,
-// sans espaces autour. Reçoit un texte, renvoie le texte normalisé.
-// Ex. « Bogotá » et « BOGOTA » donnent tous deux « bogota ».
-export function normalizeText(text) {
-  return text
-    .normalize('NFD') // sépare chaque lettre de son accent (á → a + ´)
-    .replace(/\p{M}/gu, '') // retire les accents ainsi séparés
-    .toLowerCase()
-    .trim();
-}
+// normalizeText (sans accents, en minuscules) vit dans lib/, un module
+// neutre partagé avec config/ et scripts/ ; il reste réexporté ici pour
+// les appelants de ce module.
+import { normalizeText } from '../lib/normalize-text.js';
+export { normalizeText };
 
 // Dit si une station brute appartient à un lieu. Règle décidée par Gabriel
 // le 28/11/2026, la même pour tous les lieux : « la région d'abord, sinon

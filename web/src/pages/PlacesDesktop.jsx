@@ -20,7 +20,7 @@
 // Les radios du lieu choisi viennent de la même route que le tableau du
 // direct (GET /api/places/:id/stations) : un titre n'y figure que s'il a été
 // lu il y a moins de 5 minutes. Jamais de faux titre.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { getPlaceBoard, getRandomStation } from '../api/places-api.js'
@@ -31,6 +31,7 @@ import { PlacesMap } from '../components/PlacesMap.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { placeEntry } from '../player/entry-list.js'
 import { usePlayer } from '../player/player-context.js'
+import { deName } from '../text/elision.js'
 
 // Charge le tableau du direct du lieu choisi, ou rien s'il n'y en a pas.
 // Reçoit l'identifiant du lieu (nombre) ou null ; renvoie { place,
@@ -91,11 +92,13 @@ function useSurpriseDraw() {
   return { ...result, renew }
 }
 
-// Ce que dit le bouton « Surprends-moi » quand il attend, par état de la
-// lecture d'avance (lié au bouton par aria-describedby).
+// Ce qui est écrit à côté du bouton « Surprends-moi » quand il n'est pas
+// prêt, par état de la lecture d'avance (lié au bouton par
+// aria-describedby). En erreur, le bouton lui-même devient « Réessayer le
+// tirage » : pas besoin de recharger la page.
 const SURPRISE_WAIT = {
   loading: 'Préparation du tirage…',
-  error: 'Impossible de préparer le tirage. Rechargez la page pour réessayer.',
+  error: 'Le tirage n’a pas pu être préparé.',
 }
 
 // Reçoit l'état de la liste des lieux, lue par PlacesPage avec useApiData
@@ -109,16 +112,29 @@ export function PlacesDesktop({ status, places, error, retry }) {
   const [stationId, setStationId] = useState(null)
   // Le message de « Surprends-moi » quand il n'a rien pu lancer.
   const [surpriseMessage, setSurpriseMessage] = useState(null)
+  // Le lieu d'un tirage qui n'est pas dans la liste chargée (liste lue
+  // avant une importation, par exemple), ou null. Il est ajouté au menu
+  // « Lieu » pour que le menu montre toujours le lieu qui joue.
+  const [drawnPlace, setDrawnPlace] = useState(null)
   const board = useApiData(loadBoard, placeId)
   const surpriseDraw = useSurpriseDraw()
   const player = usePlayer()
   const stationMenuRef = useRef(null)
 
-  const place = loadedPlaces.find((candidate) => candidate.id === placeId) ?? null
+  // Les lieux du menu : la liste chargée, plus le lieu tiré s'il n'y est pas.
+  const menuPlaces = useMemo(
+    () =>
+      drawnPlace && !loadedPlaces.some((candidate) => candidate.id === drawnPlace.id)
+        ? [...loadedPlaces, drawnPlace]
+        : loadedPlaces,
+    [loadedPlaces, drawnPlace],
+  )
+  const place = menuPlaces.find((candidate) => candidate.id === placeId) ?? null
   const boardData = board.status === 'success' ? board.data : null
   const stations = boardData?.stations ?? []
   const chosenStation = stations.find((station) => station.id === stationId) ?? stations[0] ?? null
   const isSurpriseReady = surpriseDraw.status === 'ready'
+  const isSurpriseError = surpriseDraw.status === 'error'
 
   // Choisit un lieu (menu « Lieu » ou point de la carte). Reçoit son
   // identifiant, ou null pour « aucun lieu ». La radio revient à la
@@ -155,7 +171,12 @@ export function PlacesDesktop({ status, places, error, retry }) {
   // jour et lance l'écoute, car ce clic est le geste de l'auditeur. Tout est
   // synchrone : play() part pendant le clic. Puis un nouveau tirage est lu
   // d'avance pour le clic suivant.
+  // En erreur, le même bouton relit un tirage, sans lancer aucun son.
   function surprise() {
+    if (isSurpriseError) {
+      surpriseDraw.renew()
+      return
+    }
     // aria-disabled n'empêche pas le clic : on l'ignore ici.
     if (!isSurpriseReady) return
     const { draw } = surpriseDraw
@@ -163,6 +184,9 @@ export function PlacesDesktop({ status, places, error, retry }) {
       setSurpriseMessage('Aucune radio n’est en direct pour l’instant.')
       return
     }
+    // Garde-fou : un lieu tiré absent de la liste chargée rejoint le menu,
+    // qui n'a ainsi jamais une valeur sans option.
+    if (!loadedPlaces.some((candidate) => candidate.id === draw.place.id)) setDrawnPlace(draw.place)
     choosePlace(draw.place.id)
     setStationId(draw.stationId)
     playFromBoard(player, draw, draw.stationId)
@@ -194,7 +218,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
                   onChange={(event) => choosePlace(event.target.value === '' ? null : Number(event.target.value))}
                 >
                   <option value="">Choisir un lieu</option>
-                  {loadedPlaces.map((candidate) => (
+                  {menuPlaces.map((candidate) => (
                     // Le pays d'abord : la liste est triée par pays, et une
                     // lettre tapée au clavier saute au premier pays qui
                     // commence par elle.
@@ -210,8 +234,8 @@ export function PlacesDesktop({ status, places, error, retry }) {
                 </label>
                 {/* Désactivé tant qu'aucun lieu n'est choisi. Pendant le
                     chargement, en cas d'erreur ou sans radio, il reste
-                    activé (il peut recevoir le focus d'une antenne) et sa
-                    seule option dit l'état. */}
+                    activé (il reçoit le focus après un clic sur un point
+                    de la carte) et sa seule option dit l'état. */}
                 <select
                   id="station-menu"
                   ref={stationMenuRef}
@@ -235,12 +259,12 @@ export function PlacesDesktop({ status, places, error, retry }) {
               <button
                 type="button"
                 className="button-secondary place-picker__surprise"
-                aria-disabled={isSurpriseReady ? undefined : 'true'}
+                aria-disabled={surpriseDraw.status === 'loading' ? 'true' : undefined}
                 aria-describedby={isSurpriseReady ? undefined : 'surprise-wait'}
                 onClick={surprise}
               >
                 <PixelDice />
-                Surprends-moi
+                {isSurpriseError ? 'Réessayer le tirage' : 'Surprends-moi'}
               </button>
               {!isSurpriseReady && (
                 <span id="surprise-wait" className="place-picker__wait">
@@ -249,7 +273,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
               )}
               {place && (
                 <Link to={`/lieux/${place.id}`} className="place-picker__board-link">
-                  Voir tout le direct de {place.name}
+                  Voir tout le direct {deName(place.name)}
                   <Icon name="chevron" size={18} />
                 </Link>
               )}

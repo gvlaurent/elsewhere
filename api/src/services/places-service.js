@@ -1,13 +1,18 @@
-// Rôle : service des lieux et du tableau du direct (F1, ELS-23). Porte la
-// règle métier de ces écrans : une station n'affiche son titre que s'il a
-// été lu il y a moins de 5 minutes (freshTitle), sinon null, que
-// l'interface écrit « titre indisponible ». Il ne connaît pas HTTP : il lève
-// une HttpError 404 pour un lieu inconnu, que la gestion d'erreurs centrale
-// traduit en réponse.
+// Rôle : service des lieux, du tableau du direct (F1, ELS-23) et du tirage
+// de « Surprends-moi » (ELS-70). Porte les règles métier de ces écrans :
+// - une station n'affiche son titre que s'il a été lu il y a moins de
+//   5 minutes (freshTitle), sinon null, que l'interface écrit « titre
+//   indisponible » ;
+// - les lieux sont triés par pays en français, puis par nom (Intl.Collator) ;
+// - le tirage prend au hasard un lieu qui a des radios, puis une de ses
+//   radios (drawRandomStation).
+// Il ne connaît pas HTTP : il lève une HttpError 404 pour un lieu inconnu
+// ou un tirage sans radio, que la gestion d'erreurs centrale traduit en
+// réponse.
 //
-// Chaque fonction reçoit en dernier { repositories } : les vraies fonctions
-// d'accès aux données par défaut, des fonctions simulées dans les tests, qui
-// vérifient ainsi la règle sans base.
+// Chaque fonction reçoit en dernier { repositories } (et, pour le tirage,
+// random) : les vraies fonctions d'accès aux données par défaut, des
+// fonctions simulées dans les tests, qui vérifient ainsi la règle sans base.
 import { HttpError } from '../errors/http-error.js';
 import { freshTitle } from './fresh-title.js';
 import { findPlaceById, findPlacesWithActiveStations } from '../repositories/places-repository.js';

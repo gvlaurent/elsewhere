@@ -28,7 +28,7 @@
 // français).
 import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
-import { normalizeText } from '../src/services/station-selection.js';
+import { normalizeText } from '../src/lib/normalize-text.js';
 
 const OUTPUT_FILE = new URL('../src/config/capitals.js', import.meta.url);
 
@@ -45,6 +45,24 @@ const MIN_ALIAS_LETTERS = 4;
 // d'eux rattacherait n'importe quelle station du pays. Écrits normalisés
 // (sans accent, en minuscules), comme les alias comparés.
 const COMMON_STATION_WORDS = new Set(['radio', 'city', 'music', 'love', 'hits', 'gold', 'star', 'live', 'online']);
+
+// Corrections écrites à la main, appliquées APRÈS la règle générale,
+// chacune avec sa raison (ELS-70, relecture de la PR #53 ; ADR-0019). Une
+// clé par code pays ; name et timezone sont facultatifs. On n'y ajoute
+// jamais une capitale : seulement une valeur que la règle générale donne
+// fausse, et qu'une source citée permet de corriger.
+// Vérification faite pour tous les pays à plusieurs fuseaux : seul le
+// Kazakhstan sortait faux (liste dans la PR #53).
+export const CORRECTIONS = Object.freeze({
+  KZ: Object.freeze({
+    name: 'Astana',
+    timezone: 'Asia/Almaty',
+    reason:
+      'zone.tab range la capitale dans Asia/Almaty (« most of Kazakhstan ») ; la zone la plus proche, ' +
+      'Asia/Qostanay, ne couvre que la région de Qostanay. La ville a repris le nom d\'Astana en 2022 ' +
+      '(Natural Earth 5.1.2 dit encore « Noursoultan »).',
+  }),
+});
 
 // Lit zone.tab (base tz de l'IANA). Reçoit le texte du fichier. Renvoie une
 // liste [{ countryCode, latitude, longitude, timezone }], une par ligne
@@ -152,9 +170,15 @@ export function capitalAliases(properties, { countryCode, otherRegions }) {
 // Renvoie {
 //   capitals : un lieu par pays, trié par code pays : { name, countryCode,
 //     countryName, timezone, latitude, longitude, stateAliases } ;
-//   excluded : les capitales écartées, [{ name, reason }] ;
+//   excluded : ce qui est écarté, [{ name, reason }] : une capitale sans
+//     code ISO (« Pristina »), puis chaque code pays de zone.tab qui n'a
+//     pas de capitale retenue (« Nauru (NR) »), avec la raison ;
 //   choices : les pays où la source donne plusieurs capitales,
-//     [{ countryCode, chosen, setAside }] }.
+//     [{ countryCode, chosen, setAside }] ;
+//   corrected : les corrections écrites appliquées, [{ countryCode, reason }] }.
+// La liste des pays de référence est celle des codes de zone.tab (tous les
+// codes ISO 3166 qui ont un fuseau, territoires compris) : un pays absent
+// de Natural Earth, comme Nauru, est ainsi compté au lieu d'être oublié.
 // Règle de capitale (celle de la source) : FEATURECLA « Admin-0 capital »
 // (et non « Admin-0 capital alt ») et CAPALT = 0 (pas une capitale
 // secondaire). S'il en reste plusieurs dans un pays : d'abord celle que la
@@ -162,7 +186,9 @@ export function capitalAliases(properties, { countryCode, otherRegions }) {
 // (POP_MAX), puis la première par nom, pour un résultat toujours identique.
 // ADM0CAP n'est pas exigé : la source l'oublie pour Juba (Soudan du Sud),
 // seule capitale de son pays.
-export function buildCapitals({ features, zones }) {
+// En option, corrections (CORRECTIONS par défaut ; un test passe {} pour
+// voir la règle générale seule).
+export function buildCapitals({ features, zones, corrections = CORRECTIONS }) {
   const places = features.map((feature) => feature.properties);
 
   // Les régions de chaque pays (ADM1NAME), normalisées, pour la règle des
@@ -176,11 +202,7 @@ export function buildCapitals({ features, zones }) {
 
   const excluded = [];
   const byCountry = new Map();
-  // Les territoires qui n'ont qu'une capitale secondaire dans la source
-  // (Bir Lehlou, Sahara occidental) : écartés plus bas, et comptés.
-  const altOnly = new Map();
   for (const place of places) {
-    if (place.FEATURECLA === 'Admin-0 capital alt') altOnly.set(place.ISO_A2, cleanName(place.NAME));
     if (place.FEATURECLA !== 'Admin-0 capital' || place.CAPALT !== 0) continue;
     // Intl renvoie le code lui-même pour un code qu'il ne connaît pas.
     const isKnownCountry = /^[A-Z]{2}$/.test(place.ISO_A2) && FRENCH_REGIONS.of(place.ISO_A2) !== place.ISO_A2;
@@ -192,13 +214,8 @@ export function buildCapitals({ features, zones }) {
     byCountry.get(place.ISO_A2).push(place);
   }
 
-  for (const [countryCode, name] of altOnly) {
-    if (!byCountry.has(countryCode) && /^[A-Z]{2}$/.test(countryCode)) {
-      excluded.push({ name, reason: 'seulement une capitale secondaire dans la source' });
-    }
-  }
-
   const choices = [];
+  const corrected = [];
   const capitals = [];
   for (const countryCode of [...byCountry.keys()].sort()) {
     // [...] : copie, pour trier sans toucher à la liste d'origine.
@@ -221,17 +238,52 @@ export function buildCapitals({ features, zones }) {
     // La région de la capitale elle-même n'est pas « une autre région ».
     regions.delete(normalizeText(chosen.ADM1NAME ?? ''));
 
-    capitals.push({
+    const capital = {
       name: cleanName(chosen.NAME_FR) || cleanName(chosen.NAME),
       countryCode,
       countryName: FRENCH_REGIONS.of(countryCode),
       timezone,
       ...position,
       stateAliases: capitalAliases(chosen, { countryCode, otherRegions: regions }),
-    });
+    };
+    // La correction écrite passe après la règle générale ; les alias, eux,
+    // restent ceux de la source (d'anciens noms y figurent encore).
+    const correction = corrections[countryCode];
+    if (correction) {
+      if (correction.name) capital.name = correction.name;
+      if (correction.timezone) capital.timezone = correction.timezone;
+      corrected.push({ countryCode, reason: correction.reason });
+    }
+    capitals.push(capital);
   }
 
-  return { capitals, excluded, choices };
+  excluded.push(...countriesWithoutCapital(places, zones, new Set(capitals.map((capital) => capital.countryCode))));
+  return { capitals, excluded, choices, corrected };
+}
+
+// Nomme chaque pays de référence (code de zone.tab) qui n'a pas de capitale
+// retenue, avec la raison tirée de la source. Reçoit les lieux de Natural
+// Earth, les lignes de zone.tab et l'ensemble des codes retenus. Renvoie
+// [{ name: « Nauru (NR) », reason }], triés par code pays. Raisons :
+// - seulement une capitale secondaire dans la source (Sahara occidental) ;
+// - seulement une capitale de région dans la source : la source les range
+//   sous un autre pays (Palestine, Bermudes, Hong Kong…) ;
+// - aucune capitale de pays dans la source (des villes, aucune capitale) ;
+// - absent de la source (Nauru, Anguilla…).
+function countriesWithoutCapital(places, zones, retained) {
+  const codes = [...new Set(zones.map((zone) => zone.countryCode))].filter((code) => !retained.has(code)).sort();
+  return codes.map((code) => {
+    const own = places.filter((place) => place.ISO_A2 === code);
+    // Les noms des lieux d'une classe donnée, sans doublon, dans l'ordre du fichier.
+    const namesOf = (featureClass) => [
+      ...new Set(own.filter((place) => place.FEATURECLA === featureClass).map((place) => cleanName(place.NAME))),
+    ].join(', ');
+    let reason = 'absent de la source';
+    if (namesOf('Admin-0 capital alt')) reason = `seulement une capitale secondaire dans la source : ${namesOf('Admin-0 capital alt')}`;
+    else if (namesOf('Admin-0 region capital')) reason = `seulement une capitale de région dans la source : ${namesOf('Admin-0 region capital')}`;
+    else if (own.length > 0) reason = 'aucune capitale de pays dans la source';
+    return { name: `${FRENCH_REGIONS.of(code)} (${code})`, reason };
+  });
 }
 
 // Arrondit à deux décimales. Reçoit un nombre ; renvoie un nombre.
@@ -272,11 +324,13 @@ if (import.meta.main) {
   }
   const geojson = JSON.parse(await readFile(geojsonPath, 'utf8'));
   const zones = parseZoneTab(await readFile(zoneTabPath, 'utf8'));
-  const { capitals, excluded, choices } = buildCapitals({ features: geojson.features, zones });
+  const { capitals, excluded, choices, corrected } = buildCapitals({ features: geojson.features, zones });
 
   await writeFile(OUTPUT_FILE, renderCapitalsModule(capitals));
   console.log(`${capitals.length} capitales écrites dans src/config/capitals.js.`);
-  console.log(`${excluded.length} écartées : ${excluded.map((entry) => `${entry.name} (${entry.reason})`).join(', ') || 'aucune'}.`);
+  console.log(`${excluded.length} écartés (sans capitale retenue) :`);
+  for (const entry of excluded) console.log(`- ${entry.name} : ${entry.reason}`);
+  for (const { countryCode, reason } of corrected) console.log(`Correction écrite, ${countryCode} : ${reason}`);
   for (const choice of choices) {
     console.log(`- ${choice.countryCode} : ${choice.chosen} gardée, ${choice.setAside.join(', ')} écartée(s) (plusieurs capitales dans la source).`);
   }

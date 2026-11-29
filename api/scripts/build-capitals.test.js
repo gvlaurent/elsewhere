@@ -6,9 +6,9 @@
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCapitals, capitalAliases, nearestTimezone, parseZoneTab, renderCapitalsModule } from './build-capitals.js';
+import { CORRECTIONS, buildCapitals, capitalAliases, nearestTimezone, parseZoneTab, renderCapitalsModule } from './build-capitals.js';
 
-// Lit les deux extraits : 16 lieux de Natural Earth et 12 lignes de zone.tab.
+// Lit les deux extraits : 16 lieux de Natural Earth et 13 lignes de zone.tab.
 async function loadFixtures() {
   const geojson = JSON.parse(await readFile(new URL('./fixtures/natural-earth-extract.geojson', import.meta.url), 'utf8'));
   const zoneTab = await readFile(new URL('./fixtures/zone-extract.tab', import.meta.url), 'utf8');
@@ -56,16 +56,76 @@ test('une capitale que la source ne marque pas ADM0CAP reste la capitale si elle
 
 test('un territoire qui n\'a qu\'une capitale secondaire dans la source est écarté, et compté', () => {
   const birLehlou = { FEATURECLA: 'Admin-0 capital alt', NAME: 'Bir Lehlou', ADM0CAP: 0, CAPALT: 1, ISO_A2: 'EH', LATITUDE: 26.12, LONGITUDE: -9.57, POP_MAX: 1 };
-  const result = buildCapitals({ features: [{ properties: birLehlou }], zones: [] });
+  const result = buildCapitals({ features: [{ properties: birLehlou }], zones: parseZoneTab('EH\t+2709-01312\tAfrica/El_Aaiun\n') });
 
   assert.deepEqual(result.capitals, []);
-  assert.deepEqual(result.excluded, [{ name: 'Bir Lehlou', reason: 'seulement une capitale secondaire dans la source' }]);
+  assert.deepEqual(result.excluded, [
+    { name: 'Sahara occidental (EH)', reason: 'seulement une capitale secondaire dans la source : Bir Lehlou' },
+  ]);
 });
 
-test('un territoire sans code ISO à deux lettres est écarté, et compté', async () => {
+test('écartés et comptés : sans code ISO, seulement une capitale de région, absent de la source (ELS-70)', async () => {
   const result = buildCapitals(await loadFixtures());
 
-  assert.deepEqual(result.excluded, [{ name: 'Pristina', reason: 'sans code pays ISO' }]);
+  // Chaque code pays de zone.tab sans capitale retenue est nommé, avec sa
+  // raison : la liste des pays se lit dans zone.tab, pas dans la source des
+  // villes, pour qu'un pays absent de Natural Earth (Nauru) soit compté.
+  assert.deepEqual(result.excluded, [
+    { name: 'Pristina', reason: 'sans code pays ISO' },
+    { name: 'Bermudes (BM)', reason: 'seulement une capitale de région dans la source : Hamilton' },
+    { name: 'Nauru (NR)', reason: 'absent de la source' },
+  ]);
+});
+
+test('un pays dont la source n\'a que des capitales de région est écarté, et compté (Palestine)', () => {
+  const place = (NAME, FEATURECLA) => ({ FEATURECLA, NAME, ADM0CAP: 0, CAPALT: 0, ISO_A2: 'PS', LATITUDE: 31.9, LONGITUDE: 35.2, POP_MAX: 1 });
+  const result = buildCapitals({
+    features: [{ properties: place('Ramallah', 'Admin-0 region capital') }, { properties: place('Nablus', 'Populated place') }],
+    zones: parseZoneTab('PS\t+3130+03428\tAsia/Gaza\nPS\t+313200+0350542\tAsia/Hebron\n'),
+  });
+
+  assert.deepEqual(result.excluded, [
+    { name: 'Territoires palestiniens (PS)', reason: 'seulement une capitale de région dans la source : Ramallah' },
+  ]);
+});
+
+test('un pays qui n\'a que des villes ordinaires dans la source est écarté, et compté', () => {
+  const town = { FEATURECLA: 'Admin-1 capital', NAME: 'Avarua', ADM0CAP: 0, CAPALT: 0, ISO_A2: 'CK', LATITUDE: -21.2, LONGITUDE: -159.77, POP_MAX: 1 };
+  const result = buildCapitals({ features: [{ properties: town }], zones: parseZoneTab('CK\t-2114-15946\tPacific/Rarotonga\n') });
+
+  assert.deepEqual(result.excluded, [{ name: 'Îles Cook (CK)', reason: 'aucune capitale de pays dans la source' }]);
+});
+
+// --- Corrections écrites (ELS-70, relecture) ---
+
+const NUR_SULTAN = {
+  FEATURECLA: 'Admin-0 capital', NAME: 'Nur-Sultan', NAMEPAR: 'Astana', NAME_EN: 'Nur-Sultan', NAME_FR: 'Noursoultan',
+  ADM0CAP: 1, CAPALT: 0, ISO_A2: 'KZ', ADM1NAME: 'Astana', LATITUDE: 51.18, LONGITUDE: 71.43, POP_MAX: 1,
+};
+const KAZAKH_ZONES = parseZoneTab('KZ\t+4315+07657\tAsia/Almaty\tmost of Kazakhstan\nKZ\t+5313+06337\tAsia/Qostanay\tQostanay/Kostanay/Kustanay\n');
+
+test('la règle générale donnerait Asia/Qostanay et « Noursoultan » pour Astana : la correction écrite l\'emporte', () => {
+  // Sans correction : la zone la plus proche et le nom de la source.
+  const raw = buildCapitals({ features: [{ properties: NUR_SULTAN }], zones: KAZAKH_ZONES, corrections: {} });
+  assert.equal(raw.capitals[0].timezone, 'Asia/Qostanay');
+  assert.equal(raw.capitals[0].name, 'Noursoultan');
+
+  const result = buildCapitals({ features: [{ properties: NUR_SULTAN }], zones: KAZAKH_ZONES });
+  assert.equal(result.capitals[0].timezone, 'Asia/Almaty');
+  assert.equal(result.capitals[0].name, 'Astana');
+  // Les anciens noms restent des alias : des stations les portent encore.
+  assert.deepEqual(result.capitals[0].stateAliases, ['Nur-Sultan', 'Astana', 'Noursoultan']);
+  assert.deepEqual(result.corrected, [{ countryCode: 'KZ', reason: CORRECTIONS.KZ.reason }]);
+});
+
+test('chaque correction écrite donne sa raison, et un fuseau valide quand elle en donne un', () => {
+  for (const [countryCode, correction] of Object.entries(CORRECTIONS)) {
+    assert.match(countryCode, /^[A-Z]{2}$/);
+    assert.ok(correction.reason.length > 20, countryCode);
+    if (correction.timezone) {
+      assert.doesNotThrow(() => new Intl.DateTimeFormat('fr', { timeZone: correction.timezone }), countryCode);
+    }
+  }
 });
 
 test('le pays est nommé en français par Intl, la ville par son nom français de la source', async () => {
