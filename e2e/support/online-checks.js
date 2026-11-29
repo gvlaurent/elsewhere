@@ -31,26 +31,41 @@ export function readExpectedHeaders(renderYamlText) {
 // Attend que l'API réponde. En offre gratuite, Render endort l'API après une
 // période sans visite ; la première requête la réveille, ce qui prend
 // jusqu'à une minute environ.
-// Reçoit { baseUrl, fetch, timeoutMs, intervalMs, sleep, onWait } : sleep
-// attend un délai (remplacé par les tests pour ne pas attendre vraiment) ;
-// onWait(secondes écoulées) est appelé à chaque nouvel essai, pour afficher
-// un message. Renvoie true si /api/health a répondu 200 à temps, sinon false.
-export async function waitForApi({ baseUrl, fetch, timeoutMs = 120_000, intervalMs = 5_000, sleep = defaultSleep, onWait = () => {} }) {
-  const started = Date.now();
-  let waited = 0;
+// Reçoit { baseUrl, fetch, timeoutMs, intervalMs, sleep, now, timeoutSignal,
+// onWait } : sleep attend un délai, now lit l'horloge, timeoutSignal(ms)
+// fabrique le signal qui abandonne une requête (les tests remplacent ces
+// trois-là pour ne pas attendre vraiment) ; onWait(secondes) est appelé
+// avant chaque nouvel essai, pour afficher un message.
+// Renvoie true si /api/health a répondu 200 à temps, sinon false.
+// L'attente totale ne dépasse jamais timeoutMs : chaque essai ne reçoit que
+// le temps qui reste, et la pause entre deux essais aussi.
+export async function waitForApi({
+  baseUrl,
+  fetch,
+  timeoutMs = 120_000,
+  intervalMs = 5_000,
+  sleep = defaultSleep,
+  now = Date.now,
+  timeoutSignal = (milliseconds) => AbortSignal.timeout(milliseconds),
+  onWait = () => {},
+}) {
+  const deadline = now() + timeoutMs;
   for (;;) {
+    const remaining = deadline - now();
+    if (remaining <= 0) return false;
     try {
-      const response = await fetch(`${baseUrl}/api/health`, { method: 'GET' });
+      // Asynchrone : la requête est abandonnée (le signal) quand le temps
+      // qui reste est écoulé, même si l'API endormie la fait patienter.
+      const response = await fetch(`${baseUrl}/api/health`, { method: 'GET', signal: timeoutSignal(remaining) });
       if (response.status === 200) return true;
     } catch {
-      // Pas de réponse du tout (réseau, réveil en cours) : on réessaie.
+      // Pas de réponse du tout (réseau, réveil en cours, abandon) : on réessaie.
     }
-    // Le temps compté est celui de l'horloge, ou celui des pauses quand les
-    // tests les simulent : le plus grand des deux.
-    waited = Math.max(waited + intervalMs, Date.now() - started);
-    if (waited > timeoutMs) return false;
-    onWait(Math.round(waited / 1000));
-    await sleep(intervalMs);
+    const left = deadline - now();
+    if (left <= 0) return false;
+    const pause = Math.min(intervalMs, left);
+    onWait(Math.round((timeoutMs - left + pause) / 1000));
+    await sleep(pause);
   }
 }
 

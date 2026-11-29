@@ -120,7 +120,26 @@ test.describe('Vérification en ligne (ELS-30)', () => {
     expect(byName['Document OpenAPI (GET /api/openapi.json)'].ok).toBe(true);
   });
 
+  // Une fausse horloge : sleep et chaque essai la font avancer, sans
+  // attendre vraiment. Le faux délai d'une requête (timeoutSignal) est noté,
+  // et une requête « pendue » dure jusqu'à lui, comme un vrai abandon.
+  function fakeClock() {
+    const clock = { now: 0, timeouts: [] };
+    clock.options = {
+      now: () => clock.now,
+      sleep: async (milliseconds) => {
+        clock.now += milliseconds;
+      },
+      timeoutSignal: (milliseconds) => {
+        clock.timeouts.push(milliseconds);
+        return { timeoutMs: milliseconds };
+      },
+    };
+    return clock;
+  }
+
   test('attend le réveil de l’API endormie, avec un message à chaque essai', async () => {
+    const clock = fakeClock();
     let calls = 0;
     const fetch = async () => {
       calls += 1;
@@ -128,15 +147,24 @@ test.describe('Vérification en ligne (ELS-30)', () => {
       return new Response('{}', { status: 200 });
     };
     const waits = [];
-    const awake = await waitForApi({ baseUrl: BASE, fetch, intervalMs: 5_000, sleep: async () => {}, onWait: (seconds) => waits.push(seconds) });
+    const awake = await waitForApi({ baseUrl: BASE, fetch, intervalMs: 5_000, ...clock.options, onWait: (seconds) => waits.push(seconds) });
     expect(awake).toBe(true);
     expect(waits).toEqual([5, 10]);
   });
 
-  test('abandonne l’attente après le délai maximal', async () => {
-    const fetch = async () => new Response(null, { status: 503 });
-    const awake = await waitForApi({ baseUrl: BASE, fetch, timeoutMs: 20_000, intervalMs: 5_000, sleep: async () => {} });
+  test('abandonne après le délai maximal, sans jamais le dépasser, même si chaque requête pend', async () => {
+    const clock = fakeClock();
+    // Une API qui ne répond jamais : chaque requête dure jusqu'à son délai
+    // d'abandon, mais au plus 60 secondes (le délai du lanceur).
+    const fetch = async (url, { signal }) => {
+      clock.now += Math.min(signal.timeoutMs, 60_000);
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    };
+    const awake = await waitForApi({ baseUrl: BASE, fetch, timeoutMs: 120_000, intervalMs: 5_000, ...clock.options });
     expect(awake).toBe(false);
+    expect(clock.now).toBeLessThanOrEqual(120_000);
+    // Le dernier essai n'a reçu que le temps qui restait.
+    expect(clock.timeouts).toEqual([120_000, 55_000]);
   });
 
   test('le tableau dit chaque résultat et le bilan', () => {

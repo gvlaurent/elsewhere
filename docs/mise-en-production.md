@@ -10,7 +10,7 @@ Personne ne dépose de fichier à la main sur un serveur : tout part de GitHub, 
 
 ```mermaid
 flowchart TD
-    A["Push sur la branche du ticket"] --> B["CI GitHub Actions, 3 travaux :<br/>API (lint + tests), Interface (lint + tests + construction),<br/>Bout en bout (Playwright)"]
+    A["Push sur la branche du ticket"] --> B["CI GitHub Actions, 3 travaux :<br/>API (lint et tests), Interface (lint et construction),<br/>Bout en bout (Playwright)"]
     B -- "rouge" --> X1["Fusion refusée<br/>(protection de main)"]
     B -- "verte" --> C["Pull request relue,<br/>fusion en squash sur main"]
     C --> D["CI rejouée sur main"]
@@ -28,7 +28,7 @@ flowchart TD
     class X1,X2,X3,X4,X5 stop
 ```
 
-1. **Push** : chaque ticket a sa branche (`CONTRIBUTING.md`). Chaque push lance la CI (`.github/workflows/ci.yml`) sur une machine neuve, en trois travaux : « API (lint et tests) », « Interface (lint et construction) » et « Bout en bout (Playwright) ». Les tests qui touchent la base tournent chez Supabase dans un schéma jetable ([ADR-0002](adr/0002-tests-de-base-dans-un-schema-jetable.md)) ; ils ne touchent jamais les vraies tables.
+1. **Push** : chaque ticket a sa branche (`CONTRIBUTING.md`). Chaque push lance la CI (`.github/workflows/ci.yml`) sur une machine neuve, en trois travaux : « API (lint et tests) », « Interface (lint et construction) » (qui lance aussi les tests de l'interface) et « Bout en bout (Playwright) ». Les tests qui touchent la base tournent chez Supabase dans un schéma jetable ([ADR-0002](adr/0002-tests-de-base-dans-un-schema-jetable.md)) ; ils ne touchent jamais les vraies tables.
 2. **Fusion** : jamais de push direct sur `main`. La pull request n'est fusionnée qu'avec une CI verte et toutes les cases de sa Definition of Done cochées.
 3. **Render attend la CI verte** : les deux services ont `autoDeployTrigger: checksPass` dans `render.yaml`. Render ne déploie un commit de `main` que si tous ses contrôles GitHub sont verts (story C13).
 4. **Construction** : `npm ci` pour l'API ; `npm ci && npm run build` pour l'interface (Vite produit des fichiers statiques dans `web/dist/`).

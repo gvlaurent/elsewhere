@@ -14,7 +14,9 @@ import { readFile } from 'node:fs/promises';
 import { DEFAULT_BASE_URL, formatReport, readExpectedHeaders, runChecks, waitForApi } from '../support/online-checks.js';
 
 // Chaque requête abandonne après 60 secondes : une API qui se réveille peut
-// tenir la première réponse longtemps, mais jamais indéfiniment.
+// tenir la première réponse longtemps, mais jamais indéfiniment. Pendant
+// l'attente du réveil, waitForApi donne en plus son propre délai (le temps
+// qui reste sur 2 minutes) : le premier des deux arrête la requête.
 const REQUEST_TIMEOUT_MS = 60_000;
 
 // L'adresse vient du premier argument ; le « / » final est retiré pour
@@ -22,7 +24,12 @@ const REQUEST_TIMEOUT_MS = 60_000;
 const baseUrl = (process.argv[2] ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
 
 // Le vrai fetch de Node, avec un délai maximal par requête.
-const fetchWithTimeout = (url, options = {}) => fetch(url, { ...options, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+const fetchWithTimeout = (url, options = {}) => {
+  const ownTimeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  // AbortSignal.any : abandon dès que l'un des deux délais est écoulé.
+  const signal = options.signal ? AbortSignal.any([options.signal, ownTimeout]) : ownTimeout;
+  return fetch(url, { ...options, signal });
+};
 
 const expectedHeaders = readExpectedHeaders(await readFile(new URL('../../render.yaml', import.meta.url), 'utf8'));
 

@@ -11,7 +11,7 @@
 //   marche avec eux, écoute comprise, et que la politique de contenu bloque
 //   bien un script injecté.
 import { readFile } from 'node:fs/promises';
-import { parse } from 'yaml';
+import { readExpectedHeaders } from '../support/online-checks.js';
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
 
 // Le vrai lecteur audio du navigateur, pour vérifier que la politique de
@@ -19,11 +19,11 @@ import { test, expect, passEntryScreen } from '../support/fixtures.js';
 test.use({ simulatedAudio: false });
 
 // Lit les en-têtes que Render pose sur les pages de l'interface. Ne reçoit
-// rien ; renvoie un objet { nom: valeur }.
+// rien ; renvoie un objet { nom: valeur }. La lecture de render.yaml est
+// écrite une seule fois, dans support/online-checks.js : la vérification en
+// ligne (ELS-30) compare la version servie par Render à ces mêmes en-têtes.
 async function readInterfaceHeaders() {
-  const blueprint = parse(await readFile(new URL('../../render.yaml', import.meta.url), 'utf8'));
-  const web = blueprint.services.find((service) => service.name === 'elsewhere-web');
-  return Object.fromEntries((web.headers ?? []).map((header) => [header.name, header.value]));
+  return readExpectedHeaders(await readFile(new URL('../../render.yaml', import.meta.url), 'utf8'));
 }
 
 // Fabrique un son WAV muet de quelques secondes, servi à la place du flux
