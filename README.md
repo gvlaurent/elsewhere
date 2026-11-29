@@ -9,17 +9,17 @@ Discover radio stations from all over the world, and keep track of what you list
   <img src="docs/images/els-78-ecrans.png" width="42%" alt="Elsewhere on a phone: the pixel-art entry screen with its radio tower, the places with the pixel world map and each country's pixel flag, the player with its glowing play button, and the passport">
 </p>
 
-*Left, on a computer: the places page, where each place is a small pixel antenna on the world map; you pick a place and a station from two menus, then press Listen, or let Surprise me choose ([ADR-0017](docs/adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md), in French). Right, on a phone: the entry screen, the places, the player and the passport, in the pixel-art look of the first prototype ([ADR-0015](docs/adr/0015-habillage-pixel-art-et-ecran-d-entree.md); desktop layout in [ADR-0016](docs/adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md), both in French). The computer screenshot shows real stations from the directory, with a title read from the stream. The screens, the navigation map and the accessibility choices are described in [`docs/els-7-maquettes.md`](docs/els-7-maquettes.md) (in French).*
+*Left, on a computer: the places page, where each place is a small pixel antenna on the world map; you pick a place and a station from two menus, then press Listen, or let Surprise me choose ([ADR-0017](docs/adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md), in French). Right, on a phone: the entry screen, the places, the player and the passport, in the pixel-art look of the first prototype ([ADR-0015](docs/adr/0015-habillage-pixel-art-et-ecran-d-entree.md); desktop layout in [ADR-0016](docs/adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md), both in French). The computer screenshot shows real stations from the directory, with a title read from the stream; it predates ELS-70, when there were six places, each with its own antenna. With the capital of every country, the map now shows one small dot per place and an antenna only on the chosen place and on hover ([dense map at 1440 × 900](docs/images/els-70-carte-1440x900.png), with the real list of 196 places and a simulated station). The screens, the navigation map and the accessibility choices are described in [`docs/els-7-maquettes.md`](docs/els-7-maquettes.md) (in French).*
 
 ## What it does today
 
 Built, tested and deployed to preproduction from `main` (<https://elsewhere-web-ifej.onrender.com>), all without an account unless stated:
 
-- **Places**: six starting places (Dakar, Lagos, Accra, Bogotá, Istanbul, Lisbon), each with its local time and its number of live stations. On a computer, each place is a small antenna on a pixel world map, and you choose a place and a station from two menus.
+- **Places**: the capital of every country (194, from Natural Earth) plus six hand-picked places (Dakar, Lagos, Accra, Bogotá, Istanbul, Lisbon): 196 places, sorted by country, each with its local time and its number of live stations. Only places with at least one live station are shown (138 of 196 in a test import on 29 November 2026). On a computer, each place is a small dot on a pixel world map, the chosen place gets an animated antenna, and you choose a place and a station from two menus.
 - **Live board** of a place: each station with what it is playing now, shown only if the title was read less than 5 minutes ago, otherwise "title unavailable".
 - **Themes**: a closed list of 11 music themes (highlife, cumbia, fado…), the stations of each theme, and a neighbor theme when one is empty.
 - **Player**: plays a station straight from its stream, moves to the next station of the place or theme you came from, explains a broken stream, and shows the station on the phone's lock screen.
-- **Surprise me**, on a computer: picks a place that has live stations, then one of its stations, and plays it.
+- **Surprise me**, on a computer: the API picks a place that has live stations, then one of its stations; the draw is fetched ahead, so the sound starts during the click.
 - **Accounts**: sign up with an explicit consent box, log in, log out.
 - **Keep a moment** (station, place, local time, title if known), even without an account: you sign up on the way and nothing is retyped.
 - **Passport** (members only, private): your moments grouped by country, and deleting a moment.
@@ -58,16 +58,18 @@ flowchart LR
     W["Interface<br/>React + Vite<br/>(sign-up, log-in, places<br/>with local time, live board,<br/>themes, passport, my moments;<br/>other screens next)"]:::code
     W --- E78r["Pixel-art look of the prototype<br/>(ELS-78): CSS variables, pixel world map<br/>from Natural Earth, pixel flags of<br/>each station's country, entry<br/>screen once per session on a phone"]:::code
     W --- R79r["Desktop layout (ELS-79): from 1024 px,<br/>the same tab bar becomes a side menu,<br/>the mini-player a full-width play bar,<br/>screens go two-column"]:::code
-    W --- E80r["Desktop places page (ELS-80): pixel<br/>world map with one antenna per place,<br/>place and station menus, Listen,<br/>Surprise me; entry screen on every visit"]:::code
+    W --- E80r["Desktop places page (ELS-80): pixel<br/>world map, place and station menus,<br/>Listen, Surprise me; entry screen<br/>on every visit"]:::code
+    E80r --- E70r["Dense map (ELS-70): one dot per grid cell,<br/>antenna on the chosen place and on hover;<br/>Surprise me draws from GET /api/places/random"]:::code
     subgraph API["API Express, in layers"]
         direction TB
         R["Routes + input validation<br/>+ session check when required"]:::code --> C["Controllers"]:::code --> S["Other business rules<br/>(planned)"]:::decide --> D["Data access<br/>(parameterized SQL)"]:::code
         C --> SB["Built services<br/>(accounts, places<br/>and moments)"]:::code --> D
-        I["npm run stations:import"]:::code --> SI["Station import service<br/>(HTTPS only, offline and<br/>duplicates dropped, place)"]:::code --> D
+        E70s["build-capitals.js, run by hand:<br/>Natural Earth + IANA zone.tab →<br/>capital of every country (ELS-70)"]:::code -. "writes the list read by" .-> I
+        I["npm run stations:import<br/>(196 places)"]:::code --> SI["Station import service<br/>(HTTPS only, offline and<br/>duplicates dropped, place)"]:::code --> D
         C --> TS["Theme service: closed list,<br/>stations, neighbor of an<br/>empty theme (ELS-24)"]:::code --> D
         C --> P20r["Passport service: countries<br/>grouped in SQL (GROUP BY),<br/>moments of a country (ELS-20)"]:::code --> D
         SI -- "themes from<br/>station tags" --> D
-        SI --> RC["Radio Browser client<br/>(DNS servers, timeout)"]:::code
+        SI --> RC["Radio Browser client<br/>(DNS servers, timeout,<br/>3 countries at a time,<br/>waits when asked, ELS-70)"]:::code
         C --> T71a["Now-playing service: read<br/>while you listen, at most every 25 s,<br/>strict title classification (ELS-71)"]:::code --> D
         T71a --> T71b["ICY client<br/>(HTTPS, 5 s, 64 KB max)"]:::code
         O29a["API docs (ELS-29): openapi.yaml,<br/>read-only Swagger UI at /api/docs/,<br/>checked against the routes by tests"]:::code
@@ -98,10 +100,10 @@ Green blocks are built, blue ones are decided but not built yet. Built so far:
 - **Layers** in place, with `GET /api/health`.
 - **Database**: 9 application tables plus sessions, in four SQL migrations; the fourth adds each place's optional position (latitude, longitude), which places its antenna on the map (ELS-80).
 - **Accounts**: sign-up, log-in and log-out, with Argon2id password hashes and server-side sessions in an HttpOnly cookie.
-- **Station import** from Radio Browser, which keeps only HTTPS streams.
+- **Station import** from Radio Browser, which keeps only HTTPS streams, for 196 places: six hand-picked ones and the capital of every country (ELS-70). Three countries are fetched at a time, the client waits when the directory asks it to (`Retry-After`), and the report starts with a summary: countries requested, places with at least one station, stations kept.
 - **Moments API**: keep, list and delete your own moments; the title is kept only if read less than 5 minutes ago, and the local time is computed from the place's time zone.
 - **Interface base**: navigation, a mobile-first layout with a desktop version from 1024 px (side menu, two columns, play bar at the bottom), the sign-up screen with its unticked consent box, the log-in and account screens.
-- **Places and live board**, public: each place's local time; the live board shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable". On a computer, the places page is the world map with one antenna per place, placed with the same projection as the map drawing, a place menu, a station menu, "Listen" and "Surprise me" (ELS-80).
+- **Places and live board**, public: each place's local time, sorted by country name in French; the live board shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable". On a computer, the places page is the world map with one dot per grid cell that has places (dots never overlap; the chosen place and the hovered dot get an animated antenna), a place menu (the keyboard path: map dots are out of the tab order), a station menu, "Listen" and "Surprise me", which plays a draw from `GET /api/places/random` (ELS-80, ELS-70, [ADR-0019](docs/adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md), in French).
 - **Entry by theme**: the closed list of 11 themes, filled from each station's Radio Browser tags at import, the themes and theme screens, and an honest message with a neighbor theme when a theme is empty.
 - **Player**: one audio element shared by every screen, which reads the station's HTTPS stream directly, never through the API, starts only after a tap or a click, moves to the next station of the place or theme you came from, explains a broken stream and offers the next station, shows the station on the phone's lock screen, and polls the now-playing title every 30 seconds while playing.
 - **Keep a moment, even without an account**: the moment waits in the browser tab while you sign up, then is saved without retyping anything.
@@ -168,6 +170,16 @@ npm test                          # then npm run report to open the HTML report
 The test plan, in French, is in [`docs/plan-de-tests.md`](docs/plan-de-tests.md).
 
 How a change goes live on Render, how to check the live version (`cd e2e && npm run verifier:en-ligne`) and how to roll back: [`docs/mise-en-production.md`](docs/mise-en-production.md) (in French). What the MVP delivers and what is postponed, as of the feature freeze of 29 November 2026: [`docs/bilan-mvp.md`](docs/bilan-mvp.md) (in French).
+
+## Data sources
+
+- **Capitals** (list, names, positions): [Natural Earth](https://www.naturalearthdata.com/), "populated places" 1:10m, version 5.1.2, public domain. Also the source of the pixel world map.
+- **Time zones of the capitals**: `zone.tab` from the [IANA time zone database](https://www.iana.org/time-zones) (tzdata 2026f), public domain.
+- **Positions of the six hand-picked places**: [GeoNames](https://www.geonames.org/), licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Country names in French**: the CLDR data shipped with Node.js (`Intl.DisplayNames`).
+- **Stations**: the [Radio Browser](https://www.radio-browser.info/) community directory.
+
+How the capitals are chosen (one per country, the source's own rule) is in [ADR-0019](docs/adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md) and [`docs/donnees.md`](docs/donnees.md) (in French).
 
 ## Author
 

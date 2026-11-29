@@ -1,6 +1,6 @@
 # Données d'Elsewhere : MCD, MLD et dictionnaire
 
-État au 29 novembre 2026 (ELS-80). Ce document décrit la base PostgreSQL d'Elsewhere, du modèle conceptuel au script SQL. Il suit l'arbitrage du 11 novembre (ELS-63, `docs/prd.md` section 7) : **9 tables** pour le métier, dont deux liaisons plusieurs à plusieurs, plus une table technique, `sessions` (ELS-17).
+État au 29 novembre 2026 (ELS-80, puis ELS-70 : la capitale de chaque pays, sans changement de table). Ce document décrit la base PostgreSQL d'Elsewhere, du modèle conceptuel au script SQL. Il suit l'arbitrage du 11 novembre (ELS-63, `docs/prd.md` section 7) : **9 tables** pour le métier, dont deux liaisons plusieurs à plusieurs, plus une table technique, `sessions` (ELS-17).
 
 Les scripts qui créent la base sont [`001_initial_schema.sql`](../api/src/db/migrations/001_initial_schema.sql) (les 9 tables) et [`002_sessions.sql`](../api/src/db/migrations/002_sessions.sql) (les sessions), dans `api/src/db/migrations/`. [`003_themes.sql`](../api/src/db/migrations/003_themes.sql) remplit la liste fermée des 11 thèmes (ELS-24). [`004_place_positions.sql`](../api/src/db/migrations/004_place_positions.sql) ajoute la position des lieux, latitude et longitude, et la remplit pour les six lieux de départ (ELS-80, [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md)). En cas d'écart, ce sont eux qui font foi, et ce document est corrigé.
 
@@ -187,7 +187,7 @@ Types PostgreSQL utilisés : `integer` (entier), `numeric(p, d)` (nombre décima
 | country_code | char(2) | oui | deux majuscules (ISO 3166-1) | Code du pays (NG) |
 | country_name | text | oui | | Nom du pays (Nigeria) |
 | timezone | text | oui | nom IANA | Fuseau horaire (Africa/Lagos), pour l'heure locale |
-| latitude | numeric(4, 2) | non | de -90 à 90 ; vide si et seulement si longitude est vide | Latitude du centre-ville en degrés, deux décimales (6.45), source GeoNames (ELS-80). Vide : pas d'antenne sur la carte |
+| latitude | numeric(4, 2) | non | de -90 à 90 ; vide si et seulement si longitude est vide | Latitude du centre-ville en degrés, deux décimales (6.45) : source GeoNames pour les six lieux choisis (ELS-80), Natural Earth pour les capitales (ELS-70). Vide : pas de point sur la carte |
 | longitude | numeric(5, 2) | non | de -180 à 180 ; vide si et seulement si latitude est vide | Longitude du centre-ville en degrés, deux décimales (3.39) |
 | created_at | timestamptz | oui | par défaut : maintenant | Date d'ajout |
 
@@ -329,3 +329,16 @@ npm test              # crée un schéma jetable, y joue les migrations, puis l'
 ```
 
 **Migration 004 et la préproduction (ELS-80).** L'API joue les migrations à son démarrage (ADR-0003). La base de préproduction contient déjà les six lieux de départ : la migration ajoute les deux colonnes, puis remplit leur position par des `UPDATE … WHERE country_code = … AND name = …`. Sur une base vide (tests, nouvelle installation), ces `UPDATE` ne touchent rien, et c'est l'importation des stations qui écrit la position, lue dans `api/src/config/starting-places.js`. Un test vérifie que les deux sources donnent les mêmes valeurs.
+
+## 6. Les lieux et leurs sources (ELS-70)
+
+La table `places` est remplie par l'importation des stations (`npm run stations:import`), à partir de la liste `STARTING_PLACES` de `api/src/config/starting-places.js` : **196 lieux**, un par ligne (contrainte `UNIQUE (country_code, name)`, sur laquelle s'appuie `upsertPlace`). Aucune migration n'a été nécessaire ([ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)).
+
+| Lieux | Nombre | Source | Licence |
+| --- | --- | --- | --- |
+| Les six lieux choisis par Gabriel (Dakar, Lagos, Accra, Bogotá, Istanbul, Lisbonne) | 6 | Liste validée le 28/11/2026 ; position relevée sur [GeoNames](https://www.geonames.org/) (ELS-80) | GeoNames : CC BY 4.0, attribution obligatoire (ci-dessous) |
+| La capitale de chaque pays (`api/src/config/capitals.js`, produit par `api/scripts/build-capitals.js`) | 194, dont 4 déjà parmi les six (Dakar, Accra, Bogotá, Lisbonne) : 190 lieux ajoutés | [Natural Earth](https://www.naturalearthdata.com/), « populated places » 1:10m, v5.1.2 : liste, noms, position ; `zone.tab` de la [base tz de l'IANA](https://www.iana.org/time-zones) (tzdata 2026f) : fuseau ; `Intl.DisplayNames` (CLDR) : nom du pays en français | Natural Earth et tzdata : domaine public |
+
+**Attribution** : les positions des six lieux choisis viennent de GeoNames (geonames.org), sous licence [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Natural Earth et la base tz de l'IANA sont dans le domaine public : aucune attribution n'est exigée, elles sont citées par honnêteté.
+
+**Un lieu sans station** reste en base, mais n'apparaît nulle part : `GET /api/places` ne renvoie que les lieux qui ont au moins une station active. Mesure du 29/11/2026 sur un schéma jetable : 138 lieux sur 196 ont au moins une station, 2 618 stations gardées. En ligne : à mesurer après l'importation.

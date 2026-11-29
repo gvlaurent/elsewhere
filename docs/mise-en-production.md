@@ -87,10 +87,10 @@ Le modèle à copier sur un poste est [`api/.env.example`](../api/.env.example).
 
 ## 6. Le catalogue des stations
 
-L'importation (`npm run stations:import`, [ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md)) recopie depuis Radio Browser les stations des lieux de départ (`api/src/config/starting-places.js`) et les rattache aux thèmes. Elle n'a pas de route HTTP et ne tourne pas toute seule (la tâche de chaque nuit viendra avec ELS-37).
+L'importation (`npm run stations:import`, [ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md)) recopie depuis Radio Browser les stations des lieux de départ (`api/src/config/starting-places.js` : six lieux choisis et la capitale de chaque pays, 196 lieux depuis ELS-70, [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)) et les rattache aux thèmes. Elle interroge trois pays à la fois et dure une vingtaine de secondes (mesuré sur un schéma jetable le 29/11/2026). Elle n'a pas de route HTTP et ne tourne pas toute seule (la tâche de chaque nuit viendra avec ELS-37).
 
 - **Quand la relancer** : après avoir recréé la base, après un changement de la liste des lieux ou des thèmes (`config/starting-places.js`, `config/themes.js`), ou pour rafraîchir le catalogue (des radios ferment, d'autres ouvrent).
-- **Comment** : depuis un poste, dans `api/`, avec dans `api/.env` la `DATABASE_URL` de la base visée, puis `npm run stations:import`. Elle peut être relancée sans risque : une station déjà présente est mise à jour, pas dupliquée. Elle affiche ce qu'elle a gardé et écarté, et pourquoi.
+- **Comment** : depuis un poste, dans `api/`, avec dans `api/.env` la `DATABASE_URL` de la base visée, puis `npm run stations:import`. Elle peut être relancée sans risque : une station déjà présente est mise à jour, pas dupliquée. Elle commence par un bilan (pays demandés, lieux avec au moins une station, stations gardées), puis affiche ce qu'elle a gardé et écarté, et pourquoi.
 - **Qui** : Gabriel seulement. Les agents de code ne lancent ni migration ni importation contre la base en ligne.
 
 ## 7. Vérifier la version en ligne après chaque mise en ligne

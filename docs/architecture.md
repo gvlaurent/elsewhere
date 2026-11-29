@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -73,7 +73,8 @@ flowchart LR
         P20a["Écrans codés : passeport, un pays,<br/>mes moments, suppression confirmée ;<br/>privés (ELS-20)"]:::code
         L25a["Écrans codés : lecteur, mini-lecteur,<br/>flux en panne, garder ce moment,<br/>y compris sans compte (ELS-25, ELS-26)"]:::code
         R79a["Mise en page responsive (ELS-79) :<br/>au-delà de 1024 px, menu latéral,<br/>deux colonnes, barre de lecture en bas ;<br/>mêmes composants, changés par le CSS"]:::code
-        E80a["Carte des lieux sur ordinateur (ELS-80) :<br/>une antenne par lieu (projection partagée),<br/>menus Lieu et Radio, Écouter,<br/>Surprends-moi ; entrée à chaque visite"]:::code
+        E80a["Carte des lieux sur ordinateur (ELS-80) :<br/>projection partagée, menus Lieu et Radio,<br/>Écouter, Surprends-moi ;<br/>entrée à chaque visite"]:::code
+        E70a["Carte dense (ELS-70) : un point par case,<br/>antenne sur le lieu choisi et au survol ;<br/>Surprends-moi lit un tirage de l'API"]:::code
         N3["Lecteur audio unique (contexte React) :<br/>lit le flux de la station, sans relais ;<br/>titre demandé toutes les 30 s ;<br/>Media Session (ELS-25, ELS-65)"]:::code
     end
 
@@ -89,15 +90,19 @@ flowchart LR
         A3f["Service des thèmes : liste, stations,<br/>voisin si thème vide (ELS-24)"]:::code
         P20b["Service du passeport : pays groupés<br/>en SQL (GROUP BY), moments d'un pays ;<br/>404 si aucun moment (ELS-20)"]:::code
         A4["Accès aux données : SQL paramétré<br/>(comptes, sessions, lieux, stations,<br/>thèmes, moments, passeport,<br/>titre en cours)"]:::code
-        A4b["Client Radio Browser : serveurs par DNS,<br/>délai maximal (ELS-22)"]:::code
-        A10["Commande npm run stations:import<br/>(ELS-22)"]:::code
+        A4b["Client Radio Browser : serveurs par DNS,<br/>délai maximal (ELS-22) ; 3 pays à la fois,<br/>pause si demandée (ELS-70)"]:::code
+        A10["Commande npm run stations:import<br/>(ELS-22) ; 196 lieux : 6 choisis +<br/>la capitale de chaque pays (ELS-70)"]:::code
+        E70b["Tirage « Surprends-moi » :<br/>GET /api/places/random,<br/>un lieu puis une radio (ELS-70)"]:::code
+        E70c["Script build-capitals.js (à la main) :<br/>Natural Earth + zone.tab →<br/>config/capitals.js versionné (ELS-70)"]:::code
         A1 --> A2 --> A3 --> A4
         A2 --> A3b --> A4
         A2 --> A3d --> A4
+        A3d --- E70b
         A2 --> A3e --> A4
         A2 --> A3f --> A4
         A2 --> P20b --> A4
         A10 --> A3c --> A4
+        E70c -. "écrit la liste lue par" .-> A10
         A3c --> A4b
         A5["Middleware de session requireAuth :<br/>qui es-tu ? (401) ; essais limités (429)"]:::code
         A9["Erreurs centrales : 400, 404, 500"]:::code
@@ -187,7 +192,8 @@ e2e/
     ├── parcours-principal.test.js   écouter, garder un moment sans compte, s'inscrire, passeport, supprimer, se déconnecter
     ├── entree-par-theme.test.js     un thème, ses stations, la radio suivante reste dans le thème
     ├── version-ordinateur.test.js   1280 × 800 : menu latéral seul, deux colonnes, barre de lecture (pause, suivante, clavier), retour au téléphone sous 1024 px et à 200 % (ELS-79)
-    ├── carte-des-lieux.test.js      1280 × 800 : entrée à chaque ouverture par « / », carte pleine largeur sans défiler, antenne de Lagos, menus, « Écouter », « Surprends-moi » (ELS-80)
+    ├── carte-des-lieux.test.js      1280 × 800 : entrée à chaque ouverture par « / », carte pleine largeur sans défiler, point et antenne de Lagos, menus, « Écouter », « Surprends-moi » (ELS-80, ELS-70)
+    ├── carte-dense.test.js          1280 × 800 et 1440 × 900 : les 196 vrais lieux, aucun point qui en chevauche un autre, menu complet, antenne du lieu choisi (ELS-70)
     ├── securite-xss.test.js         textes piégés affichés comme du texte, sur chaque écran
     ├── securite-acces.test.js       sans compte : rien de privé ; un membre B face aux moments de A
     ├── securite-session.test.js     cookie HttpOnly, SameSite=Lax, Secure ; inutilisable après déconnexion
@@ -210,20 +216,21 @@ flowchart LR
     E78a -- "toucher l'antenne" --> L
     P --- E78b["PixelArt.jsx : carte du monde,<br/>antenne, logo, drapeaux<br/>en pixels (assets/pixel/, ELS-78)"]
     L --- R79b["≥ 1024 px (ELS-79) : TabBar devient<br/>le menu latéral, MiniPlayer la barre<br/>de lecture, écrans en deux colonnes"]
-    P --- E80b["≥ 1024 px (ELS-80, useDesktop) :<br/>PlacesDesktop, carte et antennes<br/>(PlacesMap), menus, Surprends-moi"]
+    P --- E80b["≥ 1024 px (ELS-80, useDesktop) :<br/>PlacesDesktop, carte (PlacesMap),<br/>menus, Surprends-moi"]
+    E80b --- E70d["Carte dense (ELS-70) : un point par case<br/>(placeDots), antenne sur le lieu choisi<br/>et au survol ; tirage lu d'avance<br/>(GET /api/places/random)"]
     PL -- "flux audio en direct, sans relais" --> FX["Flux HTTPS des stations"]
     P -- "useAuth()" --> AP
     AP -- "auth-api.js" --> C["api-client.js<br/>fetch /api, erreurs communes"]
     C -- "HTTPS · JSON + cookie" --> API["API Express"]
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
-    class M,BR,AP,APP,L,P,C,PL,E78a,E78b,R79b,E80b code
+    class M,BR,AP,APP,L,P,C,PL,E78a,E78b,R79b,E80b,E70d code
 ```
 
 | Adresse | Écran | Maquette |
 | --- | --- | --- |
 | `/` | Écran d'entrée du prototype au premier passage de la séance sur téléphone (ELS-78), à chaque ouverture sur ordinateur (ELS-80) ; sinon redirection vers les lieux | |
-| `/lieux` | Lieux en direct : pays, heure locale mise à jour chaque minute, nombre de radios (F1). Sur ordinateur : carte du monde avec une antenne par lieu, menus « Lieu » et « Radio », « Écouter », « Surprends-moi » (ELS-80) | 01 |
+| `/lieux` | Lieux en direct, triés par pays en français (environ 200 lieux, ELS-70) : pays, heure locale mise à jour chaque minute, nombre de radios (F1). Sur ordinateur : carte du monde avec un point par case qui a des lieux et l'antenne du lieu choisi, menus « Lieu » et « Radio », « Écouter », « Surprends-moi » (ELS-80, ELS-70) | 01 |
 | `/lieux/:id` | Tableau du direct d'un lieu : chaque station avec son titre, ou « Titre indisponible » ; lieu introuvable (F1) | 02 |
 | `/inscription` | Créer un compte, avec la case de consentement non cochée (C2) | 08 |
 | `/connexion` | Se connecter | 09 |
@@ -248,7 +255,7 @@ flowchart LR
 - **L'habillage** (ELS-78, [ADR-0015](adr/0015-habillage-pixel-art-et-ecran-d-entree.md)) reprend le prototype en pixel art : ses couleurs, rayons, ombres et lueurs sont les variables CSS de `index.css` ; le bleu lumineux `--primaire-vif` est réservé aux formes, le texte bleu est `--primaire` (contrastes dans `docs/els-7-maquettes.md`). Les illustrations, toutes décoratives (`alt=""`), sont des composants de `components/PixelArt.jsx` : la carte du monde en pixels (lieux, lecteur), le drapeau en pixels du pays (`PixelFlag`, vignette des lieux, des stations, des moments et des pays du passeport ; la petite antenne pour un pays sans drapeau dessiné, jamais une image inventée d'un lieu), le logo en onde, et l'antenne sur son île recadrée du prototype. Les SVG sont fabriqués par `web/scripts/build-pixel-art.js` à partir de Natural Earth (domaine public), versionnés, et le script n'est pas lancé au build.
 - **L'écran d'entrée** (ELS-78) : à `/`, `EntryRoute` le montre seulement si c'est la première adresse de l'application (clé `default` de React Router) et, sur téléphone, s'il n'a pas déjà été vu dans l'onglet (`sessionStorage`, `pages/entry-session.js`) ; sur ordinateur, il revient à chaque ouverture par `/` (ELS-80, la largeur étant lue à l'arrivée) ; sinon il redirige vers `/lieux`. Toute l'antenne est un bouton ; la sortie joue le zoom du prototype (un fondu si `prefers-reduced-motion`) et, à sa fin (`animationend`, repli de 1,5 s), ouvre `/lieux` en remplaçant `/` dans l'historique ; `Layout` joue l'arrivée puis efface l'état `fromEntry` de l'historique, pour qu'un rechargement ne la rejoue pas. Aucun son ne démarre.
 - **La mise en page responsive** (ELS-79, [ADR-0016](adr/0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md)) : mobile d'abord, avec un seul point de rupture, `@media (min-width: 64rem)` (1024 px, en rem pour suivre le zoom : à 200 %, un écran de 1280 px reçoit la version téléphone). Au-delà, **les mêmes composants changent de forme par le CSS seulement** : `TabBar` devient le menu latéral, avec le logo et le nom en tête (une seule navigation dans la page) ; `MiniPlayer` devient la barre de lecture fixe en bas, sur toute la largeur, avec en plus le lieu de la station et « Radio suivante » (cachés sur téléphone) ; elle se cache sur l'écran Lecteur, comme le mini-lecteur. Le contenu est limité à 76 rem, les textes à 40 rem, et les écrans passent en deux colonnes grâce à des enveloppes sans effet sur téléphone : `places-layout` (remplacée sur ordinateur par la page de la carte d'ELS-80, ci-dessous), `split` (en-tête à gauche, stations à droite : tableau du direct, thème), `player-layout` (station à gauche ; titre, commandes et « Garder ce moment » à droite), grilles de cartes du passeport et des moments, colonne de 30 rem des formulaires (`page-narrow`). `Layout` place le menu avant le contenu, précédé d'un lien d'évitement « Aller au contenu » (RGAA 12.7) ; le téléphone est resté identique au pixel près. La consigne de l'écran d'entrée suit le pointeur (`hooks/use-fine-pointer.js`, `matchMedia`) : « Cliquez sur l'antenne » à la souris, « Touchez l'antenne » au doigt.
-- **La page des lieux sur ordinateur** (ELS-80, [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md)) : `PlacesPage` demande au crochet `useDesktop` (la même requête `(min-width: 64rem)` que le CSS, par `hooks/use-media-query.js`) s'il est sur ordinateur, et affiche alors `PlacesDesktop` ; le téléphone garde exactement sa page (comparé pixel par pixel). La carte du monde prend toute la largeur ; `PlacesMap` y pose une antenne-bouton par lieu qui a une position (« Choisir Lagos, Nigeria »), placée par la projection partagée avec le script des dessins (`map/world-map-grid.js`), deux lieux proches étant écartés juste assez (`map/map-markers.js`). Une bulle (nom, heure locale) s'ouvre au survol et au focus. Sous la carte, « Lieux en direct » : deux `<select>`, « Lieu » et « Radio » (les radios du lieu, lues sur `GET /api/places/:id/stations`, avec le titre seulement s'il est récent), « Écouter » (le seul, avec « Surprends-moi », à lancer le son : changer d'option ne le lance jamais), « Surprends-moi » (radios des lieux lues d'avance, pour que le son parte pendant le clic ; tirage dans `pages/surprise.js`, hasard reçu en paramètre du composant) et « Voir tout le direct de Lagos ». Une antenne choisit le lieu dans le menu et donne le focus au menu « Radio ».
+- **La page des lieux sur ordinateur** (ELS-80, [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md)) : `PlacesPage` demande au crochet `useDesktop` (la même requête `(min-width: 64rem)` que le CSS, par `hooks/use-media-query.js`) s'il est sur ordinateur, et affiche alors `PlacesDesktop` ; le téléphone garde exactement sa page (comparé pixel par pixel). La carte du monde prend toute la largeur ; avec environ 200 lieux (ELS-70, [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)), `PlacesMap` y pose **un point-bouton par case de la grille** qui a des lieux (« Choisir Lagos, Nigeria », ou « … (et 1 autre lieu ici) »), au centre de la case, d'une case de large : deux points ne se chevauchent jamais (`map/map-markers.js`, `placeDots`, sur la grille partagée avec le script des dessins, `map/world-map-grid.js`). L'antenne animée n'apparaît que sur le lieu choisi et au survol ; la bulle (nom, heure locale de chaque lieu du point) s'ouvre au survol et se ferme avec Échap. Les points sont hors de l'ordre de tabulation : le menu « Lieu » est le chemin clavier (exception « équivalent » de WCAG 2.5.8). Sous la carte, « Lieux en direct » : deux `<select>`, « Lieu » (« Nigeria — Abuja », dans l'ordre de l'API : par pays en français) et « Radio » (les radios du lieu, lues sur `GET /api/places/:id/stations`, avec le titre seulement s'il est récent), « Écouter » (le seul, avec « Surprends-moi », à lancer le son : changer d'option ne le lance jamais), « Surprends-moi » (un tirage lu d'avance sur `GET /api/places/random` et renouvelé après chaque clic, pour que le son parte pendant le clic) et « Voir tout le direct de Lagos ». Un point choisit son premier lieu dans le menu et donne le focus au menu « Radio ».
 - **Le consentement** est vérifié deux fois : l'écran bloque l'envoi tant que la case n'est pas cochée, et l'API exige `consent: true` et enregistre la date, prise sur le serveur. Son texte dit seulement ce qui est gardé (l'e-mail, la date de l'accord, puis les moments et les listes) ; il parlera de l'export et de la suppression quand ELS-40 les aura codés.
 
 ```text
@@ -295,7 +302,7 @@ web/src/
 │   ├── Icon.jsx              icônes SVG décoratives
 │   ├── PixelArt.jsx          illustrations en pixel art, décoratives : carte du monde, antennes, logo, drapeau d'un pays ou antenne de repli (ELS-78)
 │   ├── PixelArt.test.jsx     un drapeau pour chacun des six pays, l'antenne pour un code inconnu ou absent
-│   ├── PlacesMap.jsx         carte des lieux sur ordinateur : une antenne-bouton par lieu, bulle au survol et au focus (ELS-80)
+│   ├── PlacesMap.jsx         carte des lieux sur ordinateur : un point-bouton par case, antenne sur le lieu choisi et au survol, bulle au survol (ELS-80, ELS-70)
 │   ├── MembersOnly.jsx       garde des écrans privés : rien sans compte ni après un 401 (ELS-20)
 │   ├── SessionLoadError.jsx  « Serveur injoignable » et « Réessayer » quand /me n'a pas répondu, sur LoadError (ELS-69)
 │   ├── SignInRequired.jsx    message « connectez-vous », liens connexion et inscription (ELS-20)
@@ -311,9 +318,7 @@ web/src/
 │   ├── PlacesPage.jsx        lieux en direct, heure locale (ELS-23) ; sur ordinateur, PlacesDesktop (ELS-80)
 │   ├── PlacesPage.test.jsx
 │   ├── PlacesDesktop.jsx     page des lieux sur ordinateur : carte, menus « Lieu » et « Radio », « Écouter », « Surprends-moi » (ELS-80)
-│   ├── PlacesDesktop.test.jsx  antennes, bulle, menus et leurs états, son seulement au clic, tirage simulé, téléphone inchangé
-│   ├── surprise.js           tirage de « Surprends-moi », hasard reçu en paramètre (ELS-80)
-│   ├── surprise.test.js
+│   ├── PlacesDesktop.test.jsx  points, antennes, bulle, menus et leurs états, 200 lieux, son seulement au clic, tirage lu d'avance et renouvelé, téléphone inchangé
 │   ├── PlaceBoardPage.jsx    tableau du direct d'un lieu (ELS-23)
 │   ├── PlaceBoardPage.test.jsx
 │   ├── RegisterPage.jsx      inscription et consentement (ELS-18)
@@ -363,7 +368,7 @@ web/src/
 ├── map/                      la carte des lieux (ELS-80, ADR-0017)
 │   ├── world-map-grid.js     grille et projection de la carte, partagées avec web/scripts/build-pixel-art.js
 │   ├── world-map-grid.test.js  chaque lieu de départ dans son pays, sur une case de terre
-│   ├── map-markers.js        place des antennes ; repère deux lieux trop proches
+│   ├── map-markers.js        points des lieux : un par case de la grille, lieux d'une même case réunis (ELS-70)
 │   └── map-markers.test.js
 ├── time/
 │   ├── local-time.js         heure d'un fuseau IANA, « 21 h 58 »
@@ -411,8 +416,8 @@ api/src/
 │   ├── health-routes.js
 │   ├── auth-routes.js        /api/auth : inscription, connexion, déconnexion, me
 │   ├── auth-routes.test.js   les comptes de bout en bout, dont les tests de sécurité
-│   ├── places-routes.js      /api/places : lieux et tableau du direct, publics (ELS-23)
-│   ├── places-routes.test.js titre récent ou null, station masquée absente, 404, 400
+│   ├── places-routes.js      /api/places : lieux, tirage « Surprends-moi » (ELS-70) et tableau du direct, publics (ELS-23)
+│   ├── places-routes.test.js titre récent ou null, station masquée absente, 404, 400 ; tirage, 404 sans radio, 400, no-store
 │   ├── moments-routes.js     /api/moments : garder, lister, supprimer (session exigée)
 │   ├── moments-routes.test.js   les moments de bout en bout : 401, 400, 404, un membre B face aux moments de A
 │   ├── themes-routes.js      /api/themes : liste et stations d'un thème, publiques (ELS-24)
@@ -438,14 +443,15 @@ api/src/
 │   ├── session.js            durée de la session, nom et options du cookie
 │   ├── openapi-document.js   lit api/openapi.yaml, la documentation de l'API (ELS-29)
 │   ├── session.test.js       le cookie reste Secure, HttpOnly et SameSite=Lax quel que soit NODE_ENV (ELS-28)
-│   ├── starting-places.js    les 6 lieux de départ, leur fuseau, leurs alias (ELS-22) et leur position (ELS-80)
+│   ├── starting-places.js    les 6 lieux choisis, leur fuseau, leurs alias (ELS-22) et leur position (ELS-80), réunis aux capitales sans doublon (ELS-70)
 │   ├── starting-places.test.js
+│   ├── capitals.js           FICHIER PRODUIT : la capitale de chaque pays, 194 lieux (scripts/build-capitals.js, ELS-70)
 │   ├── themes.js             les 11 thèmes : nom, étiquettes Radio Browser, voisin (ELS-24), figés en profondeur
 │   └── themes.test.js        la liste, chaque thème et ses étiquettes ne peuvent pas être modifiés (ELS-72)
 ├── controllers/
 │   ├── health-controller.js
 │   ├── auth-controller.js    pose et efface le cookie de session
-│   ├── places-controller.js  lieux et tableau du direct
+│   ├── places-controller.js  lieux, tirage « Surprends-moi » (no-store) et tableau du direct
 │   ├── moments-controller.js lit req.user, répond 201, 200 ou 204
 │   ├── themes-controller.js  liste des thèmes et stations d'un thème (ELS-24)
 │   ├── passport-controller.js   lit req.user, répond 200 (ELS-20)
@@ -463,9 +469,9 @@ api/src/
 │   ├── station-selection.test.js   sur des stations simulées, sans base ni réseau
 │   ├── fresh-title.js        règle « jamais de faux titre » : titre de moins de 5 min, sinon null
 │   ├── fresh-title.test.js
-│   ├── places-service.js     lieux, et tableau du direct filtré par freshTitle (ELS-23)
-│   ├── places-service.test.js   repositories simulés : titre récent, vieux titre, lieu inconnu
-│   ├── stations-import-service.js   annuaire → tri → base, en une transaction
+│   ├── places-service.js     lieux triés par pays en français, tableau du direct filtré par freshTitle (ELS-23), tirage d'un lieu puis d'une radio (ELS-70)
+│   ├── places-service.test.js   repositories simulés : titre récent, vieux titre, lieu inconnu, tri, tirage
+│   ├── stations-import-service.js   annuaire (3 pays à la fois, ELS-70) → tri → base, en une transaction
 │   ├── stations-import-service.test.js   annuaire simulé : en erreur, trop lent, 2e importation
 │   ├── moments-service.js    garder, lister, supprimer un moment ; copies, titre frais égal au titre vu, instant ; 404
 │   ├── moments-service.test.js   sur des repositories simulés, sans base
@@ -480,7 +486,7 @@ api/src/
 │   ├── now-playing-service.js   titre en cours : cache de 25 s, lecture partagée, 10 lectures au plus, écriture (ELS-71)
 │   └── now-playing-service.test.js   base, flux et horloge simulés
 ├── clients/
-│   ├── radio-browser-client.js   l'annuaire Radio Browser : serveurs par DNS, délai, User-Agent
+│   ├── radio-browser-client.js   l'annuaire Radio Browser : serveurs par DNS, délai, User-Agent, liste complète d'un pays et pause demandée (ELS-70)
 │   ├── radio-browser-client.test.js   faux fetch et faux DNS : aucun appel réseau
 │   ├── icy-client.js         StreamTitle du premier bloc ICY d'un flux : HTTPS, 5 s, 64 Ko au plus, jamais d'erreur (ELS-71)
 │   └── icy-client.test.js    faux https.get : redirections, HLS, OGG, flux muet ou coupé, encodages
@@ -519,6 +525,11 @@ api/src/
 ├── app.test.js               l'application assemblée : santé, 404, 400, 413, 415, en-têtes de sécurité
 ├── openapi.test.js           la documentation face aux routes réelles, à requireAuth, au schéma OpenAPI et à Zod (ELS-29)
 └── start-app-for-tests.js    outils des tests (port libre, envoi de JSON et de cookies)
+
+api/scripts/
+├── build-capitals.js         lancé à la main : Natural Earth + zone.tab → src/config/capitals.js (ELS-70, ADR-0019)
+├── build-capitals.test.js    sur un extrait des sources : règle de capitale, territoires écartés, noms, fuseau, alias
+└── fixtures/                 l'extrait : 16 lieux de Natural Earth, 12 lignes de zone.tab
 ```
 
 Chaque ressource (santé, stations, moments…) a un fichier dans chaque couche, nommé `<ressource>-<couche>.js`, en kebab-case comme le veut `CONTRIBUTING.md`.
@@ -692,7 +703,7 @@ Le passeport (F6) range les moments du membre par pays. Il n'a pas de table : il
 
 ### Importation des stations (ELS-22)
 
-La commande `npm run stations:import` (depuis `api/`) remplit le cache des stations pour les lieux de `config/starting-places.js`. Elle n'a pas de route HTTP : elle est lancée à la main, et la tâche de chaque nuit (ELS-37) appellera le même service. Les choix sont expliqués dans l'[ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md).
+La commande `npm run stations:import` (depuis `api/`) remplit le cache des stations pour les lieux de `config/starting-places.js` : les six lieux choisis et la capitale de chaque pays, 196 lieux (ELS-70, [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)). Elle n'a pas de route HTTP : elle est lancée à la main, et la tâche de chaque nuit (ELS-37) appellera le même service. Les choix sont expliqués dans l'[ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md).
 
 ```mermaid
 sequenceDiagram
@@ -723,6 +734,8 @@ sequenceDiagram
 ```
 
 - **Seuls les flux `https://` entrent dans le cache** : une page en HTTPS ne peut pas lire un flux en `http://`.
+- **Trois pays à la fois au plus**, une requête par pays, avec `limit=100000` (sans elle, l'annuaire s'arrête à 1 000 stations) ; une réponse 429 ou 503 avec `Retry-After` fait attendre le temps demandé (60 s au plus), puis redemander une fois (ELS-70).
+- **Le rapport commence par un bilan** : pays demandés, lieux avec au moins une station, stations gardées, puis les lieux restés sans station (en base, mais invisibles : `GET /api/places` ne les renvoie pas). Mesure du 29/11/2026 sur un schéma jetable : 194 pays, 138 lieux sur 196, 2 618 stations.
 - **L'annuaire est joint sans serveur codé en dur** : la liste vient du DNS ; si elle est vide ou si le DNS échoue, le client se replie sur `all.api.radio-browser.info`, le nom officiel qui répartit les demandes.
 - **Une station est rattachée à un lieu par alias, « la région d'abord, sinon le nom »** : si son champ libre `state` est rempli, il doit contenir l'un des alias du lieu ; s'il est vide, c'est le nom de la station qui doit en contenir un. Toujours dans le pays du lieu, sans tenir compte des majuscules ni des accents. Sinon elle est écartée comme « lieu inconnu », comptée par pays. Un `state` rempli qui ne correspond pas n'est jamais rattrapé par le nom.
 - **Pas de doublon** : à l'intérieur d'une importation (même identifiant, même flux, même nom dans un lieu), et d'une importation à l'autre (`ON CONFLICT (external_id)`).
@@ -731,11 +744,12 @@ sequenceDiagram
 
 ### Lieux et tableau du direct (ELS-23)
 
-Les deux routes des lieux sont **publiques** : pas de `requireAuth`, on écoute sans compte (F1). Les choix sont expliqués dans l'[ADR-0007](adr/0007-lieux-et-tableau-du-direct.md).
+Les trois routes des lieux sont **publiques** : pas de `requireAuth`, on écoute sans compte (F1). Les choix sont expliqués dans l'[ADR-0007](adr/0007-lieux-et-tableau-du-direct.md).
 
 | Route | Middlewares | Réponse |
 | --- | --- | --- |
-| `GET /api/places` | | 200 `{ places: [{ id, name, countryCode, countryName, timezone, latitude, longitude, stationCount }] }` : les lieux qui ont au moins une station active, triés par nom ; `latitude` et `longitude` valent `null` pour un lieu sans position (ELS-80) |
+| `GET /api/places` | | 200 `{ places: [{ id, name, countryCode, countryName, timezone, latitude, longitude, stationCount }] }` : les lieux qui ont au moins une station active, triés par pays en français puis par nom (ELS-70) ; `latitude` et `longitude` valent `null` pour un lieu sans position (ELS-80) |
+| `GET /api/places/random` | `validate` (query : aucun paramètre, schéma strict) | 200 `{ place, stations, stationId }` : le tableau du direct d'un lieu tiré au hasard parmi ceux qui ont une station active, et la station tirée (« Surprends-moi », ELS-70, [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)) ; `Cache-Control: no-store` ; 404 aucune radio en direct ; 400 paramètre inattendu |
 | `GET /api/places/:id/stations` | `validate` (id : chiffres seulement, entier positif) | 200 `{ place, stations: [{ id, name, streamUrl, homepageUrl, title }] }` ; 404 lieu introuvable ; 400 identifiant invalide |
 
 ```mermaid

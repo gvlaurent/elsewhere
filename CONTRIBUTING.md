@@ -92,4 +92,6 @@ Seules ces pull requests sont acceptées :
 - **la documentation** (`docs`) ;
 - **les réglages de mise en ligne** (`chore`) : `render.yaml`, la CI, les variables d'environnement, l'offre de Render (voir `docs/mise-en-production.md`).
 
+**Exception décidée par Gabriel le 29 novembre 2026 : ELS-70**, la capitale de chaque pays devient un lieu ([ADR-0019](docs/adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md), PRD écart n° 10). Seule cette fonction entre malgré le gel ; elle ne vaut pas pour d'autres villes.
+
 Toute idée nouvelle, même petite, devient un ticket du Backlog dans Linear, à reprendre après le 14 décembre. Ce qui est livré et ce qui est reporté est dans `docs/bilan-mvp.md`.
