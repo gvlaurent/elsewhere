@@ -41,13 +41,25 @@ Un code écarté, inconnu ou absent garde l'antenne. Un test (`web/src/component
 
 Beaucoup de drapeaux officiels sont d'ailleurs en 3:2 ; à 18 × 12 pixels, l'étirement de l'emblème ne se voit pas.
 
+**Les drapeaux carrés** (Suisse `ch`, Vatican `va`) restent en 3:2 comme les autres. Leur version 4:3 dans flag-icons n'est déjà plus carrée : un fond rouge rectangulaire pour la Suisse, deux bandes pour le Vatican. Les garder carrés demanderait une vignette d'une autre forme dans les listes, et un cadre (`.pixel-flag`) qui ne suivrait plus le dessin ; on garde une seule forme.
+
+**Le Népal (`np`)**, seul drapeau qui n'est pas un rectangle, garde **ses coins transparents**, comme la source : le rendu se fait sans fond, et un pixel dont la case est surtout vide n'est pas dessiné. Avant la relecture, un fond blanc imposé remplissait ces coins et inventait un drapeau rectangulaire. Un point en partie transparent (une forme peinte avec opacité) est posé sur du blanc, le fond clair d'Elsewhere. Testé sur un triangle d'essai (`build-pixel-flags.test.js`).
+
 **5. Réduction en pixels nets.** Pour chaque drapeau :
 
 1. le SVG est rendu en 180 × 120 points (10 × 10 points par pixel du drapeau), **sans anticrénelage** (`shapeRendering: crispEdges`) : chaque point a une vraie couleur du drapeau, jamais un mélange flou ;
-2. chaque case de 10 × 10 points prend **la couleur la plus fréquente** de sa zone (en cas d'égalité, la première dans l'ordre alphabétique : le résultat ne change jamais d'un lancement à l'autre) ;
+2. chaque case de 10 × 10 points prend une couleur de sa zone, **en donnant plus de poids aux couleurs rares dans le drapeau** (les emblèmes) : le nombre de points de chaque couleur est multiplié par l'inverse de sa part dans tout le drapeau, pourvu qu'elle couvre au moins 20 % de la case ; la couleur au plus grand total l'emporte (`chooseColor`, réglage `CHOICE` : `emphasis: 1`, `minShare: 0.2`). Deux bandes de même surface gardent le même poids : leur limite ne bouge pas. En cas d'égalité, la première dans l'ordre alphabétique : le résultat ne change jamais d'un lancement à l'autre ;
 3. le drapeau est écrit au format des autres dessins en pixels (`toSvg` de `build-pixel-art.js`) : `viewBox="0 0 18 12"`, `shape-rendering="crispEdges"`, **un seul `<path>` par couleur**. Pour un fichier plus court, les pixels voisins de même couleur sur une ligne forment un seul rectangle.
 
-Le résultat : 249 fichiers, de 0,3 à 3 Ko chacun, 167 Ko en tout. Un emblème plus petit qu'un pixel (le texte d'un blason) disparaît, comme dans un dessin à la main ; une planche de tous les drapeaux (`docs/images/els-85-planche-drapeaux.png`) permet de repérer un drapeau raté.
+Le résultat : 249 fichiers, de 0,3 à 3 Ko chacun, 177 Ko en tout.
+
+**Ce qui a été essayé pour les petits emblèmes (relecture du 29/11/2026).** La première version prenait simplement **la couleur la plus fréquente** de chaque case. Sur la planche, les emblèmes fins disparaissaient ou devenaient une tache, et le canton étoilé des États-Unis débordait sur les bandes. Cinq réglages ont été comparés sur 20 drapeaux (`mx`, `ma`, `sa`, `es`, `kr`, `ky`, `fk`, `us`, `co`, `gb`, `br`, `np`, `ch`, `va`, `ca`, `de`, `za`, `tz`, `pt`, `lb`) : la couleur la plus fréquente seule, puis le poids des couleurs rares en racine carrée (`emphasis` 0,5, part minimale 15 % ou 25 %) ou entier (`emphasis` 1, part minimale 20 % ou 30 %). Le réglage retenu (1 et 20 %) :
+
+- **améliore** : `us` (le canton reste dans son coin), `pt` (l'écu et la sphère se lisent), `br` (la bande blanche du globe), `es`, `va`, `eg`, `ec`, `gt` (l'emblème apparaît), `cn`, `vn`, `tw` (les étoiles), `np` (le liseré bleu) ;
+- **ne change pas** les bandes : `co`, `de`, `za`, `tz`, `lb`, `ca`, `ch`, `gb` restent identiques ou très proches ;
+- **reste pauvre** pour les emblèmes trop fins pour 18 × 12 pixels : **`mx`** (l'aigle devient une petite tache brune), **`ma`** (l'étoile à cinq branches devient une barre verte de quelques pixels), **`sa`** (l'inscription devient une barre blanche), **`kr`** (les trigrammes deviennent des croix noires, un peu plus épaisses qu'avant), et les blasons des drapeaux bleus britanniques (**`ky`**, **`fk`**, `ms`, `vg`, `tc`…), réduits à quelques pixels de couleur. Aucun réglage ne les rend lisibles à cette taille ; ils ne sont **pas redessinés à la main** (hors du périmètre, et ce serait un dessin qui n'est plus celui de la source).
+
+La **planche de tous les drapeaux** (`docs/images/els-85-planche-drapeaux.png`) permet de repérer un drapeau raté. Elle se refait avec le test Playwright `e2e/tests/planche-drapeaux.test.js` : il affiche les 249 drapeaux servis par l'interface construite, vérifie que chacun se charge, et joint la capture à son rapport (`test-results/…/els-85-planche-drapeaux.png`, à recopier dans `docs/images/`). Les six drapeaux faits à la main y sont marqués « ✎ » (liste `HANDMADE_FLAG_CODES` de `flag-codes.js`, écrite par le script).
 
 **6. Rendu SVG : `@resvg/resvg-js`, dépendance de développement seulement.** Réduire un SVG en pixels demande un moteur de rendu SVG. flag-icons emploie des chemins complexes, des dégradés, des masques et des découpes : un moteur écrit à la main serait faux. Options :
 
@@ -59,7 +71,7 @@ Le script n'est **pas** lancé au build ; resvg ne part donc jamais en ligne.
 
 **7. Script à part : `web/scripts/build-pixel-flags.js`.** Un nouveau script, pour ne pas toucher `build-pixel-art.js`, que deux PR ouvertes modifiaient (ELS-83, ELS-84). Il écrit les drapeaux, la licence et la liste des codes. **Les six drapeaux faits à la main** restent produits par `build-pixel-art.js` dans `web/src/assets/pixel/flags/` ; `build-pixel-flags.js` les **recopie à l'identique** dans `web/public/flags/` au lieu de les tirer de flag-icons. Un test vérifie qu'ils ne sont jamais remplacés.
 
-**8. Chargement à la demande, un seul mécanisme pour tous les drapeaux.** Avant, `PixelFlag` importait les six SVG, que Vite glissait dans le paquet JavaScript. Avec 249 drapeaux, ce serait 167 Ko de plus à chaque ouverture. Désormais :
+**8. Chargement à la demande, un seul mécanisme pour tous les drapeaux.** Avant, `PixelFlag` importait les six SVG, que Vite glissait dans le paquet JavaScript. Avec 249 drapeaux, ce serait 177 Ko de plus à chaque ouverture. Désormais :
 
 - les drapeaux sont des **fichiers statiques** de `web/public/flags/`, que Vite recopie dans `dist/flags/` et qu'Elsewhere sert à l'adresse `/flags/<code>.svg` ; la politique de contenu les permet déjà (`img-src 'self'`) ;
 - `PixelFlag` sait, **sans requête réseau**, si un code a un drapeau : il lit `web/src/components/flag-codes.js`, la liste des codes produite par le script et versionnée (1,7 Ko). **Seul un code de cette liste devient une adresse** : un code inconnu, vide ou mal formé donne l'antenne, jamais une image cassée ni une requête inattendue ;
@@ -76,7 +88,7 @@ Mesure (`npm run build`) : le paquet JavaScript passe de **343,79 Ko (100,52 Ko 
 
 ## Conséquences
 
-- Changer de version de flag-icons : télécharger la nouvelle archive, relancer `node scripts/build-pixel-flags.js chemin/vers/package` depuis `web/`, relire la planche des drapeaux, noter la version ici et dans `docs/donnees.md`, et versionner les fichiers produits.
+- Changer de version de flag-icons : télécharger la nouvelle archive, relancer `node scripts/build-pixel-flags.js chemin/vers/package` depuis `web/`, refaire et relire la planche des drapeaux (`npm test -- tests/planche-drapeaux.test.js` dans `e2e/`, après `npm run build` dans `web/`), noter la version ici et dans `docs/donnees.md`, et versionner les fichiers produits.
 - Ajouter un pays aux lieux : rien à faire si flag-icons a son drapeau ; sinon le test des données échoue, et il faut l'ajouter aux exceptions avec sa raison (il gardera l'antenne).
 - Les six drapeaux faits à la main existent en deux endroits : leur source (`src/assets/pixel/flags/`, écrite par `build-pixel-art.js`) et leur copie servie (`public/flags/`). Changer l'un d'eux : modifier `build-pixel-art.js`, le relancer, puis relancer `build-pixel-flags.js`. Après le gel, `build-pixel-art.js` pourra écrire directement dans `public/flags/`.
 - `web/public/flags/` contient 250 fichiers versionnés (249 drapeaux et la licence). Ils ne passent pas par Vite : leur nom ne change pas d'une version à l'autre, et le navigateur les garde selon les règles de cache de Render.
