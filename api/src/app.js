@@ -41,8 +41,8 @@ export function createApp({
   // - Strict-Transport-Security, et retrait de X-Powered-By.
   // Pas de politique de contenu (CSP) : l'API renvoie du JSON, que le
   // navigateur n'exécute pas ; et une CSP stricte rendrait illisible sa
-  // future page de documentation (ELS-29). La CSP de l'interface est dans
-  // render.yaml.
+  // page de documentation /api/docs/ (Swagger UI, ELS-29), qui écrit des
+  // styles dans la page. La CSP de l'interface est dans render.yaml.
   app.use(
     helmet({
       contentSecurityPolicy: false,

@@ -183,7 +183,7 @@ e2e/
     ├── securite-acces.test.js       sans compte : rien de privé ; un membre B face aux moments de A
     ├── securite-session.test.js     cookie HttpOnly, SameSite=Lax, Secure ; inutilisable après déconnexion
     ├── securite-entrees.test.js     400 propres, sans trace technique ; identifiant piégé refusé avant la base
-    └── securite-en-tetes.test.js    en-têtes de l'API ; CSP de render.yaml rejouée, son compris
+    └── securite-en-tetes.test.js    en-têtes de l'API ; CSP de render.yaml rejouée, son compris, et sur /api/docs/ (pire cas)
 ```
 
 ## L'interface React
@@ -563,7 +563,7 @@ flowchart LR
 
 ### En-têtes de sécurité (ELS-28)
 
-`helmet` est branché en premier dans `app.js` : chaque réponse de l'API, erreurs comprises, porte `X-Content-Type-Options: nosniff` (le navigateur ne devine pas le type), `X-Frame-Options: DENY` (aucune réponse dans le cadre d'un autre site), `Referrer-Policy: strict-origin-when-cross-origin` (la même que les pages de l'interface dans `render.yaml` : une seule politique pour tout le site) et `Strict-Transport-Security`, et n'annonce plus `X-Powered-By: Express`. **Pas de politique de contenu (CSP) sur l'API** : elle renvoie du JSON, que le navigateur n'exécute pas ; et une CSP stricte rendrait illisible sa future page de documentation (ELS-29). La CSP stricte est celle de l'interface, dans `render.yaml` ([ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md)).
+`helmet` est branché en premier dans `app.js` : chaque réponse de l'API, erreurs comprises, porte `X-Content-Type-Options: nosniff` (le navigateur ne devine pas le type), `X-Frame-Options: DENY` (aucune réponse dans le cadre d'un autre site), `Referrer-Policy: strict-origin-when-cross-origin` (la même que les pages de l'interface dans `render.yaml` : une seule politique pour tout le site) et `Strict-Transport-Security`, et n'annonce plus `X-Powered-By: Express`. **Pas de politique de contenu (CSP) sur l'API** : elle renvoie du JSON, que le navigateur n'exécute pas ; et une CSP stricte rendrait illisible sa page de documentation `/api/docs/` (Swagger UI, ELS-29), qui écrit des styles dans la page. La CSP stricte est celle de l'interface, dans `render.yaml` ([ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md)).
 
 ### Authentification et sessions
 

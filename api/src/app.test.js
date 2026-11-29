@@ -79,8 +79,8 @@ test('les réponses de l\'API portent les en-têtes de sécurité de base', asyn
   // L'outil du serveur n'est plus annoncé à un attaquant.
   assert.equal(response.headers.get('x-powered-by'), null);
   // Pas de politique de contenu (CSP) sur l'API (ADR-0013) : elle renvoie
-  // du JSON, que le navigateur n'exécute pas ; et sa future page de
-  // documentation (ELS-29) doit rester lisible.
+  // du JSON, que le navigateur n'exécute pas ; et sa page de documentation
+  // /api/docs/ (Swagger UI, ELS-29) doit rester lisible.
   assert.equal(response.headers.get('content-security-policy'), null);
 });
 

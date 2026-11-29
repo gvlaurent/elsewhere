@@ -49,6 +49,38 @@ function silentWav(seconds) {
   return wav;
 }
 
+// Ajoute à chaque page de l'application les en-têtes que Render pose en
+// ligne (render.yaml), comme si elle était servie par Render. Les autres
+// requêtes (scripts, styles, appels à l'API) passent sans changement.
+// Reçoit la page et l'adresse de l'application ; ne renvoie rien.
+// La règle « path: /* » de render.yaml peut aussi viser les pages relayées
+// sous /api/* (la documentation /api/docs/) : elles reçoivent donc les
+// mêmes en-têtes ici, pour tester le pire cas.
+async function applyRenderHeaders(page, baseURL) {
+  const headers = await readInterfaceHeaders();
+  const appOrigin = new URL(baseURL).origin;
+  await page.route(
+    (url) => url.origin === appOrigin,
+    async (route) => {
+      if (route.request().resourceType() !== 'document') return route.fallback();
+      const response = await route.fetch();
+      return route.fulfill({ response, headers: { ...response.headers(), ...headers } });
+    },
+  );
+}
+
+// Note chaque blocage par la politique de contenu : le navigateur le
+// signale par un événement « securitypolicyviolation ». Reçoit la page ; le
+// test lit ensuite la liste dans window.__cspViolations.
+async function recordCspViolations(page) {
+  await page.addInitScript(() => {
+    window.__cspViolations = [];
+    document.addEventListener('securitypolicyviolation', (event) => {
+      window.__cspViolations.push(`${event.violatedDirective} ${event.blockedURI}`);
+    });
+  });
+}
+
 test('l’API pose ses en-têtes de sécurité de base, sans annoncer son outil', async ({ request }) => {
   for (const path of ['/api/health', '/api/places', '/api/nexiste-pas']) {
     const headers = (await request.get(path)).headers();
@@ -79,32 +111,13 @@ test('render.yaml donne à l’interface une politique de contenu stricte et les
 });
 
 test('avec les en-têtes de render.yaml, on écoute une radio en HTTPS sans aucun blocage, et un script injecté est bloqué', async ({ page, baseURL }) => {
-  const headers = await readInterfaceHeaders();
-  const appOrigin = new URL(baseURL).origin;
-
-  // Chaque page de l'interface reçoit les en-têtes de Render, comme en
-  // ligne. Les autres requêtes (scripts, styles, API) passent sans changement.
-  await page.route(
-    (url) => url.origin === appOrigin,
-    async (route) => {
-      if (route.request().resourceType() !== 'document') return route.fallback();
-      const response = await route.fetch();
-      return route.fulfill({ response, headers: { ...response.headers(), ...headers } });
-    },
-  );
+  await applyRenderHeaders(page, baseURL);
   // Le flux de la radio (domaine .invalid) est servi par le test : un son
   // muet, lu par le vrai élément audio du navigateur.
   await page.route('https://flux.e2e.invalid/**', (route) =>
     route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav(20) }),
   );
-  // Le navigateur signale chaque blocage par la politique de contenu par
-  // un événement « securitypolicyviolation » : on les note tous.
-  await page.addInitScript(() => {
-    window.__cspViolations = [];
-    document.addEventListener('securitypolicyviolation', (event) => {
-      window.__cspViolations.push(`${event.violatedDirective} ${event.blockedURI}`);
-    });
-  });
+  await recordCspViolations(page);
 
   await page.goto('/lieux');
   await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
@@ -128,4 +141,39 @@ test('avec les en-têtes de render.yaml, on écoute une radio en HTTPS sans aucu
   });
   await expect.poll(() => page.evaluate(() => window.__cspViolations)).toEqual([expect.stringMatching(/^script-src/)]);
   expect(await page.evaluate(() => window.__injected === true)).toBe(false);
+});
+
+// Pire cas : si Render applique aussi la règle « path: /* » de render.yaml
+// aux réponses de l'API relayées sous /api/*, ce que sa documentation ne
+// précise pas (ADR-0013). Mesuré : Swagger UI s'affiche et reste lisible,
+// mais la politique du site bloque les styles que Swagger UI écrit dans la
+// page (style-src … inline). Choix : ne pas affaiblir la politique de tout
+// le site pour une page de documentation ; ce test vérifie que ce blocage
+// connu ne touche que des styles, jamais un script ni un autre site.
+// À vérifier en préproduction : Render pose-t-il vraiment ces en-têtes sur
+// /api/docs/ ? (voir docs/plan-de-tests.md).
+test('pire cas, non documenté par Render (render.yaml appliqué à /api/*) : la documentation /api/docs/ s’affiche, seuls ses styles écrits dans la page sont bloqués, et aucun autre site n’est appelé', async ({ page, baseURL }) => {
+  await applyRenderHeaders(page, baseURL);
+  await recordCspViolations(page);
+  // Toute requête vers un autre site que l'application est notée : la page
+  // de documentation ne doit parler qu'à Elsewhere.
+  const appOrigin = new URL(baseURL).origin;
+  const foreignRequests = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).origin !== appOrigin) foreignRequests.push(request.url());
+  });
+
+  await page.goto('/api/docs/');
+  // Swagger UI a démarré : son script, servi par l'API, a lu le document
+  // OpenAPI et affiché son titre, puis la liste des routes.
+  await expect(page.getByRole('heading', { name: /API d'Elsewhere/ })).toBeVisible();
+  await expect(page.getByText('/api/health').first()).toBeVisible();
+
+  const violations = await page.evaluate(() => window.__cspViolations);
+  // Aucun script bloqué, aucune ressource d'un autre site : seulement des
+  // styles « inline » (balise <style> ou attribut style).
+  for (const violation of violations) {
+    expect(violation).toMatch(/^style-src-(elem|attr) inline$/);
+  }
+  expect(foreignRequests).toEqual([]);
 });
