@@ -67,8 +67,10 @@ export function useKeepMoment() {
         stationId: station.id,
         stationName: station.name,
         placeName: station.placeName ?? null,
-        // Le thème d'entrée n'existe que si l'on est entré par un thème.
-        themeSlug: entry?.kind === 'theme' ? entry.slug : null,
+        // Le thème d'entrée, posé par la liste d'entrée (entry-list.js) : la
+        // page d'un thème, ou le thème choisi dans le filtre de la page
+        // Lieux au lancement de la radio (ELS-87, ADR-0021). Sinon, aucun.
+        themeSlug: entry?.themeSlug ?? null,
         // Jamais de faux titre : on envoie le titre affiché, et le serveur
         // ne le garde que s'il est égal au titre frais qu'il lit lui-même.
         seenTitle: title ?? null,

@@ -1,17 +1,22 @@
-// Rôle : les deux adresses qui n'ont plus d'écran sur ordinateur (ELS-86,
-// ADR-0021). Sur ordinateur, la page Lieux est l'écran unique : on y
+// Rôle : les adresses qui n'ont plus d'écran sur ordinateur (ELS-86 et
+// ELS-87, ADR-0021). Sur ordinateur, la page Lieux est l'écran unique : on y
 // choisit un thème, un lieu et une radio, et le bandeau de lecture porte
 // tout le lecteur. Une adresse ouverte directement (favori, lien partagé)
 // ramène donc à /lieux, au lieu d'une page blanche :
 // - /lieux/:id ramène à /lieux avec ce lieu choisi dans le menu « Lieu » ;
-// - /lecteur ramène à /lieux.
+// - /lecteur ramène à /lieux ;
+// - /themes ramène à /lieux, et /themes/:slug à /lieux avec ce thème
+//   choisi dans le filtre « Thème » (ELS-87).
 // Sur téléphone, rien ne change : l'écran d'origine s'affiche. La largeur
 // est suivie (useDesktop) : si la fenêtre passe de téléphone à ordinateur
 // sur l'une de ces adresses, le même renvoi s'applique.
 import { Navigate, useParams } from 'react-router'
+import { isThemeSlug } from '../api/themes-api.js'
 import { useDesktop } from '../hooks/use-desktop.js'
 import { PlaceBoardPage } from './PlaceBoardPage.jsx'
 import { PlayerPage } from './PlayerPage.jsx'
+import { ThemePage } from './ThemePage.jsx'
+import { ThemesPage } from './ThemesPage.jsx'
 
 // /lieux/:id. Ne reçoit rien (l'identifiant vient de l'adresse). Sur
 // ordinateur, renvoie un renvoi vers /lieux qui porte le lieu à choisir
@@ -38,3 +43,28 @@ export function PlayerRoute() {
   if (!isDesktop) return <PlayerPage />
   return <Navigate to="/lieux" replace />
 }
+
+// /themes. Ne reçoit rien. Sur ordinateur, renvoie un renvoi vers /lieux,
+// où le filtre « Thème » remplace la liste des thèmes (ELS-87) ; sur
+// téléphone, la liste des thèmes.
+export function ThemesRoute() {
+  const isDesktop = useDesktop()
+  if (!isDesktop) return <ThemesPage />
+  return <Navigate to="/lieux" replace />
+}
+
+// /themes/:slug. Ne reçoit rien (le slug vient de l'adresse). Sur
+// ordinateur, renvoie un renvoi vers /lieux qui porte le thème à choisir
+// dans l'état de navigation (state.themeSlug, lu par PlacesDesktop) ; sur
+// téléphone, la page du thème.
+export function ThemeRoute() {
+  const isDesktop = useDesktop()
+  const { slug } = useParams()
+  if (!isDesktop) return <ThemePage />
+  // Sécurité : le slug vient de la barre d'adresse. Seule une forme de slug
+  // est transmise (isThemeSlug, themes-api.js) ; PlacesDesktop vérifie en plus qu'il est dans la liste
+  // des thèmes de l'API.
+  const state = isThemeSlug(slug) ? { themeSlug: slug } : null
+  return <Navigate to="/lieux" replace state={state} />
+}
+

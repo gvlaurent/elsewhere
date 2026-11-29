@@ -165,7 +165,14 @@ for (const screen of SCREENS) {
       // le nom de la radio (« Lagos Groove — Burna Boy – Last Last »).
       await expect(page.getByText('Burna Boy – Last Last', { exact: true })).toBeVisible();
       await page.goto('/themes');
-      await expect(page.getByRole('link', { name: 'Jazz · 2' })).toBeVisible();
+      if (screen.desktop) {
+        // Sur ordinateur, /themes ramène à la page Lieux, où le filtre
+        // « Thème » remplace la liste (ELS-87).
+        await expect(page).toHaveURL(/\/lieux$/);
+        await expect(page.getByRole('combobox', { name: 'Thème' }).locator('option', { hasText: 'Jazz' })).toHaveCount(1);
+      } else {
+        await expect(page.getByRole('link', { name: 'Jazz · 2' })).toBeVisible();
+      }
 
       expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
 

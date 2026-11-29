@@ -40,7 +40,9 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
     // Un seul jeu de liens dans la page : la barre d'onglets a changé de
     // forme, elle n'a pas été doublée.
     await expect(page.getByRole('navigation')).toHaveCount(1);
-    await expect(nav.getByRole('link')).toHaveText(['Lieux', 'Thèmes', 'Passeport', 'Compte']);
+    // Pas d'onglet Thèmes sur ordinateur (ELS-87) : le filtre « Thème » de
+    // la page Lieux le remplace.
+    await expect(nav.getByRole('link')).toHaveText(['Lieux', 'Passeport', 'Compte']);
     await expect(nav.getByRole('link', { name: 'Lieux' })).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByText('Elsewhere')).toBeVisible();
 

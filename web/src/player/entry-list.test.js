@@ -13,6 +13,8 @@ describe('placeEntry', () => {
 
     expect(entry).toEqual({
       kind: 'place',
+      // Sans thème du filtre (ELS-87) : null.
+      themeSlug: null,
       id: 3,
       name: 'Dakar',
       path: '/lieux/3',
@@ -29,10 +31,14 @@ describe('placeEntry', () => {
       ],
     })
   })
+
+  it('garde le thème du filtre de la page Lieux, s’il est donné (ELS-87)', () => {
+    expect(placeEntry(DAKAR, [], 'jazz').themeSlug).toBe('jazz')
+  })
 })
 
 describe('themeEntry', () => {
-  it('garde le slug du thème, et le lieu et le pays de chaque station', () => {
+  it('garde le slug du thème dans themeSlug (même forme que placeEntry), et le lieu et le pays de chaque station', () => {
     const entry = themeEntry({ slug: 'highlife', name: 'Highlife' }, [
       {
         id: 9,
@@ -48,7 +54,7 @@ describe('themeEntry', () => {
 
     expect(entry).toEqual({
       kind: 'theme',
-      slug: 'highlife',
+      themeSlug: 'highlife',
       name: 'Highlife',
       path: '/themes/highlife',
       stations: [

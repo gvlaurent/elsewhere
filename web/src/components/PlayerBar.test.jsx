@@ -18,17 +18,6 @@ const COOL_FM = { id: 21, name: 'Cool FM', streamUrl: 'https://flux.example/cool
 const BEAT_FM = { id: 22, name: 'Beat FM', streamUrl: 'https://flux.example/beat', homepageUrl: null, title: null }
 const ZOMBIE = 'Fela Kuti - Zombie'
 
-const HIGHLIFE = {
-  theme: { slug: 'highlife', name: 'Highlife', stationCount: 1 },
-  stations: [
-    {
-      id: 9, name: 'Joy FM', streamUrl: 'https://joy.example/live', homepageUrl: null,
-      placeName: 'Accra', countryCode: 'GH', countryName: 'Ghana', timezone: 'Africa/Accra', title: null,
-    },
-  ],
-  neighbor: null,
-}
-
 // Réponse de la route du titre en cours. Reçoit la station et le titre
 // (null : aucun titre lisible) ; le titre a été relevé il y a 2 minutes.
 function nowPlaying(stationId, title) {
@@ -271,30 +260,20 @@ describe('Bandeau de lecture sur ordinateur : « Garder ce moment »', () => {
 })
 
 describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
-  it('aucun lien vers /lecteur ni /lieux/:id, ni sur la page Lieux, ni sur un thème', async () => {
+  it('aucun lien vers /lecteur ni /lieux/:id, ni sur la page Lieux, ni dans le passeport', async () => {
     stubAudio()
     const user = userEvent.setup()
-    const jazz = { ...HIGHLIFE, theme: { slug: 'jazz', name: 'Jazz', stationCount: 1 } }
-    openDesktop('/lieux', { 'GET /themes/jazz/stations': { status: 200, body: jazz } })
+    openDesktop('/lieux')
     await listenToCoolFm(user)
     expect(linksToPlayerOrBoard()).toEqual([])
     expect(screen.queryByRole('link', { name: /Voir tout le direct/ })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', { name: 'Thèmes' }))
-    await user.click(await screen.findByRole('link', { name: /Jazz/ }))
-    await screen.findByRole('button', { name: 'Écouter Joy FM' })
+    // Les autres écrans de l'ordinateur ne mènent pas plus au lecteur ni
+    // au tableau d'un lieu. (La page d'un thème n'existe plus sur
+    // ordinateur depuis ELS-87 : voir pages/desktop-themes.test.jsx.)
+    await user.click(screen.getByRole('link', { name: 'Passeport' }))
+    await screen.findByRole('link', { name: 'Se connecter' })
     expect(linksToPlayerOrBoard()).toEqual([])
-  })
-
-  it('écouter depuis la page d’un thème lance la radio dans le bandeau, sans quitter l’écran', async () => {
-    stubAudio()
-    const user = userEvent.setup()
-    openDesktop('/themes/highlife', { 'GET /themes/highlife/stations': { status: 200, body: HIGHLIFE } })
-
-    await user.click(await screen.findByRole('button', { name: 'Écouter Joy FM' }))
-
-    expect(within(bar()).getByText('Joy FM')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Highlife' })).toBeInTheDocument()
   })
 
   it('/lecteur ramène à la page Lieux, sans page blanche', async () => {
