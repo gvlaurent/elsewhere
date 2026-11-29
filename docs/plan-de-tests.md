@@ -1,6 +1,6 @@
 # Plan de tests d'Elsewhere
 
-État au 29 novembre 2026 (ELS-28). Ce document dit **ce qui est testé, comment, et où lire le résultat**. Il sert de preuve pour la compétence du titre CDA « Préparer et exécuter les plans de tests d'une application », sécurité comprise. Les choix techniques sont expliqués dans [ADR-0002](adr/0002-tests-de-base-dans-un-schema-jetable.md) (base jetable) et [ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md) (bout en bout).
+État au 29 novembre 2026 (ELS-28, puis ELS-76). Ce document dit **ce qui est testé, comment, et où lire le résultat**. Il sert de preuve pour la compétence du titre CDA « Préparer et exécuter les plans de tests d'une application », sécurité comprise. Les choix techniques sont expliqués dans [ADR-0002](adr/0002-tests-de-base-dans-un-schema-jetable.md) (base jetable) et [ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md) (bout en bout).
 
 ## Les quatre niveaux de tests
 
@@ -22,7 +22,7 @@ flowchart BT
 | --- | --- | --- | --- | --- |
 | 1. Unitaires | `api/src/**/*.test.js` (services, modules purs, clients), `web/src/**/*.test.js` | `node:test`, Vitest | Les règles métier seules, avec des données simulées : « jamais de faux titre » (classification, règle des 5 minutes), choix du thème voisin, tri des stations à l'importation, heure locale, radio suivante, moment en attente. Aucun réseau : les clients extérieurs (Radio Browser, flux ICY) reçoivent un faux `fetch` ou un faux `https.get`. | compris dans les totaux ci-dessous |
 | 2. Intégration avec la base | `api/src/routes/*.test.js`, `api/src/repositories/*.test.js`, `api/src/db/*.test.js` | `node:test` + PostgreSQL chez Supabase | Chaque route de l'API par HTTP, l'application assemblée (`createApp`) branchée à un schéma jetable : codes 200, 201, 204, 400, 401, 404, 409, 429 ; SQL paramétré ; contraintes de la base ; migrations rejouées de zéro. | API : **278** tests (niveaux 1 et 2) |
-| 3. Interface | `web/src/**/*.test.jsx` | Vitest + Testing Library (jsdom) | Chaque écran et composant React : ce qui s'affiche, les formulaires et leurs erreurs, le consentement jamais pré-coché, le lecteur, l'écran d'entrée (une fois par séance, seulement par « / », au clavier), les états de chargement et d'erreur. L'API est simulée. | Interface : **181** tests (niveaux 1 et 3) |
+| 3. Interface | `web/src/**/*.test.jsx` | Vitest + Testing Library (jsdom) | Chaque écran et composant React : ce qui s'affiche, les formulaires et leurs erreurs, le consentement jamais pré-coché, le lecteur, l'écran d'entrée (une fois par séance, seulement par « / », au clavier), les états de chargement et d'erreur. L'API est simulée. | Interface : **188** tests (niveaux 1 et 3) |
 | 4. Bout en bout | `e2e/tests/*.test.js` | Playwright + Chromium | Le parcours principal et l'entrée par thème dans un vrai navigateur en écran de téléphone (390 px), et les tests de sécurité vus de l'extérieur. Seuls le son et le titre lu dans le flux sont simulés (voir plus bas). | **16** tests |
 
 ## Comment les lancer
@@ -87,7 +87,7 @@ Résultat : tous réussis le 29 novembre 2026 en local ; le résultat en CI est 
 
 ## Ce qui n'est pas testé automatiquement
 
-- **Les vrais téléphones** (iPhone avec Safari, Android avec Chrome), l'écran verrouillé et les écouteurs : essais à la main par Gabriel, ELS-65. Playwright simule seulement la taille d'écran et le toucher, dans Chromium.
+- **Les vrais téléphones** (iPhone avec Safari, Android avec Chrome), l'écran verrouillé et les écouteurs : essais à la main par Gabriel, ELS-65. Playwright simule seulement la taille d'écran et le toucher, dans Chromium. **Essais du 29 novembre 2026 en préproduction** : tout marche sur les deux téléphones, sauf sur Android, où la radio et ses boutons disparaissaient de l'écran verrouillé au moment de la pause (l'iPhone les gardait). Corrigé par ELS-76 (la pause garde la source de l'élément audio, testé dans `web/src/pages/PlayerPage.test.jsx`) : **un nouvel essai sur Android est attendu**, et un contrôle sur iPhone (pause depuis l'appli et depuis l'écran verrouillé, reprise sur le direct, radio suivante).
 - **Les vrais flux** des radios : le son réel, sa qualité, et les métadonnées ICY réelles. Le client ICY est testé avec un faux `https.get` (`api/src/clients/icy-client.test.js`) ; le relevé réel des titres a été mesuré une fois par ELS-5 (`scripts/test-icy-metadata.js`).
 - **L'annuaire Radio Browser réel** : l'importation est testée avec un annuaire simulé ; elle se lance à la main (`npm run stations:import`).
 - **Les en-têtes réellement servis par Render** : le test rejoue ceux de `render.yaml`, mais ne peut pas vérifier ce que Render renvoie en ligne. À contrôler en préproduction à chaque changement de `render.yaml` (outil du navigateur, onglet Réseau). En particulier, après la mise en ligne de `render.yaml` : `curl -I https://elsewhere-web-ifej.onrender.com/api/docs/` dit si Render pose aussi `Content-Security-Policy` sur la documentation de l'API. Si oui, ses styles écrits dans la page sont bloqués (blocage connu, voir le tableau ci-dessus) ; sinon, la page est servie avec les seuls en-têtes de l'API.
