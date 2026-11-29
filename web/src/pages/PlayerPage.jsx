@@ -11,6 +11,7 @@ import { Link } from 'react-router'
 import { Icon } from '../components/Icon.jsx'
 import { KeepMomentPanel } from '../components/KeepMomentPanel.jsx'
 import { NowPlayingTitle } from '../components/NowPlayingTitle.jsx'
+import { PixelAntenna, WorldMap } from '../components/PixelArt.jsx'
 import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
 import { useKeepMoment } from '../player/use-keep-moment.js'
 import { formatLocalTime } from '../time/local-time.js'
@@ -58,13 +59,20 @@ export function PlayerPage() {
           {entry.name}
         </Link>
       )}
-      <div className="player-art" aria-hidden="true">
-        <Icon name="radio" size={72} />
+      {/* Habillage du prototype (ecran_2, ELS-78) : la carte du monde en
+          pixels, puis la carte blanche de la station. Sa vignette est
+          l'antenne en pixels, jamais une image inventée du lieu. */}
+      <WorldMap className="world-map--player" />
+      <div className="station-card">
+        <div className="station-card__art">
+          <PixelAntenna size={72} />
+        </div>
+        <header className="screen-header station-card__text">
+          <h1>{station.name}</h1>
+          <StationPlace station={station} />
+          <SoundWave isPlaying={status === 'playing'} />
+        </header>
       </div>
-      <header className="screen-header">
-        <h1>{station.name}</h1>
-        <StationPlace station={station} />
-      </header>
 
       {status === 'error' && <StreamFailure player={player} />}
       {status === 'blocked' && <SoundBlocked player={player} />}
@@ -72,10 +80,11 @@ export function PlayerPage() {
       <NowPlayingTitle nowPlaying={player.nowPlaying} isPlaying={status === 'playing'} />
 
       <div className="player-controls">
-        {/* Le son ne démarre qu'au toucher de ce bouton (ELS-65). */}
+        {/* Le son ne démarre qu'au toucher de ce bouton (ELS-65). Pendant
+            l'écoute, il prend la lueur pulsée du prototype (is-playing). */}
         <button
           type="button"
-          className="player-toggle"
+          className={status === 'playing' ? 'player-toggle is-playing' : 'player-toggle'}
           aria-label={toggleLabel(station.name, isOn)}
           onClick={isOn ? player.pause : player.resume}
         >
@@ -83,7 +92,9 @@ export function PlayerPage() {
         </button>
         {player.nextInEntry && (
           <button type="button" className="player-next" onClick={player.next}>
-            <Icon name="next" size={28} />
+            <span className="player-next__circle">
+              <Icon name="next" size={24} />
+            </span>
             Radio suivante
           </button>
         )}
@@ -109,6 +120,24 @@ function StationPlace({ station }) {
   const time = station.timezone ? formatLocalTime(station.timezone, now) : null
   return <p className="lead">{time ? `${place} · ${time} heure locale` : place}</p>
 }
+
+// La petite forme d'onde de la carte de la station (prototype, ecran_2).
+// Décorative : elle s'anime seulement quand le son joue vraiment, et
+// l'état est déjà écrit en toutes lettres sous les boutons. Reçoit
+// isPlaying ; renvoie les barres. Leur hauteur est fixe (WAVE_HEIGHTS) :
+// ce n'est pas une mesure du son.
+function SoundWave({ isPlaying }) {
+  return (
+    <span className={isPlaying ? 'sound-wave is-playing' : 'sound-wave'} aria-hidden="true">
+      {WAVE_HEIGHTS.map((height, index) => (
+        <span key={index} className={`sound-wave__bar sound-wave__bar--${height}`} />
+      ))}
+    </span>
+  )
+}
+
+// Hauteurs des barres de SoundWave, de 1 à 4 (classes de index.css).
+const WAVE_HEIGHTS = [1, 2, 3, 2, 4, 3, 1, 2, 4, 3, 2, 1, 3, 4, 2, 1, 2, 3, 1, 2]
 
 // Flux en panne (maquette 07). Reçoit l'état du lecteur.
 function StreamFailure({ player }) {

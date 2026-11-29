@@ -7,7 +7,7 @@ import { MEMBER, callsTo, renderApp, stubApi } from '../test-utils.jsx'
 describe('Mise en page commune', () => {
   it("demande qui est connecté au chargement, et l'onglet Compte mène à la connexion si personne", async () => {
     const fetchMock = stubApi()
-    renderApp('/')
+    renderApp('/lieux')
 
     expect(await screen.findByRole('heading', { name: 'Elsewhere' })).toBeInTheDocument()
     expect(callsTo(fetchMock, 'GET', '/auth/me')).toHaveLength(1)
@@ -18,7 +18,7 @@ describe('Mise en page commune', () => {
 
   it("l'onglet Compte mène au compte quand le membre est connecté", async () => {
     stubApi({ 'GET /auth/me': { status: 200, body: { user: MEMBER } } })
-    renderApp('/')
+    renderApp('/lieux')
 
     const tabs = await screen.findByRole('navigation', { name: 'Navigation principale' })
     expect(await within(tabs).findByRole('link', { name: 'Compte' })).toHaveAttribute('href', '/compte')

@@ -14,12 +14,12 @@ afterEach(() => {
 })
 
 describe('Écran des lieux', () => {
-  it("l'accueil mène aux lieux : chaque lieu avec son pays, son heure locale et son nombre de radios", async () => {
+  it("les lieux : chaque lieu avec son pays, son heure locale et son nombre de radios", async () => {
     // Horloge fixée : 21 h 58 à Dakar, 22 h 58 à Lagos. shouldAdvanceTime
     // laisse le temps avancer, pour que les promesses de l'écran se règlent.
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-11-28T21:58:00Z') })
     stubApi({ 'GET /places': { status: 200, body: { places: [DAKAR, LAGOS] } } })
-    renderApp('/')
+    renderApp('/lieux')
 
     const list = await screen.findByRole('list', { name: 'Lieux en direct' })
     const dakar = within(list).getByRole('link', { name: /Dakar, Sénégal/ })

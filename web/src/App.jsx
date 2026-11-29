@@ -4,8 +4,9 @@
 //
 // React Router lit l'adresse du navigateur et affiche l'écran qui lui
 // correspond, sans recharger la page.
-import { Navigate, Route, Routes } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { Layout } from './components/Layout.jsx'
+import { EntryRoute } from './pages/EntryPage.jsx'
 import { AccountPage } from './pages/AccountPage.jsx'
 import { LoginPage } from './pages/LoginPage.jsx'
 import { NotFoundPage } from './pages/NotFoundPage.jsx'
@@ -23,9 +24,10 @@ import { PassportPage } from './pages/PassportPage.jsx'
 function App() {
   return (
     <Routes>
+      {/* « / » : l'écran d'entrée du prototype, une fois par séance, hors
+          de la mise en page commune ; sinon, les lieux (ELS-78, ADR-0015). */}
+      <Route index element={<EntryRoute />} />
       <Route element={<Layout />}>
-        {/* L'accueil est l'écran des lieux (maquette 01) : « / » y mène. */}
-        <Route index element={<Navigate to="/lieux" replace />} />
         <Route path="lieux" element={<PlacesPage />} />
         <Route path="lieux/:id" element={<PlaceBoardPage />} />
         <Route path="inscription" element={<RegisterPage />} />

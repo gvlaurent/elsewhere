@@ -9,11 +9,13 @@ import { Link } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
+import { WaveLogo, WorldMap } from '../components/PixelArt.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { placeSummary } from '../time/place-summary.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 
-// Ne reçoit rien. Renvoie l'en-tête, puis la liste des lieux, ou l'état du
+// Ne reçoit rien. Renvoie l'en-tête (logo en onde et carte du monde en
+// pixels, décoratifs, ELS-78), puis la liste des lieux, ou l'état du
 // chargement ou de l'erreur.
 export function PlacesPage() {
   const { status, data: places, error, retry } = useApiData(getPlaces)
@@ -21,7 +23,13 @@ export function PlacesPage() {
   return (
     <>
       <header className="screen-header">
-        <h1>Elsewhere</h1>
+        {/* Le logo est une image sans texte (alt="") : le titre reste
+            « Elsewhere » pour un lecteur d'écran. */}
+        <h1 className="brand-title">
+          <WaveLogo />
+          Elsewhere
+        </h1>
+        <WorldMap className="world-map--hero" />
         <p className="lead">Écoutez ce qui passe ailleurs, maintenant. Sans compte.</p>
       </header>
       <section className="section" aria-labelledby="places-title">

@@ -15,11 +15,15 @@ import { XSS } from '../support/test-data.js';
 
 // Vérifie que la page n'a créé aucun élément à partir des textes piégés.
 // Reçoit la page et la liste des boîtes de dialogue ouvertes ; ne renvoie
-// rien, échoue sinon. L'application n'affiche aucune image <img> (ses
-// icônes sont des <svg>) : toute image dans la page viendrait d'une
+// rien, échoue sinon. Les seules images <img> de l'application sont ses
+// illustrations en pixel art (ELS-78, components/PixelArt.jsx), chacune
+// avec sa classe : toute autre image dans la page viendrait d'une
 // injection. Le seul <script> légitime est celui de l'application, dans <head>.
+const OWN_IMAGES = ['world-map', 'pixel-antenna', 'wave-logo', 'antenna-island'];
+const FOREIGN_IMAGES = `img${OWN_IMAGES.map((name) => `:not(.${name})`).join('')}`;
+
 async function expectNothingInjected(page, dialogs) {
-  await expect(page.locator('img')).toHaveCount(0);
+  await expect(page.locator(FOREIGN_IMAGES)).toHaveCount(0);
   await expect(page.locator('body script')).toHaveCount(0);
   expect(dialogs, 'aucun script injecté ne doit ouvrir de boîte de dialogue').toEqual([]);
   // Un texte piégé très long, sans espace, ne doit pas non plus élargir la

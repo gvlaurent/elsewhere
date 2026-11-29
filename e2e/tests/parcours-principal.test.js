@@ -5,15 +5,15 @@
 // le supprimer et se déconnecter. Tout passe par l'interface, l'API et la
 // base jetable : seuls le son et le titre lu dans le flux sont simulés
 // (voir support/fixtures.js et servers/start-api.js).
-import { test, expect } from '../support/fixtures.js';
+import { test, expect, passEntryScreen } from '../support/fixtures.js';
 import { TEST_PASSWORD, uniqueEmail } from '../support/test-data.js';
 
 test('un auditeur écoute sans compte, garde un moment, crée son compte, le retrouve dans son passeport, le supprime et se déconnecte', async ({ page }) => {
   const email = uniqueEmail('julien');
 
-  await test.step('ouvrir l’application : l’accueil montre les lieux', async () => {
+  await test.step('ouvrir l’application : l’écran d’entrée, puis les lieux', async () => {
     await page.goto('/');
-    await expect(page).toHaveURL(/\/lieux$/);
+    await passEntryScreen(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Elsewhere' })).toBeVisible();
   });
 

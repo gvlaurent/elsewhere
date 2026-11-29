@@ -8,6 +8,7 @@ import { useSessionExpired } from '../hooks/use-session-expired.js'
 import { formatMomentLocalTime } from '../time/moment-time.js'
 import { FormAlert } from './FormAlert.jsx'
 import { Icon } from './Icon.jsx'
+import { PixelAntenna } from './PixelArt.jsx'
 
 // Reçoit moment (tel que l'API le renvoie : stationName, placeName,
 // countryName, localTime, trackTitle, themeName…) et onDeleted(id), appelé
@@ -70,7 +71,7 @@ export function MomentRow({ moment, onDeleted }) {
   return (
     <li className="moment-row">
       <span className="moment-row__badge">
-        <Icon name="radio" size={24} />
+        <PixelAntenna size={32} />
       </span>
       <div className="moment-row__text">
         <p className="moment-row__station">{stationName}</p>

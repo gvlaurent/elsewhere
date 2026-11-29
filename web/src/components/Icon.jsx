@@ -58,6 +58,14 @@ const ICONS = {
       <path d="M12 10v4m0 3v.5" />
     </>
   ),
+  // Une main qui touche, avec trois traits de « toucher » au-dessus de
+  // l'index (écran d'entrée, ELS-78).
+  tap: (
+    <>
+      <path d="M9.5 13V8a1.5 1.5 0 0 1 3 0v4.5m0-1a1.5 1.5 0 0 1 3 0v1m0-.5a1.5 1.5 0 0 1 3 0V17a5 5 0 0 1-5 5h-1a5 5 0 0 1-4-2l-3-4a1.5 1.5 0 0 1 2.3-1.9L9.5 16" />
+      <path d="M11 3.5V2M7 5 6 4m9 1 1-1" />
+    </>
+  ),
   radio: (
     <>
       <circle cx="12" cy="12" r="2" />
