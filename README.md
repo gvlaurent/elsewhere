@@ -8,6 +8,10 @@ Discover radio stations from all over the world, and keep track of what you list
 
 *Mobile mockups of the first version: places, the live board of a place, and the player. All 13 screens, the navigation map and the accessibility choices are described in [`docs/els-7-maquettes.md`](docs/els-7-maquettes.md) (in French).*
 
+![Elsewhere as built, on a phone: the pixel-art entry screen with its radio tower, the places with the pixel world map, the player with its glowing play button, and the passport](docs/images/els-78-ecrans.png)
+
+*The interface as built (ELS-78): it takes the pixel-art look of the first prototype, with an entry screen shown once per session ([ADR-0015](docs/adr/0015-habillage-pixel-art-et-ecran-d-entree.md), in French).*
+
 ## What it will do
 
 - Explore stations by country on a world map, or let the app pick one at random
@@ -35,6 +39,7 @@ The browser only talks to Elsewhere's own API, and only the API talks to the dat
 ```mermaid
 flowchart LR
     W["Interface<br/>React + Vite<br/>(sign-up, log-in, places<br/>with local time, live board,<br/>themes, passport, my moments;<br/>other screens next)"]:::code
+    W --- E78r["Pixel-art look of the prototype<br/>(ELS-78): CSS variables, pixel world map<br/>from Natural Earth, entry screen<br/>once per session"]:::code
     subgraph API["API Express, in layers"]
         direction TB
         R["Routes + input validation<br/>+ session check when required"]:::code --> C["Controllers"]:::code --> S["Other business rules<br/>(planned)"]:::decide --> D["Data access<br/>(parameterized SQL)"]:::code
