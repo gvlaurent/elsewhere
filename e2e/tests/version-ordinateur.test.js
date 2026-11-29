@@ -30,6 +30,9 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
 
   await test.step('l’accueil : une seule navigation, en menu latéral, avec le logo et le nom', async () => {
     await page.goto('/');
+    // À la souris, la consigne de l'écran d'entrée dit « Cliquez », et
+    // non « Touchez » : elle nomme aussi le bouton.
+    await expect(page.getByRole('button', { name: 'Cliquez sur l’antenne pour commencer' })).toBeVisible();
     await passEntryScreen(page);
     // Un seul jeu de liens dans la page : la barre d'onglets a changé de
     // forme, elle n'a pas été doublée.
@@ -45,6 +48,15 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
     expect(menu.y).toBe(0);
     expect(menu.width).toBeLessThan(320);
     expect(menu.height).toBe(WIDE.height);
+  });
+
+  await test.step('les lieux : « Elsewhere » n’est dessiné qu’une fois, dans le menu, mais reste le titre de la page', async () => {
+    // Le <h1> existe toujours pour un lecteur d'écran, masqué visuellement
+    // (une boîte d'un pixel) : le menu montre déjà le logo et le nom.
+    const title = page.getByRole('heading', { level: 1, name: 'Elsewhere' });
+    await expect(title).toHaveCount(1);
+    expect((await boxOf(title)).width).toBeLessThanOrEqual(1);
+    await expect(page.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeVisible();
   });
 
   await test.step('les lieux en deux colonnes : la carte du monde à gauche, la liste à droite', async () => {

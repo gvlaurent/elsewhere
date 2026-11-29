@@ -38,19 +38,23 @@ Le lieu et « Radio suivante » sont cachés sur téléphone par `display: none`
 
 | Écran | Sur ordinateur |
 | --- | --- |
-| Lieux (`places-layout`) | à gauche le titre, la carte du monde en grand et la phrase d'accueil ; à droite « Lieux en direct » et la liste |
+| Lieux (`places-layout`) | à gauche la carte du monde en grand et la phrase d'accueil ; à droite « Lieux en direct », à la taille d'un titre de page, et la liste. Le menu montre déjà le logo et « Elsewhere » : le titre `<h1>` « Elsewhere » de la page n'est plus dessiné, pour ne pas le répéter, mais il reste lu par les lecteurs d'écran (texte masqué visuellement : une boîte d'un pixel, découpée) |
 | Tableau du direct, page d'un thème (`split`) | à gauche l'en-tête et une carte du monde décorative (`world-map--aside`, cachée sur téléphone) ; à droite la note sur les titres et les stations. La colonne de gauche reste en vue quand la liste défile (`position: sticky`) |
 | Lecteur (`player-layout`) | à gauche la carte du monde et la carte de la station ; à droite le titre en cours, les commandes, l'état et « Garder ce moment ». C'est **l'ordre du téléphone**, coupé en deux : le DOM ne change pas d'ordre |
 | Passeport, un pays, mes moments | une grille de cartes (`passport-list`, `moment-list`) plutôt qu'une longue colonne étirée ; le détail d'un pays reste sur sa propre page |
 | Connexion, inscription, compte (`page-narrow`) | une colonne centrée de 30 rem (480 px) |
 | Thèmes, page introuvable, écrans privés sans compte | une colonne, dont les textes ne dépassent pas 40 rem |
-| Écran d'entrée | inchangé : il est déjà centré, et son image n'est jamais agrandie au-delà de 524 px (ADR-0015) |
+| Écran d'entrée | même mise en page : il est déjà centré, et son image n'est jamais agrandie au-delà de 524 px (ADR-0015). Seule la consigne change avec le pointeur (point 5) |
 
-**5. Preuve que le téléphone n'a pas changé.** Les captures des onze écrans en 390 px, faites avant et après le changement dans le même jeu de données, sont identiques pixel pour pixel, hors données variables (heure d'un moment horodaté par le serveur, adresse e-mail tirée au hasard), masquées pour la comparaison. Les tests Vitest et de bout en bout existants passent sans changement.
+**5. La consigne de l'écran d'entrée suit le pointeur, pas la largeur.** « Touchez l'antenne » sonne faux à la souris. Avec un pointeur fin qui survole (souris, pavé tactile : `(hover: hover) and (pointer: fine)`), elle devient « Cliquez sur l'antenne pour commencer » ; au doigt, elle reste « Touchez l'antenne pour commencer ». Le texte étant dans le JSX, et nommant aussi le bouton (`aria-labelledby`), la question est posée au navigateur par `matchMedia`, dans le crochet `hooks/use-fine-pointer.js`, qui suit aussi un changement (une souris branchée sur une tablette). Un navigateur qui ne sait pas répondre garde « Touchez ». On suit le pointeur et non la largeur : une tablette large se touche, un petit écran d'ordinateur se clique.
+
+**6. Preuve que le téléphone n'a pas changé.** Les captures des onze écrans en 390 px, faites avant et après le changement dans le même jeu de données, sont identiques pixel pour pixel, hors données variables (heure d'un moment horodaté par le serveur, adresse e-mail tirée au hasard), masquées pour la comparaison. Les tests Vitest et de bout en bout existants passent ; seul l'outil commun `passEntryScreen` (`e2e/support/fixtures.js`) accepte maintenant les deux consignes de l'écran d'entrée.
 
 ## Options écartées
 
 - **Un second composant de navigation pour l'ordinateur** (un `<SideMenu>` à côté de `TabBar`), choisi par JavaScript selon la largeur : deux jeux de liens à tenir à jour, et le risque de les lire deux fois. Un seul composant changé par le CSS n'a pas ce risque, et ne dépend pas de JavaScript pour la mise en page.
+- **Changer la consigne de l'écran d'entrée par le CSS** (deux textes, l'un caché) : le nom du bouton, calculé à partir de la consigne, dépendrait de la façon dont chaque lecteur d'écran traite le texte caché ; un seul texte, choisi par `matchMedia`, nomme le bouton sans ambiguïté.
+- **Garder le titre « Elsewhere » dessiné sur la page des lieux** : il répétait, juste à côté, le logo et le nom du menu. Le supprimer aurait retiré son `<h1>` à la page d'accueil.
 - **Un point de rupture en px** (`1024px`) : il ne suit pas le zoom du navigateur ; à 200 %, la version ordinateur s'afficherait dans 640 px utiles, colonnes écrasées.
 - **Réordonner les éléments du lecteur par le CSS** (`order`, grilles à placement explicite) pour mettre les commandes à gauche et le titre à droite : l'ordre visuel aurait différé de l'ordre de lecture, ou le DOM du téléphone aurait changé. Couper la page dans l'ordre existant garde les deux identiques.
 - **Une barre de lecture qui reste sur l'écran Lecteur** : deux jeux de boutons lecture et radio suivante sur la même page.

@@ -121,7 +121,9 @@ export async function keepMomentViaApi(request, stationName) {
 // Elsewhere par « / », une fois par onglet. Touche l'antenne, comme un
 // auditeur, puis attend l'écran des lieux. Reçoit la page ; ne renvoie
 // rien. À appeler juste après page.goto('/').
+// La consigne, qui nomme le bouton, dit « Touchez » au doigt et « Cliquez
+// sur » à la souris (ELS-79) : les deux sont acceptées ici.
 export async function passEntryScreen(page) {
-  await page.getByRole('button', { name: 'Touchez l’antenne pour commencer' }).click();
+  await page.getByRole('button', { name: /^(Touchez|Cliquez sur) l’antenne pour commencer$/ }).click();
   await expect(page).toHaveURL(/\/lieux$/);
 }
