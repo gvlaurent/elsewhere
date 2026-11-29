@@ -29,8 +29,10 @@
 //   node scripts/build-pixel-flags.js chemin/vers/package
 //
 // Méthode (détails dans l'ADR-0020) : chaque SVG de flag-icons (4:3) est
-// rendu en 180 × 120 pixels, étiré en 3:2, sans anticrénelage ; puis
-// chaque case de 10 × 10 prend la couleur la plus fréquente de sa zone.
+// rendu en 180 × 120 pixels, étiré en 3:2, sans anticrénelage ni fond ;
+// puis chaque case de 10 × 10 prend sa couleur la plus fréquente, une
+// couleur rare dans le drapeau (un emblème) pesant plus (chooseColor). Une
+// case surtout vide reste transparente (les coins du drapeau du Népal).
 // Le rendu SVG passe par @resvg/resvg-js, une dépendance de développement
 // seulement : l'application n'en a pas besoin pour fonctionner.
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
@@ -85,10 +87,12 @@ export function selectCodes(countries, availableCodes) {
   return { kept: kept.sort(), excluded: excluded.sort(byCode) }
 }
 
-// Rend un SVG de flag-icons en pixels. Reçoit le texte du SVG ; renvoie la
-// grille des couleurs (grid[y][x], « #rrggbb »), de FLAG_HEIGHT lignes et
-// FLAG_WIDTH colonnes.
-export function pixelateFlag(svgText) {
+// Rend un SVG de flag-icons en pixels. Reçoit le texte du SVG et, pour
+// les essais de l'ADR-0020, les réglages du choix de couleur (voir
+// chooseColor). Renvoie la grille des couleurs (grid[y][x] : « #rrggbb »,
+// ou null pour un pixel transparent), de FLAG_HEIGHT lignes et FLAG_WIDTH
+// colonnes.
+export function pixelateFlag(svgText, options = CHOICE) {
   const width = FLAG_WIDTH * SAMPLES_PER_PIXEL
   const height = FLAG_HEIGHT * SAMPLES_PER_PIXEL
   // Contournement : flag-icons dessine en 4:3 (viewBox 640 × 480), nos
@@ -99,16 +103,22 @@ export function pixelateFlag(svgText) {
     /<svg\b/,
     `<svg width="${width}" height="${height}" preserveAspectRatio="none"`,
   )
-  const image = new Resvg(stretched, {
-    fitTo: { mode: 'original' },
-    // shapeRendering 1 = crispEdges : aucun anticrénelage, donc chaque point
-    // rendu a une vraie couleur du drapeau, jamais un mélange flou de deux.
-    shapeRendering: 1,
-    // Un fond blanc sous le dessin : un drapeau n'a pas de trou, mais un
-    // point transparent deviendrait sinon une couleur inventée.
-    background: '#ffffff',
-  }).render()
-  const rgba = image.pixels
+  // shapeRendering 1 = crispEdges : aucun anticrénelage, donc chaque point
+  // rendu a une vraie couleur du drapeau, jamais un mélange flou de deux.
+  // Pas de fond : là où la source ne peint rien (les coins du drapeau du
+  // Népal, qui n'est pas rectangulaire), le point reste transparent, et le
+  // pixel aussi si c'est le cas de la plus grande partie de sa case.
+  const rgba = new Resvg(stretched, { fitTo: { mode: 'original' }, shapeRendering: 1 }).render().pixels
+
+  // La couleur de chaque point (null : transparent), puis la part de chaque
+  // couleur dans tout le drapeau.
+  const samples = []
+  const totals = new Map()
+  for (let offset = 0; offset < rgba.length; offset += 4) {
+    const color = sampleColor(rgba, offset)
+    samples.push(color)
+    totals.set(color, (totals.get(color) ?? 0) + 1)
+  }
 
   return Array.from({ length: FLAG_HEIGHT }, (_, row) =>
     Array.from({ length: FLAG_WIDTH }, (_, column) => {
@@ -116,27 +126,55 @@ export function pixelateFlag(svgText) {
       const counts = new Map()
       for (let dy = 0; dy < SAMPLES_PER_PIXEL; dy += 1) {
         for (let dx = 0; dx < SAMPLES_PER_PIXEL; dx += 1) {
-          const x = column * SAMPLES_PER_PIXEL + dx
-          const y = row * SAMPLES_PER_PIXEL + dy
-          const offset = (y * width + x) * 4
-          const color = toHex(rgba[offset], rgba[offset + 1], rgba[offset + 2])
+          const color = samples[(row * SAMPLES_PER_PIXEL + dy) * width + column * SAMPLES_PER_PIXEL + dx]
           counts.set(color, (counts.get(color) ?? 0) + 1)
         }
       }
-      return mostFrequent(counts)
+      return chooseColor(counts, totals, samples.length, options)
     }),
   )
 }
 
-// La couleur la plus fréquente d'une case. Reçoit une Map couleur → nombre ;
-// renvoie la couleur. En cas d'égalité, la plus petite dans l'ordre
-// alphabétique : le résultat ne dépend jamais de l'ordre de lecture, et le
-// SVG ne change pas d'un lancement à l'autre (un diff Git propre).
-function mostFrequent(counts) {
+// La couleur d'un point rendu. Reçoit les octets RGBA et la position du
+// point ; renvoie « #rrggbb », ou null s'il est plus qu'à moitié
+// transparent. Un point en partie transparent (une forme peinte avec
+// opacité) est mêlé à du blanc, comme sur le fond clair d'Elsewhere.
+function sampleColor(rgba, offset) {
+  const alpha = rgba[offset + 3]
+  if (alpha < 128) return null
+  // resvg rend des couleurs « prémultipliées » : déjà multipliées par
+  // l'opacité. Ajouter le blanc manquant revient à poser le point sur du blanc.
+  const onWhite = (value) => Math.min(255, value + 255 - alpha)
+  return toHex(onWhite(rgba[offset]), onWhite(rgba[offset + 1]), onWhite(rgba[offset + 2]))
+}
+
+// Le réglage retenu pour choisir la couleur d'un pixel (voir chooseColor
+// et l'ADR-0020).
+const CHOICE = Object.freeze({ emphasis: 1, minShare: 0.2 })
+
+// Choisit la couleur d'un pixel. Reçoit :
+// - counts : la Map couleur → nombre de points dans sa case ;
+// - totals : la Map couleur → nombre de points dans tout le drapeau ;
+// - total : le nombre de points du drapeau ;
+// - emphasis et minShare : le réglage. Avec emphasis à 0, c'est la couleur
+//   la plus fréquente de la case. Au-dessus, une couleur rare dans le
+//   drapeau (un emblème) pèse plus : son nombre est multiplié par
+//   (1 / sa part du drapeau) puissance emphasis, à condition de couvrir au
+//   moins minShare de la case. Deux bandes de même surface gardent le même
+//   poids : leur limite ne bouge pas.
+// Renvoie la couleur, ou null (transparent). En cas d'égalité, la première
+// dans l'ordre alphabétique : le résultat ne dépend jamais de l'ordre de
+// lecture, et le SVG ne change pas d'un lancement à l'autre.
+export function chooseColor(counts, totals, total, { emphasis, minShare }) {
+  const cellSize = [...counts.values()].reduce((sum, count) => sum + count, 0)
   let best = null
   for (const [color, count] of counts) {
-    if (best === null || count > best.count || (count === best.count && color < best.color)) {
-      best = { color, count }
+    // La transparence n'est jamais renforcée : seulement les couleurs.
+    const boosted = color !== null && count >= minShare * cellSize
+    const score = boosted ? count * (total / totals.get(color)) ** emphasis : count
+    const key = color ?? ''
+    if (best === null || score > best.score || (score === best.score && key < best.key)) {
+      best = { color, score, key }
     }
   }
   return best.color
@@ -154,7 +192,8 @@ function toHex(red, green, blue) {
 // Pour un fichier plus court, les pixels voisins de même couleur sur une
 // ligne forment un seul rectangle (« M x y h3 v1 h-3 z »). Aucune balise
 // <style> : la politique de contenu de render.yaml ne la permettrait pas.
-// Reçoit la grille ; renvoie le texte du fichier SVG.
+// Reçoit la grille (null : pixel transparent) ; renvoie le texte du
+// fichier SVG.
 export function gridToSvg(grid) {
   const byColor = new Map()
   grid.forEach((line, y) => {
@@ -163,9 +202,12 @@ export function gridToSvg(grid) {
       const color = line[x]
       let run = 1
       while (x + run < line.length && line[x + run] === color) run += 1
-      const commands = byColor.get(color) ?? []
-      commands.push(`M${x} ${y}h${run}v1h-${run}z`)
-      byColor.set(color, commands)
+      // Un pixel transparent (null) n'est pas dessiné.
+      if (color !== null) {
+        const commands = byColor.get(color) ?? []
+        commands.push(`M${x} ${y}h${run}v1h-${run}z`)
+        byColor.set(color, commands)
+      }
       x += run
     }
   })
@@ -187,7 +229,17 @@ function codesModule(codes) {
 // FICHIER PRODUIT : ne pas le modifier à la main. Il est écrit par
 // web/scripts/build-pixel-flags.js.
 export const FLAG_CODES = Object.freeze(${JSON.stringify(codes)})
+
+// Les drapeaux dessinés à la main (ADR-0015), les autres étant tirés de
+// flag-icons : la planche des drapeaux les marque (e2e/tests/planche-drapeaux.test.js).
+export const HANDMADE_FLAG_CODES = Object.freeze(${JSON.stringify([...HANDMADE_CODES])})
 `
+}
+
+// La liste des drapeaux faits à la main, en français : « co, gh, ng, pt,
+// sn et tr ». Ne reçoit rien ; renvoie le texte, tiré de HANDMADE_CODES.
+function handmadeList() {
+  return `${HANDMADE_CODES.slice(0, -1).join(', ')} et ${HANDMADE_CODES.at(-1)}`
 }
 
 // Le texte du fichier LICENSE posé à côté des drapeaux. Reçoit la version
@@ -198,7 +250,7 @@ function licenseFile(version, licenseText) {
     `Les drapeaux de ce dossier sont tirés de flag-icons ${version}\n` +
     '(https://github.com/lipis/flag-icons), réduits en pixels par\n' +
     'web/scripts/build-pixel-flags.js (Elsewhere, ELS-85). Les six drapeaux\n' +
-    'co, gh, ng, pt, sn et tr sont dessinés à la main pour Elsewhere\n' +
+    `${handmadeList()} sont dessinés à la main pour Elsewhere\n` +
     '(web/scripts/build-pixel-art.js) et ne viennent pas de flag-icons.\n' +
     '\n' +
     'Licence de flag-icons :\n' +

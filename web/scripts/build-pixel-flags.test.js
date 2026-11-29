@@ -25,6 +25,21 @@ const DISC_SVG = `<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-bb" vie
   <circle cx="320" cy="240" r="140" fill="url(#g)"/>
 </svg>`
 
+// Un drapeau qui n'est pas rectangulaire, comme celui du Népal : un
+// triangle rouge, le reste de la toile laissé vide par la source.
+const TRIANGLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-dd" viewBox="0 0 640 480">
+  <path fill="#dc143c" d="M0 0L640 480H0z"/>
+</svg>`
+
+// Un fond bleu et deux bandes, avec un petit emblème jaune qui ne couvre
+// qu'un tiers environ d'une case : une simple « couleur la plus fréquente »
+// l'effacerait. 640 / 18 = 35,6 unités par pixel en largeur, 40 en hauteur.
+const SMALL_EMBLEM_SVG = `<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-ee" viewBox="0 0 640 480">
+  <path fill="#003399" d="M0 0h640v240H0z"/>
+  <path fill="#ffffff" d="M0 240h640v240H0z"/>
+  <path fill="#ffcc00" d="M178 80h12v40h-12z"/>
+</svg>`
+
 // Un faux drapeau de la Colombie, tout noir : s'il était utilisé, il
 // écraserait le vrai dessin fait à la main.
 const FAKE_CO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#000" d="M0 0h640v480H0z"/></svg>`
@@ -34,6 +49,8 @@ const COUNTRY_JSON = [
   { code: 'aa', name: 'Pays A', iso: true },
   { code: 'bb', name: 'Pays B', iso: true },
   { code: 'co', name: 'Colombia', iso: true },
+  { code: 'dd', name: 'Pays D', iso: true },
+  { code: 'ee', name: 'Pays E', iso: true },
   { code: 'aa-xy', name: 'Région XY', iso: false },
   { code: 'un', name: 'United Nations', iso: false },
   // Un code ISO annoncé, mais dont le fichier manque : pas de drapeau.
@@ -63,6 +80,8 @@ beforeEach(async () => {
   await writeFile(join(paths.sourceDir, 'flags', '4x3', 'aa.svg'), TRICOLOR_SVG)
   await writeFile(join(paths.sourceDir, 'flags', '4x3', 'bb.svg'), DISC_SVG)
   await writeFile(join(paths.sourceDir, 'flags', '4x3', 'co.svg'), FAKE_CO_SVG)
+  await writeFile(join(paths.sourceDir, 'flags', '4x3', 'dd.svg'), TRIANGLE_SVG)
+  await writeFile(join(paths.sourceDir, 'flags', '4x3', 'ee.svg'), SMALL_EMBLEM_SVG)
   await writeFile(join(paths.sourceDir, 'flags', '4x3', 'aa-xy.svg'), TRICOLOR_SVG)
   await writeFile(join(paths.sourceDir, 'flags', '4x3', 'un.svg'), TRICOLOR_SVG)
   // Les six dessins faits à la main, réduits ici à un contenu reconnaissable.
@@ -91,9 +110,9 @@ function readPixelGrid(svg) {
 
 describe('Choix des codes', () => {
   it('garde les codes de pays ISO à deux lettres et liste ce qui est écarté', () => {
-    const { kept, excluded } = selectCodes(COUNTRY_JSON, ['aa', 'bb', 'co', 'aa-xy', 'un'])
+    const { kept, excluded } = selectCodes(COUNTRY_JSON, ['aa', 'bb', 'co', 'dd', 'ee', 'aa-xy', 'un'])
 
-    expect(kept).toEqual(['aa', 'bb', 'co'])
+    expect(kept).toEqual(['aa', 'bb', 'co', 'dd', 'ee'])
     expect(excluded).toEqual([
       { code: 'aa-xy', name: 'Région XY', reason: 'région ou code spécial' },
       { code: 'cc', name: 'Pays C', reason: 'fichier absent de la source' },
@@ -132,6 +151,30 @@ describe('Script des drapeaux en pixels', () => {
     expect(disc[6][9][0]).not.toBe('#006a4e')
   })
 
+  it('garde un petit emblème qui couvre une part importante de sa case, sans déplacer la limite des bandes', async () => {
+    await buildFlags(paths)
+
+    const { cells } = readPixelGrid(await readFile(join(paths.outputDir, 'ee.svg'), 'utf8'))
+    // L'emblème jaune (x de 178 à 190, soit environ un tiers du pixel 5 en
+    // largeur, et tout le pixel 2 en hauteur) garde son pixel, alors que
+    // le bleu y est plus fréquent.
+    expect(cells[2][5]).toEqual(['#ffcc00'])
+    // Les deux bandes restent exactes : 6 lignes bleues, 6 blanches.
+    expect(cells.map((row) => row[0][0])).toEqual([...Array(6).fill('#003399'), ...Array(6).fill('#ffffff')])
+  })
+
+  it('laisse transparents les coins d’un drapeau qui n’est pas rectangulaire, comme la source', async () => {
+    await buildFlags(paths)
+
+    const { cells } = readPixelGrid(await readFile(join(paths.outputDir, 'dd.svg'), 'utf8'))
+    // En haut à droite, la source ne peint rien : aucun pixel, pas de blanc.
+    expect(cells[0][17]).toEqual([])
+    // En bas à gauche, le triangle rouge.
+    expect(cells[11][0]).toEqual(['#dc143c'])
+    // Jamais deux couleurs sur un pixel.
+    for (const colors of cells.flat()) expect(colors.length).toBeLessThanOrEqual(1)
+  })
+
   it('ne remplace jamais les six drapeaux faits à la main : il les recopie tels quels', async () => {
     await buildFlags(paths)
 
@@ -144,18 +187,21 @@ describe('Script des drapeaux en pixels', () => {
     await buildFlags(paths)
 
     const files = (await readdir(paths.outputDir)).sort()
-    expect(files).toEqual(['LICENSE', 'aa.svg', 'bb.svg', ...HANDMADE_CODES.map((code) => `${code}.svg`)].sort())
+    expect(files).toEqual(['LICENSE', 'aa.svg', 'bb.svg', 'dd.svg', 'ee.svg', ...HANDMADE_CODES.map((code) => `${code}.svg`)].sort())
   })
 
   it('écrit la liste des codes qui ont un drapeau, et la licence de la source avec sa mention', async () => {
     await buildFlags(paths)
 
     const codesModule = await readFile(paths.codesModulePath, 'utf8')
-    const codes = JSON.parse(codesModule.match(/Object\.freeze\((\[.*\])\)/s)[1])
-    expect(codes).toEqual(['aa', 'bb', 'co', 'gh', 'ng', 'pt', 'sn', 'tr'])
+    const codes = JSON.parse(codesModule.match(/FLAG_CODES = Object\.freeze\((\[.*?\])\)/s)[1])
+    expect(codes).toEqual(['aa', 'bb', 'co', 'dd', 'ee', 'gh', 'ng', 'pt', 'sn', 'tr'])
+    const handmade = JSON.parse(codesModule.match(/HANDMADE_FLAG_CODES = Object\.freeze\((\[.*?\])\)/s)[1])
+    expect(handmade).toEqual([...HANDMADE_CODES])
 
     const license = await readFile(join(paths.outputDir, 'LICENSE'), 'utf8')
     expect(license).toContain('flag-icons 9.9.9')
     expect(license).toContain(LICENSE_TEXT)
+    expect(license).toContain('co, gh, ng, pt, sn et tr sont dessinés à la main')
   })
 })
