@@ -20,7 +20,11 @@ import { createPool } from '../db/pool.js';
 import { createRadioBrowserClient } from '../clients/radio-browser-client.js';
 import { createIcyClient } from '../clients/icy-client.js';
 import { importStations } from '../services/stations-import-service.js';
-import { checkStationTitles, summarizeStationTitles } from '../services/titles-check-service.js';
+import {
+  checkStationTitles,
+  summarizeStationTitles,
+  TITLES_CHECK_READ_LIMITS,
+} from '../services/titles-check-service.js';
 import { STARTING_PLACES } from '../config/starting-places.js';
 import { DISCARD_REASONS } from '../services/station-selection.js';
 
@@ -83,7 +87,7 @@ const TITLES_ONLY = '--titres-seulement';
 
 // Lit les options passées après « npm run stations:import -- ».
 // Reçoit la liste des arguments (process.argv sans ses deux premiers).
-// Renvoie { importStations, checkTitles } : les deux étapes à lancer.
+// Renvoie { runImport, runTitlesCheck } : les deux étapes à lancer.
 // Lève une Error pour une option inconnue, ou les deux options ensemble.
 export function parseImportOptions(args) {
   for (const arg of args) {
@@ -94,7 +98,15 @@ export function parseImportOptions(args) {
   if (skipTitles && titlesOnly) {
     throw new Error(`${SKIP_TITLES} et ${TITLES_ONLY} ne vont pas ensemble`);
   }
-  return { importStations: !titlesOnly, checkTitles: !skipTitles };
+  return { runImport: !titlesOnly, runTitlesCheck: !skipTitles };
+}
+
+// Fabrique la lecture d'un flux pour le test des titres, avec ses limites
+// passées explicitement (5 s et 64 Ko, TITLES_CHECK_READ_LIMITS). Reçoit, en
+// option, la fabrique du lecteur ICY (remplacée par les tests). Renvoie la
+// fonction readStreamTitle(streamUrl) du lecteur.
+export function createTitlesReader(createClient = createIcyClient) {
+  return createClient({ ...TITLES_CHECK_READ_LIMITS }).readStreamTitle;
 }
 
 // Met en forme le bilan des titres pour le terminal. Reçoit { check,
@@ -134,7 +146,7 @@ if (import.meta.main) {
   }
   const pool = createPool();
   try {
-    if (options.importStations) {
+    if (options.runImport) {
       const report = await importStations(pool, {
         client: createRadioBrowserClient(),
         places: STARTING_PLACES,
@@ -142,12 +154,15 @@ if (import.meta.main) {
       console.log(formatImportReport(report));
     }
     // Après l'import, hors de sa transaction : chaque test est enregistré
-    // aussitôt. Une commande interrompue garde les stations déjà testées,
-    // et la suivante reprend avec celles qui restent.
+    // aussitôt. Une commande arrêtée à la main (Ctrl+C) garde les stations
+    // déjà testées, et la suivante reprend avec celles qui restent. Si la
+    // base coupe, le test s'arrête à la première écriture ratée : plus
+    // aucun flux n'est lu, et la commande sort en quelques secondes (le
+    // temps que finissent les lectures déjà parties, 5 s au plus).
     let check = null;
-    if (options.checkTitles) {
+    if (options.runTitlesCheck) {
       console.log('\nTest des titres en cours (une vingtaine de minutes la première fois)…');
-      check = await checkStationTitles(pool, { readStreamTitle: createIcyClient().readStreamTitle });
+      check = await checkStationTitles(pool, { readStreamTitle: createTitlesReader() });
     }
     console.log(`\n${formatTitlesReport({ check, summary: await summarizeStationTitles(pool) })}`);
   } catch (error) {

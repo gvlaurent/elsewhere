@@ -146,6 +146,63 @@ test('au plus 10 flux lus en même temps', async () => {
   assert.deepEqual(report, { tested: 25, givesTitles: 0 });
 });
 
+test('une écriture en base qui échoue arrête la file : plus aucune lecture ne part, et l\'erreur le dit', async () => {
+  const stations = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `S${i}`, streamUrl: `https://s.example/${i}` }));
+  let readsStarted = 0;
+  let saves = 0;
+  const repositories = {
+    findStationsToCheckTitles: async () => stations,
+    // La base coupée : la toute première écriture échoue.
+    saveTitlesCheck: async () => {
+      saves += 1;
+      throw new Error('Connection terminated');
+    },
+    saveStationTitle: async () => {},
+  };
+
+  await assert.rejects(
+    checkStationTitles(null, {
+      repositories,
+      clock,
+      readStreamTitle: async () => {
+        readsStarted += 1;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return null;
+      },
+    }),
+    (error) => {
+      assert.match(error.message, /^Test des titres arrêté : écriture en base impossible \(Connection terminated\)/);
+      assert.equal(error.cause.message, 'Connection terminated');
+      return true;
+    },
+  );
+  // On laisse finir les lectures déjà parties, puis on compte : seules les
+  // 10 premières ont été lancées, et une seule écriture a été tentée.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(readsStarted, 10);
+  assert.equal(saves, 1);
+});
+
+test('le bilan reçoit ses repositories en paramètre, comme le test', async () => {
+  const summary = await summarizeStationTitles(null, {
+    repositories: {
+      countTitlesByPlace: async () => [
+        { name: 'Lagos', countryCode: 'NG', stations: 3, givesTitles: 1, untested: 1 },
+        { name: 'Abuja', countryCode: 'NG', stations: 2, givesTitles: 2, untested: 0 },
+      ],
+    },
+    startingPlaces: [{ name: 'Lagos', countryCode: 'NG' }, { name: 'Dakar', countryCode: 'SN' }],
+  });
+
+  assert.deepEqual(summary, {
+    total: { stations: 5, givesTitles: 3, untested: 1 },
+    startingPlaces: [
+      { name: 'Lagos', countryCode: 'NG', stations: 3, givesTitles: 1, untested: 1 },
+      { name: 'Dakar', countryCode: 'SN', stations: 0, givesTitles: 0, untested: 0 },
+    ],
+  });
+});
+
 test('le bilan compte les stations qui donnent leurs titres, au total et pour les six lieux de départ', requiresDatabase, async (t) => {
   const db = await setup(t, [station(1), station(2), station(3)]);
   const dakar = await upsertPlace(db, {

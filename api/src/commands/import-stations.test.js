@@ -3,7 +3,12 @@
 // options (ELS-89).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatImportReport, formatTitlesReport, parseImportOptions } from './import-stations.js';
+import {
+  createTitlesReader,
+  formatImportReport,
+  formatTitlesReport,
+  parseImportOptions,
+} from './import-stations.js';
 
 const report = {
   places: [
@@ -97,12 +102,12 @@ test('le rapport des titres dit quand le test a été sauté', () => {
 });
 
 test('sans option, la commande importe puis teste les titres', () => {
-  assert.deepEqual(parseImportOptions([]), { importStations: true, checkTitles: true });
+  assert.deepEqual(parseImportOptions([]), { runImport: true, runTitlesCheck: true });
 });
 
 test('--sans-test-des-titres importe sans tester ; --titres-seulement teste sans importer', () => {
-  assert.deepEqual(parseImportOptions(['--sans-test-des-titres']), { importStations: true, checkTitles: false });
-  assert.deepEqual(parseImportOptions(['--titres-seulement']), { importStations: false, checkTitles: true });
+  assert.deepEqual(parseImportOptions(['--sans-test-des-titres']), { runImport: true, runTitlesCheck: false });
+  assert.deepEqual(parseImportOptions(['--titres-seulement']), { runImport: false, runTitlesCheck: true });
 });
 
 test('une option inconnue, ou les deux options ensemble, sont refusées', () => {
@@ -111,4 +116,16 @@ test('une option inconnue, ou les deux options ensemble, sont refusées', () => 
     () => parseImportOptions(['--sans-test-des-titres', '--titres-seulement']),
     /ne vont pas ensemble/,
   );
+});
+
+test('le test des titres lit chaque flux 5 secondes et 64 Ko au plus, passés explicitement au lecteur ICY', () => {
+  const received = [];
+  const readStreamTitle = async () => null;
+  const createClient = (options) => {
+    received.push(options);
+    return { readStreamTitle };
+  };
+
+  assert.equal(createTitlesReader(createClient), readStreamTitle);
+  assert.deepEqual(received, [{ timeoutMs: 5_000, maxBytes: 64 * 1024 }]);
 });
