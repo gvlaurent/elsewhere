@@ -11,6 +11,7 @@ import { startTestDatabase, requiresDatabase } from '../db/start-database-for-te
 import { upsertPlace } from '../repositories/places-repository.js';
 import { upsertStations } from '../repositories/stations-repository.js';
 import { createNowPlayingService } from '../services/now-playing-service.js';
+import { NOW_PLAYING_MAX_PER_MINUTE } from '../middlewares/now-playing-rate-limit.js';
 
 // Démarre l'API sur une base jetable avec deux stations à Dakar, dont une
 // masquée. Le flux est simulé par streamTexts ({ adresse: texte annoncé }),
@@ -114,4 +115,89 @@ test('un identifiant qui n\'est pas fait de chiffres seulement : 400', requiresD
     assert.equal(response.status, 400, `identifiant ${id}`);
   }
   assert.equal(reads.length, 0);
+});
+
+// --- Limite par visiteur (ELS-90, ADR-0023) ---
+// Ces tests n'ont pas besoin de base : le service du titre en cours est
+// remplacé par un service simulé, qui compte ses appels et répond tout de
+// suite. Ils prouvent la limite de la route, pas la lecture des flux.
+
+// Démarre l'API avec un service du titre en cours simulé. Reçoit le
+// contexte du test ; renvoie { url, calls }, calls comptant les appels
+// arrivés jusqu'au service.
+async function startRateLimitedApi(t) {
+  const calls = { count: 0 };
+  const nowPlaying = {
+    getNowPlaying: async (db, stationId) => {
+      calls.count += 1;
+      return { stationId, title: null, readAt: null };
+    },
+  };
+  const baseUrl = await startApp(t, createApp({ nowPlaying }));
+  return { url: (path) => `${baseUrl}${path}`, calls };
+}
+
+// Demande le titre en cours de la station 7, comme le navigateur, depuis
+// l'adresse IP donnée : derrière les relais de Render, l'API la lit dans
+// l'en-tête X-Forwarded-For. Renvoie la réponse de fetch.
+function askFrom(url, ip) {
+  return fetch(url('/api/stations/7/now-playing'), { headers: { 'X-Forwarded-For': ip } });
+}
+
+test('now-playing : 120 demandes par minute passent pour un même visiteur, la 121e reçoit 429 dans le format commun', async (t) => {
+  const { url, calls } = await startRateLimitedApi(t);
+
+  for (let n = 1; n <= NOW_PLAYING_MAX_PER_MINUTE; n += 1) {
+    const response = await askFrom(url, '203.0.113.7');
+    assert.equal(response.status, 200, `demande ${n}`);
+    await response.arrayBuffer();
+  }
+  const refused = await askFrom(url, '203.0.113.7');
+
+  assert.equal(NOW_PLAYING_MAX_PER_MINUTE, 120);
+  assert.equal(refused.status, 429);
+  assert.deepEqual(await refused.json(), {
+    error: { message: 'Trop de demandes de titres. Réessaie dans une minute.', details: [] },
+  });
+  // Les en-têtes normalisés disent la règle au navigateur (format IETF).
+  assert.match(refused.headers.get('ratelimit-policy'), /q=120; w=60/);
+  // La demande refusée n'a pas atteint le service : aucun flux ouvert.
+  assert.equal(calls.count, NOW_PLAYING_MAX_PER_MINUTE);
+});
+
+test('now-playing : la limite est comptée par adresse IP, un autre visiteur n\'est pas freiné', async (t) => {
+  const { url } = await startRateLimitedApi(t);
+  for (let n = 0; n <= NOW_PLAYING_MAX_PER_MINUTE; n += 1) {
+    await (await askFrom(url, '203.0.113.7')).arrayBuffer();
+  }
+
+  const other = await askFrom(url, '198.51.100.20');
+
+  assert.equal(other.status, 200);
+  assert.deepEqual(await other.json(), { stationId: 7, title: null, readAt: null });
+});
+
+test('now-playing : une demande mal formée compte aussi dans la limite', async (t) => {
+  const { url, calls } = await startRateLimitedApi(t);
+  for (let n = 0; n < NOW_PLAYING_MAX_PER_MINUTE; n += 1) {
+    const response = await fetch(url('/api/stations/abc/now-playing'), { headers: { 'X-Forwarded-For': '203.0.113.9' } });
+    assert.equal(response.status, 400);
+    await response.arrayBuffer();
+  }
+
+  const refused = await askFrom(url, '203.0.113.9');
+
+  assert.equal(refused.status, 429);
+  assert.equal(calls.count, 0);
+});
+
+test('la limite ne touche que now-playing : les autres routes publiques ne sont pas freinées', async (t) => {
+  const { url } = await startRateLimitedApi(t);
+  for (let n = 0; n <= NOW_PLAYING_MAX_PER_MINUTE; n += 1) {
+    await (await askFrom(url, '203.0.113.7')).arrayBuffer();
+  }
+
+  const health = await fetch(url('/api/health'), { headers: { 'X-Forwarded-For': '203.0.113.7' } });
+
+  assert.notEqual(health.status, 429);
 });

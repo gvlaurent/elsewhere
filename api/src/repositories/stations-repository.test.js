@@ -139,6 +139,8 @@ test('findActiveStationsByPlace renvoie les stations actives du lieu, triées pa
     name: 'Cool FM',
     streamUrl: coolFm.streamUrl,
     homepageUrl: coolFm.homepageUrl,
+    // Pas encore testée (ELS-89) : null, l'état de toute station importée.
+    givesTitles: null,
     lastTitle: 'Burna Boy – Ye',
     lastTitleReadAt: readAt,
   });

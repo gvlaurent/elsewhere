@@ -31,6 +31,17 @@ export function createApp({
   // commune à toutes les requêtes de cette application (ADR-0010).
   app.locals.nowPlaying = nowPlaying;
 
+  // En ligne, l'API est derrière des relais (la réécriture /api/* du site
+  // statique, puis le répartiteur de Render) : l'adresse qui se connecte à
+  // Express est celle du dernier relais, la même pour tous les visiteurs.
+  // « trust proxy » à true fait lire à Express l'adresse du visiteur dans
+  // la première entrée de X-Forwarded-For (req.ip), pour la limite par
+  // visiteur du titre en cours (ELS-90). Sécurité : cette entrée peut être
+  // écrite par le client ; on ne s'en sert que pour cette limite, jamais
+  // pour une autorisation (ADR-0023). Sans relais (tests, poste local),
+  // req.ip reste l'adresse de la connexion.
+  app.set('trust proxy', true);
+
   // En-têtes de sécurité (ELS-28, ADR-0013), branchés en premier pour
   // accompagner toutes les réponses, erreurs comprises. Sécurité :
   // - X-Content-Type-Options nosniff : le navigateur ne devine pas le type ;
