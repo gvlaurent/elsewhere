@@ -628,7 +628,7 @@ paths:
         les 25 secondes, 10 flux à la fois au plus sur tout le serveur
         (au-delà, la valeur en base), et ne garde le texte lu que s'il est
         classé « Artiste – Titre ». Seul l'identifiant est lu : le flux est
-        toujours celui de la base. Au plus 120 demandes par minute et par
+        toujours celui de la base. Au plus 300 demandes par minute et par
         adresse IP (429 au-delà).
       parameters:
         - $ref: '#/components/parameters/PathId'
@@ -666,25 +666,25 @@ paths:
                   details: []
         '429':
           description: |
-            Plus de 120 demandes en une minute depuis la même adresse IP
+            Plus de 300 demandes en une minute depuis la même adresse IP
             (comptées avant la validation : une demande mal formée compte).
           headers:
             RateLimit-Policy:
               description: |
                 La règle appliquée (format IETF « RateLimit », version 8) :
-                120 demandes (`q=120`) par fenêtre de 60 secondes (`w=60`),
+                300 demandes (`q=300`) par fenêtre de 60 secondes (`w=60`),
                 comptées par adresse IP ; `pk` est une empreinte de cette
                 adresse, pas l'adresse.
               schema:
                 type: string
-              example: '"120-in-1min"; q=120; w=60; pk=:MmRmNWU0NjcwMjI5:'
+              example: '"300-in-1min"; q=300; w=60; pk=:MmRmNWU0NjcwMjI5:'
             RateLimit:
               description: |
                 L'état du compteur : demandes restantes (`r`) et secondes
                 avant la fin de la fenêtre (`t`).
               schema:
                 type: string
-              example: '"120-in-1min"; r=0; t=60'
+              example: '"300-in-1min"; r=0; t=60'
             Retry-After:
               description: Secondes à attendre avant de réessayer.
               schema:

@@ -14,7 +14,7 @@ import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { StationRow } from '../components/StationRow.jsx'
 import { themeEntry } from '../player/entry-list.js'
-import { useLiveTitles } from '../player/use-live-titles.js'
+import { useLiveTitles } from '../hooks/use-live-titles.js'
 import { describePlaces, formatRadioCount, ofTheme } from './theme-text.js'
 
 // Ne reçoit rien : le slug est lu dans l'adresse (/themes/:slug).

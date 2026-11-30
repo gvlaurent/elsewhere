@@ -121,7 +121,7 @@ flowchart LR
         A9["Erreurs centrales : 400, 404, 500"]:::code
         A6["Relevé du titre (ICY) + classification<br/>stricte, pendant l'écoute (ELS-71)<br/>et au test des titres (ELS-89)"]:::code
         T71a["Service du titre en cours : relu au plus<br/>toutes les 25 s, 10 lectures à la fois au plus,<br/>freshTitle (ELS-71)"]:::code
-        T90a["Limite par visiteur du titre en cours :<br/>120 demandes par minute et par IP<br/>(trust proxy), 429 (ELS-90)"]:::code
+        T90a["Limite par visiteur du titre en cours :<br/>300 demandes par minute et par IP<br/>(trust proxy), 429 (ELS-90)"]:::code
         A1 --> T90a
         A2 --> T71a --> A4
         T71a --> A6
@@ -274,7 +274,7 @@ flowchart LR
 - **Le lecteur** (ELS-25, ELS-65, [ADR-0011](adr/0011-lecteur-unique-son-direct-et-moment-en-attente.md)) : `PlayerProvider`, placé dans `Layout`, garde la station en cours, la liste d'entrée et l'état (arrêt, chargement, lecture, pause, panne, son bloqué), et possède le seul élément `<audio>` de l'application. Chaque ligne de station a un bouton « Écouter … » ; le son ne démarre que dans le gestionnaire du toucher, et l'élément lit directement le flux HTTPS de la station. Le mini-lecteur s'affiche au-dessus des onglets ; l'écran `/lecteur` montre tout en grand.
 - **La radio suivante** est prise dans la liste d'entrée (les stations du lieu ou du thème d'où l'on a lancé la radio), en boucle, jamais ailleurs. **Un flux en panne** (erreur de l'élément audio, ou aucun son au bout de 10 secondes) affiche sa cause en mots simples, « Réessayer » et la radio suivante du même lieu ou thème. Un son bloqué par le navigateur affiche un bouton « Relancer le son ».
 - **Le titre en cours** est demandé à `GET /api/stations/:id/now-playing` (contrat commun, route codée par ELS-71) pendant la lecture seulement : dès que le son arrive, puis toutes les 30 secondes ; arrêt à la pause, au changement de radio et au démontage. Un appel en échec affiche « Titre indisponible », jamais l'ancien titre. Media Session montre le nom de la station et le titre seulement s'il est transmis, avec lecture, pause et radio suivante.
-- **Les titres dès l'ouverture d'un écran** (ELS-90, [ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md), exception au gel) : `player/use-live-titles.js` reçoit la liste des stations affichées et, une seule fois à l'ouverture (et à chaque nouveau lieu ou thème), demande à `GET /api/stations/:id/now-playing` le titre de chaque station `givesTitles === true` qui n'a pas de titre frais, jamais les « non » ni les « pas encore testées ». 4 demandes à la fois au plus, 60 par écran au plus ; erreurs et 429 ignorés sans rien afficher ; un `AbortController` coupe tout quand l'écran est quitté. Il rend la même liste, dans le même ordre, avec les titres arrivés : `PlaceBoardPage` et `ThemePage` (téléphone) l'affichent dans leurs lignes, `PlacesDesktop` dans les options du menu « Radio » (« Cool FM — Fela Kuti – Zombie »). Pas de relecture périodique : seul le lecteur relit le titre, toutes les 30 secondes.
+- **Les titres dès l'ouverture d'un écran** (ELS-90, [ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md), exception au gel) : `hooks/use-live-titles.js` reçoit la liste des stations affichées et, une seule fois à l'ouverture (et à chaque nouveau lieu ou thème), demande à `GET /api/stations/:id/now-playing` le titre de chaque station `givesTitles === true` qui n'a pas de titre frais, jamais les « non » ni les « pas encore testées ». 4 demandes à la fois au plus, 60 par écran au plus ; erreurs et 429 ignorés sans rien afficher ; un `AbortController` coupe tout quand l'écran est quitté. Il rend la même liste, dans le même ordre, avec les titres arrivés : `PlaceBoardPage` et `ThemePage` (téléphone) l'affichent dans leurs lignes, `PlacesDesktop` dans les options du menu « Radio » (« Cool FM — Fela Kuti – Zombie »). Pas de relecture périodique : seul le lecteur relit le titre, toutes les 30 secondes.
 - **Garder ce moment** (ELS-26) : connecté, l'écran envoie `POST /api/moments` et annonce « Moment gardé » (`role="status"`). Sans compte, le moment attend dans `sessionStorage` et l'écran propose de créer un compte ou de se connecter ; après la réussite, l'interface ouvre le lecteur, qui envoie le moment sans ressaisie, l'efface et le confirme.
 - **L'habillage** (ELS-78, [ADR-0015](adr/0015-habillage-pixel-art-et-ecran-d-entree.md)) reprend le prototype en pixel art : ses couleurs, rayons, ombres et lueurs sont les variables CSS de `index.css` ; le bleu lumineux `--primaire-vif` est réservé aux formes, le texte bleu est `--primaire` (contrastes dans `docs/els-7-maquettes.md`). Les illustrations, toutes décoratives (`alt=""`), sont des composants de `components/PixelArt.jsx` : la carte du monde en pixels (lieux, lecteur), le drapeau en pixels du pays (`PixelFlag`, vignette des lieux, des stations, des moments et des pays du passeport ; la petite antenne pour un pays sans drapeau dessiné, jamais une image inventée d'un lieu), le logo en onde, et l'antenne sur son île recadrée du prototype. Le même logo en onde, sur un carré bleu nuit, est l'icône de l'onglet du navigateur (`web/public/favicon.svg`, ELS-84 ; elle remplace l'éclair de Vite laissé par le modèle de départ). Les SVG sont fabriqués par `web/scripts/build-pixel-art.js` à partir de Natural Earth (domaine public), versionnés, et le script n'est pas lancé au build.
 - **Les drapeaux de tous les pays** (ELS-85, [ADR-0020](adr/0020-drapeaux-en-pixels-de-tous-les-pays-tires-de-flag-icons.md), exception au gel) : 249 drapeaux en pixels (18 × 12), six dessinés à la main et les autres tirés de flag-icons 7.6.0 (licence MIT) par `web/scripts/build-pixel-flags.js` (rendu sans anticrénelage par `@resvg/resvg-js`, dépendance de développement, puis dans chaque case la couleur la plus fréquente, les couleurs rares d'un emblème pesant plus ; coins transparents du Népal gardés). Ce ne sont pas des imports : ce sont des fichiers statiques de `web/public/flags/`, servis à `/flags/<code>.svg` (`img-src 'self'`), avec leur `LICENSE`. `PixelFlag` lit la liste produite `components/flag-codes.js` pour savoir, sans requête, si un code a un drapeau ; seul un code de la liste devient une adresse, tout autre garde l'antenne. `loading="lazy"` : le navigateur ne demande que les drapeaux proches de l'écran. Sur ordinateur, le drapeau du lieu choisi est devant le menu « Lieu » (un `<select>` ne montre pas d'image) et la bulle d'un point de la carte montre le drapeau de chaque lieu.
@@ -387,15 +387,16 @@ web/src/
 │   ├── PlayerProvider.jsx    état du lecteur, seul élément <audio>, panne, Media Session
 │   ├── entry-list.js         liste d'entrée d'un lieu ou d'un thème, radio suivante
 │   ├── use-now-playing.js    titre en cours : pendant la lecture, toutes les 30 s
-│   ├── use-live-titles.js    titres demandés une fois à l'ouverture d'un écran, stations « oui » sans titre, 4 à la fois (ELS-90)
 │   ├── media-session.js      la radio sur l'écran verrouillé, ses boutons
 │   ├── title-age.js          « Titre relevé il y a 2 minutes »
 │   ├── pending-moment.js     moment en attente dans sessionStorage
 │   ├── use-keep-moment.js    garder un moment, ou l'envoyer après l'inscription ; dismiss() retire le message (ELS-86) ; thème du filtre de la page Lieux (ELS-87)
-│   └── *.test.js             tests à côté de player-context, entry-list, use-now-playing, use-live-titles, media-session, title-age et pending-moment ; PlayerProvider et use-keep-moment sont testés par les écrans (PlayerPage.test.jsx, KeepMomentPanel.test.jsx)
+│   └── *.test.js             tests à côté de player-context, entry-list, use-now-playing, media-session, title-age et pending-moment ; PlayerProvider et use-keep-moment sont testés par les écrans (PlayerPage.test.jsx, KeepMomentPanel.test.jsx)
 ├── hooks/
 │   ├── use-api-data.js       crochet : chargement, erreur avec nouvel essai, données ; réponse en retard ignorée
 │   ├── use-api-data.test.js
+│   ├── use-live-titles.js    titres demandés une fois à l'ouverture d'un écran, stations « oui » sans titre, 4 à la fois, 60 au plus (ELS-90)
+│   ├── use-live-titles.test.js
 │   ├── use-member-data.js    useApiData des écrans privés : un 401 part à MembersOnly (ELS-20)
 │   ├── use-session-expired.js   signal « session expirée » fourni par MembersOnly (ELS-20)
 │   ├── use-removable-moments.js moments retirés de la liste après suppression (ELS-20)
@@ -479,14 +480,14 @@ api/src/
 │   ├── passport-routes.js    /api/passport : pays et moments d'un pays (session exigée, ELS-20)
 │   ├── passport-routes.test.js   401, 400, 404, ordre des pays, un membre B face au passeport de A
 │   ├── stations-routes.js    /api/stations/:id/now-playing : titre en cours, publique (ELS-71), limitée par visiteur (ELS-90)
-│   ├── stations-routes.test.js  flux simulé : titre écrit, cache de 25 s, faux titre effacé, 404, 400 ; 429 au-delà de 120 demandes par minute et par IP
+│   ├── stations-routes.test.js  flux simulé : titre écrit, cache de 25 s, faux titre effacé, 404, 400 ; 429 au-delà de 300 demandes par minute et par IP
 │   └── docs-routes.js        /api/openapi.json et la page /api/docs/ (Swagger UI), publiques (ELS-29)
 ├── middlewares/
 │   ├── validate.js           vérifie params, query et body avec un schéma Zod (400)
 │   ├── validate.test.js
 │   ├── require-auth.js       session valide exigée, sinon 401 ; range le membre dans req.user
 │   ├── login-rate-limit.js   au-delà de 10 échecs de connexion par e-mail en 15 min : 429
-│   ├── now-playing-rate-limit.js   au-delà de 120 demandes du titre en cours par minute et par IP : 429 (ELS-90)
+│   ├── now-playing-rate-limit.js   au-delà de 300 demandes du titre en cours par minute et par IP : 429 (ELS-90)
 │   ├── not-found.js          route inconnue sous /api (404)
 │   ├── error-handler.js      gestion d'erreurs centrale, branchée en dernier
 │   └── error-handler.test.js
@@ -884,7 +885,7 @@ Le bloc A6 est codé : pendant l'écoute, le lecteur (ELS-25) appelle toutes les
 
 | Route | Middlewares | Réponse |
 | --- | --- | --- |
-| `GET /api/stations/:id/now-playing` | limite par visiteur (120 par minute et par IP, ELS-90), puis `validate` (id : chiffres seulement, entier positif) | 200 `{ stationId, title, readAt }` : `title` « Artiste – Titre » ou `null`, `readAt` heure ISO de la lecture qui a donné ce titre, ou `null` ; 404 station inconnue ou masquée ; 400 identifiant invalide ; 429 plus de 120 demandes en une minute depuis la même adresse IP |
+| `GET /api/stations/:id/now-playing` | limite par visiteur (300 par minute et par IP, ELS-90), puis `validate` (id : chiffres seulement, entier positif) | 200 `{ stationId, title, readAt }` : `title` « Artiste – Titre » ou `null`, `readAt` heure ISO de la lecture qui a donné ce titre, ou `null` ; 404 station inconnue ou masquée ; 400 identifiant invalide ; 429 plus de 300 demandes en une minute depuis la même adresse IP |
 
 ```mermaid
 sequenceDiagram
@@ -942,7 +943,7 @@ sequenceDiagram
 
 - **Seules les stations « oui » sans titre frais** sont demandées (`givesTitles === true`), jamais les « non » ni les « pas encore testées » ; une réponse vide, une erreur ou un 429 n'affichent rien.
 - **Les protections de l'ADR-0010 s'appliquent telles quelles** : une lecture par station toutes les 25 secondes, tous visiteurs confondus ; 10 lectures simultanées sur le serveur, la onzième reçoit la valeur en base.
-- **Une limite par visiteur** : 120 demandes par minute et par adresse IP (`middlewares/now-playing-rate-limit.js`), avant la validation ; l'interface en fait au plus 60 par écran, pour laisser la place au lecteur.
+- **Une limite par visiteur** : 300 demandes par minute et par adresse IP (`middlewares/now-playing-rate-limit.js`), avant la validation ; l'interface en fait au plus 60 par écran : quatre changements de lieu en une minute laissent encore la place au lecteur (les demandes coupées en quittant un écran sont déjà comptées).
 - **Une seule passe par écran**, pas de relecture périodique ; un `AbortController` coupe les demandes quand on quitte l'écran.
 
 ### Documentation de l'API (C12, ELS-29)

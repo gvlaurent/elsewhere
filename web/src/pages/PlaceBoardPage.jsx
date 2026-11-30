@@ -19,7 +19,7 @@ import { LoadError } from '../components/LoadError.jsx'
 import { StationRow } from '../components/StationRow.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { placeEntry } from '../player/entry-list.js'
-import { useLiveTitles } from '../player/use-live-titles.js'
+import { useLiveTitles } from '../hooks/use-live-titles.js'
 import { placeSummary } from '../time/place-summary.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 

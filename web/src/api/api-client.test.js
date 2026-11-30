@@ -17,6 +17,23 @@ function stubFetch(status, body) {
 }
 
 describe('apiRequest', () => {
+  it('une demande annulée (abort) lève l’ApiError de statut 0, que l’appelant qui a annulé ignore (ELS-90)', async () => {
+    const fetchMock = vi.fn(
+      (url, options) =>
+        new Promise((resolve, reject) => {
+          options.signal.addEventListener('abort', () => reject(new DOMException('arrêt', 'AbortError')))
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const controller = new AbortController()
+
+    const request = apiRequest('/stations/7/now-playing', { signal: controller.signal })
+    controller.abort()
+
+    await expect(request).rejects.toMatchObject({ name: 'ApiError', status: 0 })
+    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal)
+  })
+
   it('envoie le corps en JSON sur /api, à la même adresse, avec le cookie', async () => {
     const fetchMock = stubFetch(201, { user: { id: 1 } })
 

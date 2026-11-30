@@ -144,7 +144,7 @@ function askFrom(url, ip) {
   return fetch(url('/api/stations/7/now-playing'), { headers: { 'X-Forwarded-For': ip } });
 }
 
-test('now-playing : 120 demandes par minute passent pour un même visiteur, la 121e reçoit 429 dans le format commun', async (t) => {
+test('now-playing : 300 demandes par minute passent pour un même visiteur, la 301e reçoit 429 dans le format commun', async (t) => {
   const { url, calls } = await startRateLimitedApi(t);
 
   for (let n = 1; n <= NOW_PLAYING_MAX_PER_MINUTE; n += 1) {
@@ -154,13 +154,13 @@ test('now-playing : 120 demandes par minute passent pour un même visiteur, la 1
   }
   const refused = await askFrom(url, '203.0.113.7');
 
-  assert.equal(NOW_PLAYING_MAX_PER_MINUTE, 120);
+  assert.equal(NOW_PLAYING_MAX_PER_MINUTE, 300);
   assert.equal(refused.status, 429);
   assert.deepEqual(await refused.json(), {
     error: { message: 'Trop de demandes de titres. Réessaie dans une minute.', details: [] },
   });
   // Les en-têtes normalisés disent la règle au navigateur (format IETF).
-  assert.match(refused.headers.get('ratelimit-policy'), /q=120; w=60/);
+  assert.match(refused.headers.get('ratelimit-policy'), /q=300; w=60/);
   // La demande refusée n'a pas atteint le service : aucun flux ouvert.
   assert.equal(calls.count, NOW_PLAYING_MAX_PER_MINUTE);
 });

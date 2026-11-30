@@ -127,7 +127,7 @@ Ce que le script ne vérifie pas : le son réel d'une radio, l'inscription et la
 curl -s -D - -o /dev/null https://elsewhere-web-ifej.onrender.com/api/stations/<id>/now-playing | grep -i '^ratelimit:'
 ```
 
-Le compte restant (`r=`) doit baisser de 1 à chaque appel depuis le même poste, et repartir de 120 depuis un autre réseau (un téléphone en 4G, par exemple). Si deux réseaux différents partagent le même compte, tous les visiteurs partagent un seul compteur : la limite est à revoir avant la démonstration.
+Le compte restant (`r=`) doit baisser de 1 à chaque appel depuis le même poste, et repartir de 300 depuis un autre réseau (un téléphone en 4G, par exemple). Si deux réseaux différents partagent le même compte, tous les visiteurs partagent un seul compteur : la limite est à revoir avant la démonstration.
 
 ## 8. L'offre de Render et la mise en veille
 

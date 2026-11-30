@@ -25,7 +25,8 @@ export class ApiError extends Error {
 // Appelle l'API. Reçoit le chemin sous /api (par exemple '/auth/login') et,
 // en option, { method, body, signal } ; body est un objet, envoyé en JSON ;
 // signal (AbortController) permet d'abandonner la demande. Une demande
-// abandonnée lève l'ApiError du réseau coupé (statut 0).
+// abandonnée lève l'ApiError du réseau coupé (statut 0) : l'appelant qui a
+// annulé doit l'ignorer.
 // Renvoie les données JSON de la réponse, ou null pour une réponse vide
 // (204). Lève une ApiError pour toute réponse d'erreur ou panne de réseau.
 export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
@@ -42,8 +43,11 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
       signal,
     })
   } catch {
-    // fetch n'échoue que si la requête n'a pas pu partir ou n'a reçu
-    // aucune réponse : réseau coupé, serveur injoignable.
+    // fetch échoue si la requête n'a pas pu partir ou n'a reçu aucune
+    // réponse (réseau coupé, serveur injoignable), et aussi quand elle est
+    // annulée par son signal (abort(), quand on quitte un écran, ELS-90).
+    // Dans ce dernier cas, l'ApiError de statut 0 n'est montrée nulle part :
+    // seul use-live-titles.js annule, et il ignore toute erreur.
     throw new ApiError(0, 'Impossible de joindre Elsewhere. Vérifiez votre connexion, puis réessayez.')
   }
 

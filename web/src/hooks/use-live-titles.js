@@ -23,10 +23,13 @@ import { getNowPlaying } from '../api/stations-api.js'
 // lu, sans attendre les autres.
 export const MAX_PARALLEL_TITLE_REQUESTS = 4
 
-// Titres demandés au plus par passe, les premiers dans l'ordre de l'écran :
-// la moitié de la limite de l'API (120 demandes par minute et par visiteur),
-// pour qu'un thème très fourni laisse toujours au lecteur de quoi relire
-// son titre toutes les 30 secondes.
+// Titres demandés au plus par passe, les premiers dans l'ordre de l'écran.
+// Lien avec l'API : elle permet 300 demandes du titre en cours par minute
+// et par adresse IP (NOW_PLAYING_MAX_PER_MINUTE, dans
+// api/src/middlewares/now-playing-rate-limit.js). Une demande coupée en
+// quittant l'écran a déjà été comptée par le serveur : avec 60 par écran,
+// on peut changer quatre fois de lieu en une minute et le lecteur garde de
+// quoi relire son titre toutes les 30 secondes.
 export const MAX_TITLES_PER_PASS = 60
 
 // Reçoit la liste des stations affichées, telle que l'API la renvoie

@@ -51,7 +51,7 @@ import { PixelDice, PixelFlag } from '../components/PixelArt.jsx'
 import { PlacesMap } from '../components/PlacesMap.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { placeEntry } from '../player/entry-list.js'
-import { useLiveTitles } from '../player/use-live-titles.js'
+import { useLiveTitles } from '../hooks/use-live-titles.js'
 import { usePlayer } from '../player/player-context.js'
 
 // La clé de chargement du tableau du direct : le lieu et le thème du

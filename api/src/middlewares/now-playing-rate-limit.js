@@ -13,11 +13,16 @@ import { HttpError } from '../errors/http-error.js';
 
 const WINDOW_MS = 60 * 1000; // une minute
 
-// Demandes permises par minute et par adresse IP. Assez pour ouvrir un lieu
-// riche (l'interface demande au plus 60 titres par écran, use-live-titles.js)
-// et écouter en même temps (une demande toutes les 30 s), trop peu pour
-// épuiser le serveur. Exporté pour que les tests vérifient la valeur.
-export const NOW_PLAYING_MAX_PER_MINUTE = 120;
+// Demandes permises par minute et par adresse IP. Lien avec l'interface :
+// un écran demande au plus 60 titres (MAX_TITLES_PER_PASS, dans
+// web/src/hooks/use-live-titles.js). Une demande coupée en quittant
+// l'écran a déjà été comptée ici : 300 laisse passer quatre changements de
+// lieu complets en une minute, plus le lecteur (une demande toutes les
+// 30 s), et des visiteurs qui partagent une adresse (wifi d'école, de
+// café). C'est une protection contre un script ; le plafond de 10 lectures
+// simultanées du service reste la vraie barrière (ADR-0010, ADR-0023).
+// Exporté pour que les tests vérifient la valeur.
+export const NOW_PLAYING_MAX_PER_MINUTE = 300;
 
 // Fabrique le limiteur. Ne reçoit rien ; renvoie un middleware Express.
 // Chaque appel crée un compteur neuf, en mémoire : chaque application en

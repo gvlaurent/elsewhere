@@ -174,6 +174,28 @@ describe('useLiveTitles', () => {
     expect(askedIds(fetchMock)).toEqual([1, 1, 2])
   })
 
+  it('une demande annulée en changeant de lieu ne s’affiche jamais, ni comme titre ni comme erreur', async () => {
+    const { pending } = controlledFetch()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const dakar = [station(1, true)]
+    const lagos = [station(2, false)]
+    const { result, rerender } = renderHook(({ stations }) => useLiveTitles(stations), {
+      initialProps: { stations: dakar },
+    })
+    await act(async () => {})
+
+    // On quitte Dakar pendant que son titre est demandé.
+    rerender({ stations: lagos })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(pending[0].signal.aborted).toBe(true)
+    expect(result.current).toBe(lagos)
+    expect(consoleError).not.toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+
   it('sans liste, ne demande rien et renvoie null', async () => {
     const { fetchMock } = controlledFetch()
 

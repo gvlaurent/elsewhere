@@ -33,7 +33,8 @@ export async function listThemes(db) {
 // - stations : [{ id, name, streamUrl, homepageUrl, placeName, countryCode,
 //   countryName, timezone, givesTitles, title }], title valant null quand
 //   il est « indisponible » ; givesTitles (true, false ou null, ELS-89) dit
-//   à l'interface quelles stations relire à l'ouverture (ELS-90) ; countryCode sert au drapeau de la station (ELS-78) ;
+//   à l'interface quelles stations relire à l'ouverture (ELS-90) ;
+//   countryCode sert au drapeau de la station (ELS-78) ;
 //   le fuseau du lieu sert au lecteur, qui affiche l'heure locale (ELS-25) ;
 // - neighbor : { slug, name, stationCount } si le thème n'a aucune station
 //   et qu'un thème de sa chaîne de voisins en a, sinon null.
