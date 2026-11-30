@@ -490,7 +490,7 @@ api/src/
 │   ├── require-auth.js       session valide exigée, sinon 401 ; range le membre dans req.user
 │   ├── login-rate-limit.js   au-delà de 10 échecs de connexion par e-mail en 15 min : 429
 │   ├── now-playing-rate-limit.js   au-delà de 300 demandes du titre en cours par minute et par IP : 429 (ELS-90)
-│   ├── log-proxy-hops.js     diagnostic coupé par défaut (LOG_PROXY_HOPS) : note le nombre d'adresses de X-Forwarded-For, jamais les adresses (ELS-93)
+│   ├── log-proxy-hops.js     diagnostic coupé par défaut (LOG_PROXY_HOPS) : pour les demandes marquées ?relais=<étiquette>, note l'étiquette et le nombre d'adresses de X-Forwarded-For, jamais les adresses, 20 lignes au plus (ELS-93)
 │   ├── log-proxy-hops.test.js
 │   ├── not-found.js          route inconnue sous /api (404)
 │   ├── error-handler.js      gestion d'erreurs centrale, branchée en dernier

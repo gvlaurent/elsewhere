@@ -68,7 +68,7 @@ Les valeurs ne sont **jamais** écrites dans le dépôt ni dans ce document : se
 | `NODE_VERSION` | API et interface | `render.yaml` | Version de Node utilisée par Render pour construire et lancer. |
 | `PORT` | API | Posée par Render ; `api/.env` en local | Port d'écoute de l'API (3000 par défaut en local). |
 | `TRUST_PROXY_HOPS` | API | Tableau de bord de Render (à régler après la mesure, section 7) ; `api/.env` en local (0) | Nombre de relais de Render dont l'API croit l'en-tête `X-Forwarded-For`, pour trouver l'adresse du visiteur (ELS-93, [ADR-0025](adr/0025-adresse-du-visiteur-derriere-les-relais-de-render.md)). Entier de 0 à 5, 0 par défaut (aucun relais cru) ; une valeur invalide arrête l'API au démarrage. Pas un secret. |
-| `LOG_PROXY_HOPS` | API | Tableau de bord de Render, le temps de la mesure seulement | Diagnostic : `true` écrit dans le journal le **nombre** d'adresses de `X-Forwarded-For`, jamais les adresses. `false` par défaut. |
+| `LOG_PROXY_HOPS` | API | Tableau de bord de Render, le temps de la mesure seulement | Diagnostic : `true` écrit dans le journal, pour les seules demandes marquées `?relais=<étiquette>`, l'étiquette et le **nombre** d'adresses de `X-Forwarded-For`, jamais les adresses (section 7). `false` par défaut ; à retirer après la mesure. |
 | `API_PROXY_TARGET` | Interface, développement et tests seulement | `e2e/playwright.config.js` | Où Vite relaie `/api` en local ; inutile en ligne (c'est la réécriture de Render). |
 
 L'application ne lit pas `NODE_ENV` : aucune règle de sécurité ne dépend du mode de Node (le cookie de session reste `Secure` partout, testé par `api/src/config/session.test.js`).
@@ -125,18 +125,33 @@ Ce que le script ne vérifie pas : le son réel d'une radio, l'inscription et la
 
 **La limite par visiteur du titre en cours et les relais de Render** (ELS-90, puis ELS-93 ; [ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md), [ADR-0025](adr/0025-adresse-du-visiteur-derriere-les-relais-de-render.md)). L'API compte les demandes de `GET /api/stations/<id>/now-playing` par adresse IP. Derrière Render, elle lit cette adresse dans `X-Forwarded-For`, en ne croyant que les `TRUST_PROXY_HOPS` dernières entrées, écrites par les relais de Render : ce qu'un client écrit lui-même au début de l'en-tête n'est jamais lu.
 
-*Mesurer le nombre de relais, une fois* (après la fusion d'ELS-93, ou si Render change son réseau), par le coordinateur avec l'accord de Gabriel, quand personne d'autre n'utilise la préproduction :
+*Mesurer le nombre de relais, une fois* (après la fusion d'ELS-93, ou si Render change son réseau), par le coordinateur avec l'accord de Gabriel. **Ce déroulé est la seule source** : l'ADR-0025 et la PR d'ELS-93 y renvoient.
 
-1. Render → service `elsewhere-api` → *Environment* : ajouter `LOG_PROXY_HOPS` = `true` (avant la fusion : la version en ligne l'ignore ; après, Render redémarre l'API).
-2. Une demande par le site statique, **sans** en-tête ajouté :
+Le diagnostic `LOG_PROXY_HOPS` ne note que les demandes marquées d'un repère `?relais=<étiquette>` (lettres minuscules, 12 au plus) : le contrôle de santé de Render et les vrais visiteurs n'en ont pas, et chaque ligne dit de quel chemin elle vient. Il note l'étiquette et le nombre d'entrées de `X-Forwarded-For`, jamais une adresse, 20 lignes au plus depuis le démarrage.
+
+1. Render → service `elsewhere-api` → *Environment* : ajouter `LOG_PROXY_HOPS` = `true`, puis enregistrer. Render redémarre l'API (avant la fusion d'ELS-93, la version en ligne ignore la variable : on peut la poser d'avance).
+2. Depuis un poste, **sans** ajouter d'en-tête, une demande par chaque chemin :
 
    ```bash
-   curl -s -o /dev/null https://elsewhere-web-ifej.onrender.com/api/health
+   curl -s -o /dev/null -w '%{http_code}\n' 'https://elsewhere-web-ifej.onrender.com/api/health?relais=site'
+   curl -s -o /dev/null -w '%{http_code}\n' 'https://elsewhere-api-ypk5.onrender.com/api/health?relais=direct'
    ```
 
-   Dans *Logs*, une ligne `[relais] X-Forwarded-For : N adresse(s) reçue(s) par l'API` apparaît : N est le nombre du chemin par le site statique.
-3. Une demande directe à l'API : `curl -s -o /dev/null https://elsewhere-api-ypk5.onrender.com/api/health`. Une seconde ligne n'apparaît que si son nombre est différent.
-4. Régler `TRUST_PROXY_HOPS` = le nombre du **site statique** (étape 2), puis supprimer `LOG_PROXY_HOPS`. Noter les deux nombres dans l'ADR-0025.
+   Chacune doit afficher `200` (la première peut attendre le réveil de l'API, jusqu'à une minute).
+3. Render → `elsewhere-api` → *Logs* : lire les deux lignes
+
+   ```
+   [relais] site : X-Forwarded-For contient N adresse(s)
+   [relais] direct : X-Forwarded-For contient M adresse(s)
+   ```
+
+   Aucune ligne `[relais]` : le diagnostic n'est pas actif (étape 1), ou la version en ligne est antérieure à ELS-93.
+4. Régler `TRUST_PROXY_HOPS` = **N, le nombre du site statique** : c'est le chemin de l'interface.
+   - **Si M = N** : les deux chemins sont couverts, aucune limite connue.
+   - **Si M < N** : un script qui appelle l'API directement peut encore choisir son adresse en écrivant N − M fausses entrées de plus. Écrire cette limite connue, avec N et M, dans l'ADR-0025 ; le plafond de 10 lectures simultanées du service (ADR-0010) reste la vraie barrière.
+   - **Si M > N** : en direct, l'adresse lue est celle d'un relais, et tous les appels directs partagent un compteur. Sans effet sur l'interface ; l'écrire aussi dans l'ADR-0025.
+5. **Retirer `LOG_PROXY_HOPS`** (supprimer la variable sur Render), dans le même enregistrement que l'étape 4. Render redémarre l'API.
+6. Faire la vérification de la limite ci-dessous, puis noter N et M dans l'ADR-0025 (le nombre n'est pas un secret : il pourra s'écrire dans `render.yaml`, `value: "N"`).
 
 Tant que `TRUST_PROXY_HOPS` n'est pas réglé, tous les visiteurs partagent un seul compteur de 300 par minute, et les journaux de Render montrent `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR` : à régler avant toute démonstration.
 

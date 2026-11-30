@@ -64,20 +64,14 @@ Fermer le chemin direct n'est pas possible sur l'offre de Render utilisée : un 
 
 ### 4. Un diagnostic, coupé par défaut, pour mesurer le nombre : `LOG_PROXY_HOPS`
 
-Le nombre de relais ne se mesure que dans l'API. `LOG_PROXY_HOPS=true` branche `middlewares/log-proxy-hops.js`, qui écrit dans le journal, **une fois par nombre différent**, combien d'adresses contient `X-Forwarded-For` en arrivant à l'API : `[relais] X-Forwarded-For : 2 adresse(s) reçue(s) par l'API`.
+Le nombre de relais ne se mesure que dans l'API. `LOG_PROXY_HOPS=true` branche `middlewares/log-proxy-hops.js`, qui ne note que les demandes marquées d'un repère `?relais=<étiquette>` (lettres minuscules, 12 au plus ; toute autre valeur est ignorée) : `[relais] site : X-Forwarded-For contient 2 adresse(s)`.
 
-- **Aucune donnée personnelle** : jamais une adresse, seulement le nombre. Un test le vérifie.
+- **Un repère, pour lire sans se tromper** : le contrôle de santé de Render (`/api/health`) et les vrais visiteurs n'en ont pas ; une demande marquée `?relais=site` par le site statique et une `?relais=direct` en direct donnent deux lignes qui disent chacune leur chemin.
+- **Aucune donnée personnelle** : l'étiquette et le nombre, jamais une adresse. L'étiquette, faite de lettres seulement, ne peut écrire dans le journal ni adresse ni fausse ligne. Un test le vérifie.
 - On compte les entrées de l'en-tête plutôt que `req.ips` : `req.ips` ne garde que les relais déjà crus, il dépend donc du réglage qu'on cherche à mesurer.
-- Dix nombres différents au plus sont notés : un client qui varierait la longueur de l'en-tête ne remplit pas le journal.
+- **20 lignes au plus** depuis le démarrage : n'importe qui peut ajouter le repère, il ne peut pas remplir le journal.
 
-**Déroulé de la mesure, par le coordinateur, avec l'accord de Gabriel** (aussi dans `docs/mise-en-production.md`, section 7) :
-
-1. Avant la fusion, dans le tableau de bord de Render, service `elsewhere-api` → *Environment* : ajouter `LOG_PROXY_HOPS` = `true`. La version en ligne l'ignore.
-2. Fusionner : Render déploie. `TRUST_PROXY_HOPS` n'étant pas réglé, tous les visiteurs partagent un compteur de 300 par minute jusqu'à l'étape 4 : sans gêne en préproduction, où Gabriel est seul.
-3. Faire **une** demande par le site statique, **sans** en-tête inventé : `curl -s -o /dev/null https://elsewhere-web-ifej.onrender.com/api/health`, puis lire dans *Logs* la ligne `[relais] …` : son nombre est N site. Puis une demande directe à `https://elsewhere-api-ypk5.onrender.com/api/health` : une seconde ligne apparaît si le nombre est différent (N direct) ; aucune ligne nouvelle s'il est égal.
-4. Régler `TRUST_PROXY_HOPS` = N site, et retirer `LOG_PROXY_HOPS`. Render redémarre l'API.
-5. Vérifier (section 7 de `docs/mise-en-production.md`) : un `X-Forwarded-For` inventé ne fait plus repartir le compteur à 299.
-6. Noter N site et N direct dans cet ADR (statut mis à jour). Le nombre n'est pas un secret : il peut ensuite s'écrire dans `render.yaml` (`value: "N"`), pour que l'hébergement reste décrit dans le dépôt.
+**Le déroulé de la mesure** (commandes exactes des deux chemins, que faire si les deux nombres diffèrent, retrait de `LOG_PROXY_HOPS`) est dans [`docs/mise-en-production.md`, section 7](../mise-en-production.md#7-vérifier-la-version-en-ligne-après-chaque-mise-en-ligne) : c'est la seule source. Les nombres mesurés seront notés ici, avec le statut mis à jour.
 
 ## Options écartées
 
