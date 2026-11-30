@@ -380,6 +380,58 @@ a {
   list-style: none;
 }
 
+/* Recherche d'un lieu, sur téléphone (ELS-92). Le champ reprend les
+   champs des formulaires (contour 5,2:1, coins arrondis) ; une loupe en
+   pixels n'ajouterait rien, l'étiquette visible dit à quoi il sert. */
+.place-search {
+  margin-bottom: 16px;
+}
+
+.place-search__box {
+  position: relative;
+}
+
+/* Place à droite pour la croix, qui ne recouvre jamais le texte tapé. */
+.place-search__input {
+  padding-right: 52px;
+  box-shadow: var(--ombre-carte);
+}
+
+/* Le navigateur dessine sa propre croix dans un champ « search » : on la
+   retire, pour n'avoir qu'un bouton d'effacement, étiqueté. */
+.place-search__input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* La croix : zone tactile de 44 px, centrée dans la hauteur du champ. */
+.place-search__clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rayon-pilule);
+  background: none;
+  color: var(--primaire);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.place-search__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.place-search__empty .note {
+  margin: 0;
+}
+
 .place-card,
 .station-row {
   display: flex;

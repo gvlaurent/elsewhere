@@ -24,6 +24,8 @@ const ICONS = {
   ),
   logout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4m-4-4h10" />,
   chevron: <path d="m9 6 6 6-6 6" />,
+  // Une croix : vider le champ de recherche des lieux (ELS-92).
+  close: <path d="M6 6l12 12M18 6 6 18" />,
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />

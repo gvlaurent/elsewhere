@@ -5,14 +5,18 @@
 //
 // Avec la capitale de chaque pays (ELS-70, ADR-0019), la liste compte
 // environ 200 lieux, triés par pays en français par l'API : on y cherche
-// d'abord son pays. La recherche d'un lieu de la maquette n'est pas codée
-// (hors périmètre jusqu'au 14 décembre). Rien n'est trié ni filtré ici :
-// la page affiche la liste telle quelle, sans calcul lourd.
+// d'abord son pays. Pour ne pas faire défiler toute la liste, un champ
+// « Chercher un lieu » la filtre à chaque lettre, sur le nom du lieu et
+// celui du pays en français (ELS-92, maquette 01, story A1 d'Aminata). Le
+// filtre se fait dans le navigateur, sur la liste déjà reçue : aucune
+// nouvelle demande à l'API (comparaison dans places/match-place.js). Rien
+// n'est trié ici : la page garde l'ordre de l'API.
 //
 // Sur ordinateur (64rem de large et plus, ELS-80, ADR-0017), la page prend
 // une autre forme, dans PlacesDesktop.jsx : la carte du monde avec un point
 // par case qui a des lieux, et des menus « Lieu » et « Radio » à la place
-// de la liste. Sur téléphone, rien ne change.
+// de la liste. La recherche n'y est pas : elle ne vise que le téléphone.
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
 import { Icon } from '../components/Icon.jsx'
@@ -20,6 +24,7 @@ import { LoadError } from '../components/LoadError.jsx'
 import { PixelFlag, WaveLogo, WorldMap } from '../components/PixelArt.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { useDesktop } from '../hooks/use-desktop.js'
+import { filterPlaces } from '../places/match-place.js'
 import { placeSummary } from '../time/place-summary.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 import { PlacesDesktop } from './PlacesDesktop.jsx'
@@ -57,44 +62,115 @@ export function PlacesPage() {
   )
 }
 
-// Reçoit la liste des lieux reçue de l'API ; renvoie leurs cartes, ou un
-// message honnête s'il n'y en a aucun. L'heure locale de chaque lieu est
-// recalculée à chaque nouvelle minute.
+// Reçoit la liste des lieux reçue de l'API ; renvoie le champ de
+// recherche puis les cartes des lieux qui correspondent, ou un message
+// honnête s'il n'y a aucun lieu (et alors pas de champ). L'heure locale de
+// chaque lieu est recalculée à chaque nouvelle minute.
 function PlaceList({ places }) {
   const now = useCurrentMinute()
+  const [query, setQuery] = useState('')
+  // Le champ, pour lui rendre le focus quand on le vide par un bouton :
+  // le bouton disparaît, le clavier reste ainsi au bon endroit.
+  const searchRef = useRef(null)
 
   if (places.length === 0) {
     return <p className="note">Aucun lieu n'a de radio en direct pour l'instant.</p>
   }
 
+  const shown = filterPlaces(places, query)
+
+  // Vide le champ en un geste (croix du champ, ou bouton « Voir tous les
+  // lieux » quand rien ne correspond), puis remet le focus dans le champ.
+  function clearSearch() {
+    setQuery('')
+    searchRef.current.focus()
+  }
+
   return (
     <>
-      <ul className="card-list" aria-labelledby="places-title">
-        {places.map((place) => (
-          <li key={place.id}>
-            <Link to={`/lieux/${place.id}`} className="place-card">
-              {/* Le drapeau en pixels du pays (ELS-78), décoratif : le nom
-                  du lieu et du pays suit. */}
-              <span className="place-card__badge">
-                <PixelFlag countryCode={place.countryCode} size={30} />
-              </span>
-              <span className="place-card__text">
-                <span className="place-card__name">
-                  {place.name}, {place.countryName}
+      {/* role="search" signale un repère de recherche aux lecteurs d'écran. */}
+      <div className="place-search" role="search">
+        <label className="field-label" htmlFor="place-search">
+          Chercher un lieu
+        </label>
+        <div className="place-search__box">
+          <input
+            ref={searchRef}
+            id="place-search"
+            className="field-input place-search__input"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Ville ou pays, par exemple Dakar"
+            autoComplete="off"
+            // Pas de correction automatique sur un nom de ville étranger.
+            autoCorrect="off"
+            spellCheck={false}
+            // Le compteur annoncé est lu avec le champ.
+            aria-describedby="places-count"
+          />
+          {query !== '' && (
+            <button type="button" className="place-search__clear" onClick={clearSearch} aria-label="Effacer la recherche">
+              <Icon name="close" />
+            </button>
+          )}
+        </div>
+        {/* Zone annoncée (RGAA 7.5) : le lecteur d'écran lit le nombre de
+            résultats quand il change, sans interrompre l'auditeur
+            (polite ; role="status" dit la même chose aux lecteurs plus
+            anciens). Elle existe dès l'affichage, vide tant que le champ
+            l'est : une zone ajoutée en même temps que son texte n'est pas
+            toujours lue. */}
+        <p id="places-count" className="visually-hidden" role="status" aria-live="polite">
+          {query.trim() === '' ? '' : resultCount(shown.length)}
+        </p>
+      </div>
+      {shown.length === 0 ? (
+        <div className="place-search__empty">
+          <p className="note">
+            <Icon name="info" />
+            Aucun lieu ne correspond à « {query.trim()} ».
+          </p>
+          <button type="button" className="button-secondary" onClick={clearSearch}>
+            Voir tous les lieux
+          </button>
+        </div>
+      ) : (
+        <ul className="card-list" aria-labelledby="places-title">
+          {shown.map((place) => (
+            <li key={place.id}>
+              <Link to={`/lieux/${place.id}`} className="place-card">
+                {/* Le drapeau en pixels du pays (ELS-78), décoratif : le nom
+                    du lieu et du pays suit. */}
+                <span className="place-card__badge">
+                  <PixelFlag countryCode={place.countryCode} size={30} />
                 </span>
-                <span className="place-card__meta">
-                  {placeSummary(place, now)}
+                <span className="place-card__text">
+                  <span className="place-card__name">
+                    {place.name}, {place.countryName}
+                  </span>
+                  <span className="place-card__meta">
+                    {placeSummary(place, now)}
+                  </span>
                 </span>
-              </span>
-              <Icon name="chevron" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <Icon name="chevron" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="note">
         <Icon name="info" />
         Heure locale de chaque lieu. Lieux choisis par les curateurs.
       </p>
     </>
   )
+}
+
+// Pourquoi : le compteur annoncé s'accorde au nombre. Reçoit le nombre de
+// lieux trouvés ; renvoie la phrase lue par le lecteur d'écran.
+function resultCount(count) {
+  if (count === 0) return 'Aucun lieu trouvé'
+  if (count === 1) return '1 lieu trouvé'
+  return `${count} lieux trouvés`
 }
