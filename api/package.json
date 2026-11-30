@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
-    "test": "node --env-file-if-exists=.env --test",
+    "test": "node --env-file-if-exists=.env --test --test-concurrency=3",
     "lint": "eslint .",
     "db:migrate": "node --env-file-if-exists=.env src/db/migrate.js",
     "stations:import": "node --env-file-if-exists=.env src/commands/import-stations.js"
