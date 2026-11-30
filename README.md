@@ -17,6 +17,7 @@ Built, tested and deployed to preproduction from `main` (<https://elsewhere-web-
 
 - **Places**: the capital of 194 countries (from Natural Earth; the cases left out, such as Palestine and Nauru, are listed in [ADR-0019](docs/adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)) plus six hand-picked places (Dakar, Lagos, Accra, Bogotá, Istanbul, Lisbon): 196 places, sorted by country, each with its local time and its number of live stations. Only places with at least one live station are shown (138 of 196 in a test import on 29 November 2026). On a phone, a search field filters the list as you type, by place or country name in French, ignoring accents and capitals ("dak" or "senegal" finds Dakar; ELS-92). On a computer, each place is a small dot on a pixel world map, the chosen place sends out animated waves, and you choose a place and a station from two menus.
 - **Live board** of a place: each station with what it is playing now, shown only if the title was read less than 5 minutes ago, otherwise "title unavailable".
+- **Stations that give their titles** (behind the scenes): the station import reads each station's stream once, and again every 30 days, and records whether it gives a real "Artist – Title" (ELS-89). Nothing changes on screen yet: this prepares showing titles as soon as a place opens (ELS-90).
 - **Themes**: a closed list of 11 music themes (highlife, cumbia, fado…), the stations of each theme, and a neighbor theme when one is empty.
 - **Player**: plays a station straight from its stream, moves to the next station of the place or theme you came from, explains a broken stream, and shows the station on the phone's lock screen.
 - **Surprise me**, on a computer: the API picks a place that has live stations, then one of its stations; the draw is fetched ahead, so the sound starts during the click.
@@ -76,10 +77,12 @@ flowchart LR
         SI --> RC["Radio Browser client<br/>(DNS servers, timeout,<br/>3 countries at a time,<br/>waits when asked, ELS-70)"]:::code
         C --> T71a["Now-playing service: read<br/>while you listen, at most every 25 s,<br/>strict title classification (ELS-71)"]:::code --> D
         T71a --> T71b["ICY client<br/>(HTTPS, 5 s, 64 KB max)"]:::code
+        I -- "after the import" --> T89r["Title check service (ELS-89):<br/>each station read once every<br/>30 days, 10 at a time;<br/>gives titles: yes / no"]:::code --> D
+        T89r --> T71b
         O29a["API docs (ELS-29): openapi.yaml,<br/>read-only Swagger UI at /api/docs/,<br/>checked against the routes by tests"]:::code
         R -- "serves the docs" --> O29a
     end
-    DB[("PostgreSQL on Supabase<br/>9 tables + sessions;<br/>places with an optional<br/>position (ELS-80)")]:::code
+    DB[("PostgreSQL on Supabase<br/>9 tables + sessions;<br/>places with an optional<br/>position (ELS-80); stations<br/>that give titles (ELS-89)")]:::code
     RS["Station streams<br/>(audio + ICY metadata)"]:::externe
     RB["Radio Browser<br/>directory"]:::externe
 
@@ -102,9 +105,9 @@ flowchart LR
 Green blocks are built, blue ones are decided but not built yet. Built so far:
 
 - **Layers** in place, with `GET /api/health`.
-- **Database**: 9 application tables plus sessions, in four SQL migrations; the fourth adds each place's optional position (latitude, longitude), which places its dot on the map (ELS-80, ELS-70).
+- **Database**: 9 application tables plus sessions, in five SQL migrations; the fourth adds each place's optional position (latitude, longitude), which places its dot on the map (ELS-80, ELS-70); the fifth records whether each station's stream gives its titles (ELS-89).
 - **Accounts**: sign-up, log-in and log-out, with Argon2id password hashes and server-side sessions in an HttpOnly cookie.
-- **Station import** from Radio Browser, which keeps only HTTPS streams, for 196 places: six hand-picked ones and the capital of every country (ELS-70). Three countries are fetched at a time, the client waits when the directory asks it to (`Retry-After`), and the report starts with a summary: countries requested, places with at least one station, stations kept.
+- **Station import** from Radio Browser, which keeps only HTTPS streams, for 196 places: six hand-picked ones and the capital of every country (ELS-70). Three countries are fetched at a time, the client waits when the directory asks it to (`Retry-After`), and the report starts with a summary: countries requested, places with at least one station, stations kept. After the import, the same command reads each station's stream once to learn whether it gives its titles (yes, no, not tested yet), with the strict classification below, 10 streams at a time, and checks it again after 30 days; the report counts those stations, in total and for the six hand-picked places (ELS-89, [ADR-0022](docs/adr/0022-test-des-titres-a-l-import.md), in French; an exception to the feature freeze, preparing titles shown as soon as a place opens). The first run takes about 20 minutes; `--sans-test-des-titres` skips the check.
 - **Moments API**: keep, list and delete your own moments; the title is kept only if read less than 5 minutes ago, and the local time is computed from the place's time zone.
 - **Interface base**: navigation, a mobile-first layout with a desktop version from 1024 px (side menu, two columns, play bar at the bottom), the sign-up screen with its unticked consent box, the log-in and account screens.
 - **Places and live board**, public: each place's local time, sorted by country name in French; the live board shows a station's title only if it was read less than 5 minutes ago, otherwise "title unavailable". On a computer, the places page is the world map with one dot per grid cell that has places (dots never overlap; the chosen place and the hovered dot send out animated waves, without an antenna mast since ELS-83), a place menu (the keyboard path: map dots are out of the tab order), a station menu, "Listen" and "Surprise me", which plays a draw from `GET /api/places/random` (ELS-80, ELS-70, [ADR-0019](docs/adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md), in French).

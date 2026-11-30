@@ -1,9 +1,20 @@
 // Rôle : petit outil des services qui limite le nombre de tâches
 // asynchrones lancées en même temps ; les suivantes attendent leur tour,
 // comme une file à un guichet. Il sert au hachage des mots de passe
-// (password-hashing.js), qui réserve beaucoup de mémoire à chaque calcul.
+// (password-hashing.js), qui réserve beaucoup de mémoire à chaque calcul,
+// et au test des titres à l'import (titles-check-service.js, ELS-89), qui
+// lit les flux des stations dix à la fois.
 // Une variante sans file, limitConcurrencyOrSkip, refuse tout de suite la
 // tâche de trop : elle borne les lectures de flux du titre en cours (ELS-71).
+
+// Nombre maximal de lectures de flux de stations en même temps, partagé par
+// le titre en cours (now-playing-service.js, ELS-71) et le test des titres
+// (titles-check-service.js, ELS-89). Une lecture dure 5 s au plus et lit
+// 64 Ko au plus (icy-client.js) : 10 lectures tiennent sans peine dans la
+// petite machine gratuite de Render. Chaque service a son propre limiteur :
+// les deux plafonds s'additionnent s'ils tournent sur la même machine
+// (à régler avec la tâche de chaque nuit, ELS-37 ; ADR-0022).
+export const MAX_CONCURRENT_STREAM_READS = 10;
 
 // Fabrique un limiteur. Reçoit le nombre maximal de tâches simultanées.
 // Renvoie une fonction run(task) : task est une fonction asynchrone ; run

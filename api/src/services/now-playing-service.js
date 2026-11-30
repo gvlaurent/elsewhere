@@ -29,17 +29,16 @@ import { HttpError } from '../errors/http-error.js';
 import { findStationForNowPlaying, saveStationTitle } from '../repositories/stations-repository.js';
 import { classifyTitle } from './title-classifier.js';
 import { freshTitle } from './fresh-title.js';
-import { limitConcurrencyOrSkip } from './limit-concurrency.js';
+import { limitConcurrencyOrSkip, MAX_CONCURRENT_STREAM_READS } from './limit-concurrency.js';
 
 // Délai pendant lequel une station relue ne l'est pas de nouveau. Un peu
 // moins que les 30 s entre deux appels du lecteur : un auditeur seul
 // déclenche bien une lecture à chaque appel.
 export const RECHECK_AFTER_MS = 25_000;
 
-// Nombre maximal de lectures de flux en même temps sur tout le serveur.
-// Une lecture dure 5 s au plus et lit 64 Ko au plus (icy-client.js) : 10
-// lectures tiennent sans peine dans la petite machine gratuite de Render.
-export const MAX_CONCURRENT_READS = 10;
+// Nombre maximal de lectures de flux en même temps pour le titre en cours,
+// sur tout le serveur : la valeur commune de limit-concurrency.js.
+export const MAX_CONCURRENT_READS = MAX_CONCURRENT_STREAM_READS;
 
 const defaultRepositories = { findStationForNowPlaying, saveStationTitle };
 

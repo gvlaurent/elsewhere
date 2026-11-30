@@ -2,7 +2,7 @@
 
 État au 29 novembre 2026 (ELS-80, puis ELS-70 : la capitale de chaque pays, sans changement de table). Ce document décrit la base PostgreSQL d'Elsewhere, du modèle conceptuel au script SQL. Il suit l'arbitrage du 11 novembre (ELS-63, `docs/prd.md` section 7) : **9 tables** pour le métier, dont deux liaisons plusieurs à plusieurs, plus une table technique, `sessions` (ELS-17).
 
-Les scripts qui créent la base sont [`001_initial_schema.sql`](../api/src/db/migrations/001_initial_schema.sql) (les 9 tables) et [`002_sessions.sql`](../api/src/db/migrations/002_sessions.sql) (les sessions), dans `api/src/db/migrations/`. [`003_themes.sql`](../api/src/db/migrations/003_themes.sql) remplit la liste fermée des 11 thèmes (ELS-24). [`004_place_positions.sql`](../api/src/db/migrations/004_place_positions.sql) ajoute la position des lieux, latitude et longitude, et la remplit pour les six lieux de départ (ELS-80, [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md)). En cas d'écart, ce sont eux qui font foi, et ce document est corrigé.
+Les scripts qui créent la base sont [`001_initial_schema.sql`](../api/src/db/migrations/001_initial_schema.sql) (les 9 tables) et [`002_sessions.sql`](../api/src/db/migrations/002_sessions.sql) (les sessions), dans `api/src/db/migrations/`. [`003_themes.sql`](../api/src/db/migrations/003_themes.sql) remplit la liste fermée des 11 thèmes (ELS-24). [`004_place_positions.sql`](../api/src/db/migrations/004_place_positions.sql) ajoute la position des lieux, latitude et longitude, et la remplit pour les six lieux de départ (ELS-80, [ADR-0017](adr/0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md)). [`005_station_titles_check.sql`](../api/src/db/migrations/005_station_titles_check.sql) ajoute à chaque station l'état « donne ses titres » et la date de ce test (ELS-89, [ADR-0022](adr/0022-test-des-titres-a-l-import.md)). En cas d'écart, ce sont eux qui font foi, et ce document est corrigé.
 
 ## Pourquoi ce document
 
@@ -132,6 +132,8 @@ erDiagram
         integer status_changed_by FK
         text last_title
         timestamptz last_title_read_at
+        boolean gives_titles
+        timestamptz titles_checked_at
     }
     themes {
         integer id PK
@@ -217,10 +219,12 @@ Types PostgreSQL utilisés : `integer` (entier), `numeric(p, d)` (nombre décima
 | status_changed_by | integer | non | → users ; devient vide si ce compte est supprimé | Admin auteur de ce changement (C9) |
 | last_title | text | non | rempli avec last_title_read_at, ou vide avec lui | Dernier titre lu **et classé lisible** ; jamais un faux titre |
 | last_title_read_at | timestamptz | non | idem | Heure de cette lecture, pour la règle des 5 minutes |
+| gives_titles | boolean | non | rempli avec titles_checked_at, ou vide avec lui (migration 005) | Le flux donne-t-il ses titres ? `true` (oui), `false` (non : textes refusés, pas de métadonnées, injoignable), vide (pas encore testé) ; ELS-89 |
+| titles_checked_at | timestamptz | non | idem | Date de ce test ; la station est retestée 30 jours plus tard ([ADR-0022](adr/0022-test-des-titres-a-l-import.md)) |
 | created_at | timestamptz | oui | par défaut : maintenant | Date d'entrée dans le cache |
 | updated_at | timestamptz | oui | par défaut : maintenant ; remise à l'heure courante par un déclencheur à chaque modification | Date de la dernière modification (synchro, modération) |
 
-Les lieux et les stations sont remplis par la commande `npm run stations:import` (ELS-22, [ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md)) : elle crée ou met à jour les lieux de départ (`ON CONFLICT (country_code, name)`), puis leurs stations (`ON CONFLICT (external_id)`), sans jamais toucher au statut choisi par un admin. `stream_url` ne contient que des adresses en `https://`.
+Les lieux et les stations sont remplis par la commande `npm run stations:import` (ELS-22, [ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md)) : elle crée ou met à jour les lieux de départ (`ON CONFLICT (country_code, name)`), puis leurs stations (`ON CONFLICT (external_id)`), sans jamais toucher au statut choisi par un admin. `stream_url` ne contient que des adresses en `https://`. Après l'import, la même commande lit une fois le flux de chaque station active « à tester » (jamais testée, ou testée il y a plus de 30 jours) et remplit `gives_titles` et `titles_checked_at` ; un titre accepté par la classification stricte devient aussi `last_title` (ELS-89, [ADR-0022](adr/0022-test-des-titres-a-l-import.md)). L'import lui-même ne touche jamais à ces deux colonnes.
 
 Le **déclencheur** (*trigger*) `stations_set_updated_at` est une fonction que PostgreSQL lance tout seul avant chaque modification d'une station : la date de mise à jour reste juste même si le code qui modifie la station oublie de la changer.
 
@@ -312,7 +316,7 @@ Table technique, ajoutée par la migration 002 (ELS-17). Les choix sont expliqu�
 | une station | ses thèmes, ses places dans les listes et ses signalements sont effacés (`CASCADE`) ; les moments gardent leurs copies (`SET NULL`) | un souvenir ne disparaît pas avec le cache |
 | un lieu | refusée tant qu'il porte des stations (`RESTRICT`) | une station sans lieu n'aurait plus de sens |
 
-**Les règles vivent aussi dans la base.** Rôles, statuts et motifs sont des listes fermées (`CHECK`), une position de lieu reste dans ses bornes et n'est jamais à moitié remplie (`CHECK`, migration 004), l'unicité des e-mails et des noms de liste est garantie par des index uniques. L'API valide déjà les entrées (ELS-16), mais la base reste le dernier rempart : même une erreur de code ne peut pas y écrire une donnée incohérente.
+**Les règles vivent aussi dans la base.** Rôles, statuts et motifs sont des listes fermées (`CHECK`), une position de lieu reste dans ses bornes et n'est jamais à moitié remplie (`CHECK`, migration 004), l'état « donne ses titres » d'une station n'existe jamais sans sa date (`CHECK`, migration 005), l'unicité des e-mails et des noms de liste est garantie par des index uniques. L'API valide déjà les entrées (ELS-16), mais la base reste le dernier rempart : même une erreur de code ne peut pas y écrire une donnée incohérente.
 
 **Index.** PostgreSQL crée seul un index pour chaque clé primaire et chaque `UNIQUE`. Les autres servent les écrans les plus fréquents : stations d'un lieu (F1), stations d'un thème (F2), passeport d'un membre trié par date (F6), signalements d'une station (C9), sessions d'un membre (ménage des sessions expirées à chaque connexion).
 

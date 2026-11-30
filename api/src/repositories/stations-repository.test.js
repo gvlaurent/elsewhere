@@ -1,17 +1,22 @@
 // Rôle : vérifie l'accès aux données des stations (stations-repository.js)
 // sur une vraie base PostgreSQL, dans un schéma jetable : insertion ou mise
 // à jour sans doublon, statut d'admin respecté, requêtes paramétrées,
-// lecture et écriture du titre en cours (ELS-71).
+// lecture et écriture du titre en cours (ELS-71), état « donne ses titres »
+// et choix des stations à tester (ELS-89).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  countTitlesByPlace,
   findActiveStationsByPlace,
+  findStationsToCheckTitles,
   findStationForNowPlaying,
   findStationWithPlace,
   saveStationTitle,
+  saveTitlesCheck,
   upsertStations,
 } from './stations-repository.js';
 import { upsertPlace } from './places-repository.js';
+import { PG_ERROR } from '../db/postgres-error-codes.js';
 import { startTestDatabase, requiresDatabase } from '../db/start-database-for-tests.js';
 
 const coolFm = {
@@ -206,4 +211,109 @@ test('saveStationTitle écrit le titre et son heure, puis les efface ensemble', 
   // L'heure est effacée avec le titre (contrainte « un titre a toujours son heure »).
   assert.equal(station.lastTitle, null);
   assert.equal(station.lastTitleReadAt, null);
+});
+
+// --- Stations qui donnent leurs titres (ELS-89, ADR-0022) ---
+
+const beat = {
+  externalId: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
+  name: 'Beat FM',
+  streamUrl: 'https://stream.example/beat',
+  homepageUrl: null,
+};
+
+// Lit l'état « donne ses titres » de toutes les stations, par nom.
+// Reçoit db ; renvoie [{ name, givesTitles, titlesCheckedAt }].
+async function readTitlesState(db) {
+  const { rows } = await db.query(
+    `SELECT name, gives_titles AS "givesTitles", titles_checked_at AS "titlesCheckedAt"
+     FROM stations ORDER BY name`,
+  );
+  return rows;
+}
+
+test('une station importée n\'est pas encore testée : ni oui ni non, sans date', requiresDatabase, async (t) => {
+  const { db, placeId } = await setup(t);
+  await upsertStations(db, placeId, [coolFm]);
+
+  assert.deepEqual(await readTitlesState(db), [
+    { name: 'Cool FM', givesTitles: null, titlesCheckedAt: null },
+  ]);
+});
+
+test('saveTitlesCheck écrit oui ou non avec la date du test', requiresDatabase, async (t) => {
+  const { db, placeId } = await setup(t);
+  await upsertStations(db, placeId, [coolFm, rhythm]);
+  const { rows } = await db.query('SELECT id, name FROM stations ORDER BY name');
+  const checkedAt = new Date('2026-11-30T08:00:00.000Z');
+
+  await saveTitlesCheck(db, rows[0].id, true, checkedAt);
+  await saveTitlesCheck(db, rows[1].id, false, checkedAt);
+
+  assert.deepEqual(await readTitlesState(db), [
+    { name: 'Cool FM', givesTitles: true, titlesCheckedAt: checkedAt },
+    { name: 'Rhythm 93.7', givesTitles: false, titlesCheckedAt: checkedAt },
+  ]);
+});
+
+test('la base refuse un état sans date, ou une date sans état', requiresDatabase, async (t) => {
+  const { db, placeId } = await setup(t);
+  await upsertStations(db, placeId, [coolFm]);
+
+  await assert.rejects(db.query('UPDATE stations SET gives_titles = true'), { code: PG_ERROR.CHECK_VIOLATION });
+  await assert.rejects(db.query('UPDATE stations SET titles_checked_at = now()'), { code: PG_ERROR.CHECK_VIOLATION });
+});
+
+test('une nouvelle importation ne touche pas à l\'état déjà testé', requiresDatabase, async (t) => {
+  const { db, placeId } = await setup(t);
+  await upsertStations(db, placeId, [coolFm]);
+  const { rows: [{ id }] } = await db.query('SELECT id FROM stations');
+  const checkedAt = new Date('2026-11-30T08:00:00.000Z');
+  await saveTitlesCheck(db, id, true, checkedAt);
+
+  await upsertStations(db, placeId, [{ ...coolFm, name: 'Cool FM 96.9' }]);
+
+  assert.deepEqual(await readTitlesState(db), [
+    { name: 'Cool FM 96.9', givesTitles: true, titlesCheckedAt: checkedAt },
+  ]);
+});
+
+test('findStationsToCheckTitles : jamais testées ou testées avant la limite, actives seulement', requiresDatabase, async (t) => {
+  const { db, placeId } = await setup(t);
+  await upsertStations(db, placeId, [coolFm, rhythm, beat]);
+  const hidden = { ...coolFm, externalId: '2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a', name: 'Masquée' };
+  await upsertStations(db, placeId, [hidden]);
+  await db.query(`UPDATE stations SET status = 'hidden', status_changed_at = now() WHERE name = 'Masquée'`);
+  const ids = Object.fromEntries((await db.query('SELECT id, name FROM stations')).rows.map((r) => [r.name, r.id]));
+  // Rhythm testée il y a longtemps (avant la limite), Beat récemment (après).
+  await saveTitlesCheck(db, ids['Rhythm 93.7'], false, new Date('2026-10-01T00:00:00.000Z'));
+  await saveTitlesCheck(db, ids['Beat FM'], true, new Date('2026-11-29T00:00:00.000Z'));
+
+  const stations = await findStationsToCheckTitles(db, new Date('2026-10-31T00:00:00.000Z'));
+
+  // Cool FM : jamais testée ; Rhythm : trop ancienne ; Beat : récente, pas
+  // retestée ; la station masquée n'est jamais testée.
+  assert.deepEqual(stations.map((station) => station.name).sort(), ['Cool FM', 'Rhythm 93.7']);
+  assert.deepEqual(
+    stations.find((station) => station.name === 'Cool FM'),
+    { id: ids['Cool FM'], name: 'Cool FM', streamUrl: coolFm.streamUrl },
+  );
+});
+
+test('countTitlesByPlace compte, par lieu, les stations actives, celles qui donnent leurs titres et celles pas encore testées', requiresDatabase, async (t) => {
+  const { db, placeId } = await setup(t);
+  await upsertPlace(db, {
+    name: 'Accra', countryCode: 'GH', countryName: 'Ghana', timezone: 'Africa/Accra',
+  });
+  await upsertStations(db, placeId, [coolFm, rhythm, beat]);
+  const ids = Object.fromEntries((await db.query('SELECT id, name FROM stations')).rows.map((r) => [r.name, r.id]));
+  await saveTitlesCheck(db, ids['Cool FM'], true, new Date());
+  await saveTitlesCheck(db, ids['Rhythm 93.7'], false, new Date());
+
+  const counts = await countTitlesByPlace(db);
+
+  assert.deepEqual(counts, [
+    { name: 'Accra', countryCode: 'GH', stations: 0, givesTitles: 0, untested: 0 },
+    { name: 'Lagos', countryCode: 'NG', stations: 3, givesTitles: 1, untested: 1 },
+  ]);
 });

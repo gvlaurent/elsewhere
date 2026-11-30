@@ -282,3 +282,20 @@ test('une latitude sans longitude (ou l\'inverse) est refusée : une position es
     { code: PG_ERROR.CHECK_VIOLATION },
   );
 });
+
+// --- Stations qui donnent leurs titres (migration 005, ELS-89, ADR-0022) ---
+
+test('la migration 005 rend « pas encore testées » les stations déjà en base', requiresDatabase, async (t) => {
+  const db = await startTestDatabase(t);
+  // On remet la base dans l'état d'avant 005, avec une station déjà
+  // importée, puis on rejoue son fichier tel quel.
+  await db.query(`ALTER TABLE stations DROP CONSTRAINT stations_titles_check_complete,
+    DROP COLUMN gives_titles, DROP COLUMN titles_checked_at`);
+  await insertPlaceStationAndMember(db);
+  const sql = await readFile(new URL('./migrations/005_station_titles_check.sql', import.meta.url), 'utf8');
+
+  await db.query(sql);
+
+  const { rows } = await db.query('SELECT name, gives_titles, titles_checked_at FROM stations');
+  assert.deepEqual(rows, [{ name: 'Cool FM', gives_titles: null, titles_checked_at: null }]);
+});

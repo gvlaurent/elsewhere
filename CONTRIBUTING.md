@@ -100,4 +100,6 @@ Seules ces pull requests sont acceptées :
 
 **Quatrième exception décidée par Gabriel le 30 novembre 2026 : ELS-92**, chercher un lieu par son nom sur téléphone : un champ filtre la page Lieux dans le navigateur, sur le nom du lieu et du pays, sans accents ni majuscules (PRD écart n° 13, story A1 d'Aminata ; aucun ADR, aucune migration). Seule cette fonction entre malgré le gel ; l'ordinateur ne change pas.
 
+**Cinquième exception décidée par Gabriel le 30 novembre 2026 : ELS-89**, repérer les stations qui donnent leurs titres : la commande d'import teste une fois le flux de chaque station, et le refait tous les 30 jours ([ADR-0022](docs/adr/0022-test-des-titres-a-l-import.md), PRD écart n° 14). Elle prépare ELS-90, le moment « waouh » d'Aminata (les titres dès l'ouverture d'un lieu). Rien ne change à l'écran dans ELS-89.
+
 Toute idée nouvelle, même petite, devient un ticket du Backlog dans Linear, à reprendre après le 14 décembre. Ce qui est livré et ce qui est reporté est dans `docs/bilan-mvp.md`.
