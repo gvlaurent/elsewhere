@@ -1,43 +1,17 @@
 // Rôle : la recherche d'un lieu sur téléphone (ELS-92), dans un vrai
-// navigateur en écran de téléphone, avec la vraie liste des lieux de
-// départ (environ 200 lieux, ELS-70). La base de test n'en a que trois :
-// on remplace ici la seule réponse de GET /api/places par cette liste,
-// comme drapeaux.test.js, le reste de l'application tournant pour de vrai.
+// navigateur en écran de téléphone, avec la vraie liste des 196 lieux de
+// départ (ELS-70 ; en ligne, environ 140 ont au moins une radio). La base
+// de test n'en a que trois : on remplace la seule réponse de
+// GET /api/places par cette liste (support/all-places.js), comme
+// drapeaux.test.js, le reste de l'application tournant pour de vrai.
 // Preuve attendue (ticket) : on tape « dak » dans la page Lieux, Dakar
 // apparaît seul, et on l'ouvre. La capture d'écran est jointe au rapport
 // (docs/images/els-92-recherche-lieu.png).
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
-import { STARTING_PLACES } from '../../api/src/config/starting-places.js';
-
-// Les lieux tels que les renverrait l'API après l'importation, triés par
-// pays en français puis par nom (comme le service des lieux).
-const FRENCH_ORDER = new Intl.Collator('fr');
-const ALL_PLACES = STARTING_PLACES.map((place, index) => ({
-  id: 1000 + index,
-  name: place.name,
-  countryCode: place.countryCode,
-  countryName: place.countryName,
-  timezone: place.timezone,
-  latitude: place.latitude,
-  longitude: place.longitude,
-  stationCount: 3,
-})).sort((a, b) => FRENCH_ORDER.compare(a.countryName, b.countryName) || FRENCH_ORDER.compare(a.name, b.name));
-
-// Remplace la liste des lieux, et le tableau du direct de chacun (une radio
-// sans titre : jamais de faux titre). Reçoit la page ; ne renvoie rien.
-async function stubPlaces(page) {
-  await page.route('**/api/places', (route) => route.fulfill({ json: { places: ALL_PLACES } }));
-  await page.route(/\/api\/places\/\d+\/stations$/, (route) => {
-    const id = Number(new URL(route.request().url()).pathname.split('/')[3]);
-    const { name, countryCode, countryName, timezone } = ALL_PLACES.find((candidate) => candidate.id === id);
-    const place = { id, name, countryCode, countryName, timezone };
-    const station = { id: 1, name: 'Radio de test', streamUrl: 'https://flux.e2e.invalid/test', homepageUrl: null, title: null };
-    return route.fulfill({ json: { place, stations: [station] } });
-  });
-}
+import { ALL_PLACES, stubAllPlaces } from '../support/all-places.js';
 
 test('sur téléphone, on tape « dak » : Dakar apparaît seul, et on l’ouvre', async ({ page }, testInfo) => {
-  await stubPlaces(page);
+  await stubAllPlaces(page);
   await page.goto('/');
   await passEntryScreen(page);
 
@@ -85,7 +59,7 @@ test.describe('sur ordinateur, en 1280 × 800', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
   test('pas de champ de recherche : le menu « Lieu » ne change pas', async ({ page }) => {
-    await stubPlaces(page);
+    await stubAllPlaces(page);
     await page.goto('/');
     await passEntryScreen(page);
     await expect(page.getByRole('combobox', { name: 'Lieu' })).toBeVisible();

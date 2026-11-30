@@ -31,22 +31,30 @@ function queryWords(query) {
   return simplify(query).split(/\s+/).filter(Boolean)
 }
 
-// Pourquoi : dire si un lieu correspond à la recherche. Reçoit un lieu
-// ({ name, countryName }) et le texte du champ ; renvoie true si chaque mot
-// se trouve dans le nom du lieu ou dans celui du pays. Une recherche vide
-// garde le lieu. Un mot ne court pas d'un nom à l'autre : on cherche dans
-// chacun séparément.
-export function matchesPlace(place, query) {
+// Pourquoi : le cœur de la comparaison, pour des mots déjà découpés. Reçoit
+// un lieu ({ name, countryName }) et la liste des mots simplifiés ; renvoie
+// true si chaque mot se trouve dans le nom du lieu ou dans celui du pays.
+// Un mot ne court pas d'un nom à l'autre : on cherche dans chacun séparément.
+function matchesWords(place, words) {
   const name = simplify(place.name)
   const country = simplify(place.countryName)
-  return queryWords(query).every((word) => name.includes(word) || country.includes(word))
+  return words.every((word) => name.includes(word) || country.includes(word))
+}
+
+// Pourquoi : dire si un lieu correspond à la recherche. Reçoit un lieu et
+// le texte du champ ; renvoie true si chaque mot tapé se trouve dans le nom
+// du lieu ou dans celui du pays. Une recherche vide garde le lieu.
+export function matchesPlace(place, query) {
+  return matchesWords(place, queryWords(query))
 }
 
 // Pourquoi : la page filtre toute sa liste à chaque lettre. Reçoit la liste
 // des lieux (dans l'ordre de l'API) et le texte du champ ; renvoie les
-// lieux qui correspondent, dans le même ordre. Champ vide : la même liste,
-// sans copie, pour ne rien recalculer.
+// lieux qui correspondent, dans le même ordre. La recherche est découpée
+// en mots une seule fois, pas une fois par lieu. Champ vide : la même
+// liste, sans copie, pour ne rien recalculer.
 export function filterPlaces(places, query) {
-  if (queryWords(query).length === 0) return places
-  return places.filter((place) => matchesPlace(place, query))
+  const words = queryWords(query)
+  if (words.length === 0) return places
+  return places.filter((place) => matchesWords(place, words))
 }

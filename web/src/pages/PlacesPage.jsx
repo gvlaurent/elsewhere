@@ -3,9 +3,9 @@
 // et leur nombre de radios. Sans compte. Toucher un lieu ouvre son tableau
 // du direct (/lieux/:id).
 //
-// Avec la capitale de chaque pays (ELS-70, ADR-0019), la liste compte
-// environ 200 lieux, triés par pays en français par l'API : on y cherche
-// d'abord son pays. Pour ne pas faire défiler toute la liste, un champ
+// Avec la capitale de chaque pays (ELS-70, ADR-0019), 196 lieux sont
+// importés, et environ 140 ont au moins une radio : ce sont eux que liste
+// l'API, triés par pays en français. On y cherche d'abord son pays. Pour ne pas faire défiler toute la liste, un champ
 // « Chercher un lieu » la filtre à chaque lettre, sur le nom du lieu et
 // celui du pays en français (ELS-92, maquette 01, story A1 d'Aminata). Le
 // filtre se fait dans le navigateur, sur la liste déjà reçue : aucune
@@ -106,8 +106,6 @@ function PlaceList({ places }) {
             // Pas de correction automatique sur un nom de ville étranger.
             autoCorrect="off"
             spellCheck={false}
-            // Le compteur annoncé est lu avec le champ.
-            aria-describedby="places-count"
           />
           {query !== '' && (
             <button type="button" className="place-search__clear" onClick={clearSearch} aria-label="Effacer la recherche">
@@ -121,7 +119,7 @@ function PlaceList({ places }) {
             anciens). Elle existe dès l'affichage, vide tant que le champ
             l'est : une zone ajoutée en même temps que son texte n'est pas
             toujours lue. */}
-        <p id="places-count" className="visually-hidden" role="status" aria-live="polite">
+        <p className="visually-hidden" role="status" aria-live="polite">
           {query.trim() === '' ? '' : resultCount(shown.length)}
         </p>
       </div>
