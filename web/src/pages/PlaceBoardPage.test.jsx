@@ -46,6 +46,38 @@ describe('Tableau du direct', () => {
     expect(screen.queryByText("Youssou N'Dour – Birima")).not.toBeInTheDocument()
   })
 
+  it('dès l’ouverture, demande le titre des stations qui donnent leurs titres et l’ajoute à sa place, sans recharger (ELS-90)', async () => {
+    const stations = [
+      { id: 10, name: 'Radio Teranga', streamUrl: 'https://s.example/10', homepageUrl: null, givesTitles: true, title: null },
+      { id: 11, name: 'Sabar FM', streamUrl: 'https://s.example/11', homepageUrl: null, givesTitles: false, title: null },
+      { id: 12, name: 'Zik FM', streamUrl: 'https://s.example/12', homepageUrl: null, givesTitles: null, title: null },
+      { id: 13, name: 'Dunya FM', streamUrl: 'https://s.example/13', homepageUrl: null, givesTitles: true, title: null },
+    ]
+    const fetchMock = stubApi({
+      'GET /places/1/stations': { status: 200, body: { place: DAKAR, stations } },
+      'GET /stations/10/now-playing': { status: 200, body: { stationId: 10, title: "Youssou N'Dour – Birima", readAt: '2026-11-30T20:00:00.000Z' } },
+      // Un refus de l'API (trop de demandes) n'affiche rien de plus.
+      'GET /stations/13/now-playing': { status: 429, body: { error: { message: 'Trop de demandes de titres. Réessaie dans une minute.', details: [] } } },
+    })
+    renderApp('/lieux/1')
+
+    const list = await screen.findByRole('list', { name: 'Radios en direct à Dakar' })
+    expect(await within(list).findByText("Youssou N'Dour – Birima")).toBeInTheDocument()
+    const rows = within(list).getAllByRole('listitem')
+    // L'ordre ne bouge pas : le titre s'ajoute sur place.
+    expect(rows.map((row) => row.querySelector('.station-row__name').textContent)).toEqual([
+      'Radio Teranga', 'Sabar FM', 'Zik FM', 'Dunya FM',
+    ])
+    expect(rows[0]).toHaveTextContent("Radio TerangaYoussou N'Dour – Birima")
+    expect(rows[3]).toHaveTextContent('Dunya FMTitre indisponible')
+    expect(screen.queryByText(/Trop de demandes/)).not.toBeInTheDocument()
+    // Seules les stations « oui » sont demandées, jamais « non » ni « pas encore testée ».
+    expect(callsTo(fetchMock, 'GET', '/stations/10/now-playing')).toHaveLength(1)
+    expect(callsTo(fetchMock, 'GET', '/stations/13/now-playing')).toHaveLength(1)
+    expect(callsTo(fetchMock, 'GET', '/stations/11/now-playing')).toHaveLength(0)
+    expect(callsTo(fetchMock, 'GET', '/stations/12/now-playing')).toHaveLength(0)
+  })
+
   it('dit clairement quand un lieu est inconnu (404)', async () => {
     stubApi({ 'GET /places/99/stations': { status: 404, body: { error: { message: 'Lieu introuvable', details: [] } } } })
     renderApp('/lieux/99')

@@ -23,10 +23,12 @@ export class ApiError extends Error {
 }
 
 // Appelle l'API. Reçoit le chemin sous /api (par exemple '/auth/login') et,
-// en option, { method, body } ; body est un objet, envoyé en JSON.
+// en option, { method, body, signal } ; body est un objet, envoyé en JSON ;
+// signal (AbortController) permet d'abandonner la demande. Une demande
+// abandonnée lève l'ApiError du réseau coupé (statut 0).
 // Renvoie les données JSON de la réponse, ou null pour une réponse vide
 // (204). Lève une ApiError pour toute réponse d'erreur ou panne de réseau.
-export async function apiRequest(path, { method = 'GET', body } = {}) {
+export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
   let response
   try {
     response = await fetch(API_PREFIX + path, {
@@ -37,6 +39,7 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
       credentials: 'same-origin',
       headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     })
   } catch {
     // fetch n'échoue que si la requête n'a pas pu partir ou n'a reçu
