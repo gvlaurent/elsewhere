@@ -98,4 +98,6 @@ Seules ces pull requests sont acceptées :
 
 **Troisième exception décidée par Gabriel le 29 novembre 2026 : ELS-86**, sur ordinateur, tout se passe sur la page Lieux : le bandeau de lecture porte tout le lecteur, l'écran Lecteur, le tableau du direct d'un lieu et les pages Thèmes (ELS-87) ramènent à la page Lieux, un filtre « Thème » restreint les menus, et un moment gardé avec ce filtre enregistre son thème ([ADR-0021](docs/adr/0021-page-lieux-ecran-unique-sur-ordinateur.md), PRD écart n° 12). Seule cette fonction entre malgré le gel ; le téléphone ne change pas.
 
+**Quatrième exception décidée par Gabriel le 30 novembre 2026 : ELS-92**, chercher un lieu par son nom sur téléphone : un champ filtre la page Lieux dans le navigateur, sur le nom du lieu et du pays, sans accents ni majuscules (PRD écart n° 13, story A1 d'Aminata ; aucun ADR, aucune migration). Seule cette fonction entre malgré le gel ; l'ordinateur ne change pas.
+
 Toute idée nouvelle, même petite, devient un ticket du Backlog dans Linear, à reprendre après le 14 décembre. Ce qui est livré et ce qui est reporté est dans `docs/bilan-mvp.md`.

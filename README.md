@@ -15,7 +15,7 @@ Discover radio stations from all over the world, and keep track of what you list
 
 Built, tested and deployed to preproduction from `main` (<https://elsewhere-web-ifej.onrender.com>), all without an account unless stated:
 
-- **Places**: the capital of 194 countries (from Natural Earth; the cases left out, such as Palestine and Nauru, are listed in [ADR-0019](docs/adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)) plus six hand-picked places (Dakar, Lagos, Accra, Bogotá, Istanbul, Lisbon): 196 places, sorted by country, each with its local time and its number of live stations. Only places with at least one live station are shown (138 of 196 in a test import on 29 November 2026). On a computer, each place is a small dot on a pixel world map, the chosen place sends out animated waves, and you choose a place and a station from two menus.
+- **Places**: the capital of 194 countries (from Natural Earth; the cases left out, such as Palestine and Nauru, are listed in [ADR-0019](docs/adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)) plus six hand-picked places (Dakar, Lagos, Accra, Bogotá, Istanbul, Lisbon): 196 places, sorted by country, each with its local time and its number of live stations. Only places with at least one live station are shown (138 of 196 in a test import on 29 November 2026). On a phone, a search field filters the list as you type, by place or country name in French, ignoring accents and capitals ("dak" or "senegal" finds Dakar; ELS-92). On a computer, each place is a small dot on a pixel world map, the chosen place sends out animated waves, and you choose a place and a station from two menus.
 - **Live board** of a place: each station with what it is playing now, shown only if the title was read less than 5 minutes ago, otherwise "title unavailable".
 - **Themes**: a closed list of 11 music themes (highlife, cumbia, fado…), the stations of each theme, and a neighbor theme when one is empty.
 - **Player**: plays a station straight from its stream, moves to the next station of the place or theme you came from, explains a broken stream, and shows the station on the phone's lock screen.
@@ -62,6 +62,7 @@ flowchart LR
     W --- E85r["Pixel flags of every country (ELS-85):<br/>made from flag-icons (MIT) by a script,<br/>static files loaded on demand"]:::code
     E80r --- E70r["Dense map (ELS-70): one dot per grid cell,<br/>waves on the chosen place and on hover;<br/>Surprise me draws from GET /api/places/random"]:::code
     E80r --- E86r["Desktop: the places page is the only screen<br/>(ELS-86): the play bar holds the whole player,<br/>a Theme filter (?theme=) narrows the menus;<br/>/lecteur and /lieux/:id lead back to /lieux"]:::code
+    W --- E92r["Phone place search (ELS-92): filters<br/>the places already loaded, by place or<br/>country name, ignoring accents and capitals;<br/>no new API route"]:::code
     E86r --- E87r["Desktop, ELS-87: no Themes tab or page<br/>(/themes and /themes/:slug lead back to the<br/>places page with that theme chosen); a kept<br/>moment records the chosen theme"]:::code
     subgraph API["API Express, in layers"]
         direction TB
