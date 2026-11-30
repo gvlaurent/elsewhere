@@ -253,6 +253,27 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     expect(screen.queryByRole('link', { name: /Voir tout le direct/ })).not.toBeInTheDocument()
   })
 
+  it('dès le choix d’un lieu, le menu « Radio » montre le titre lu des radios qui donnent leurs titres, à leur place (ELS-90)', async () => {
+    const user = userEvent.setup()
+    const lagos = [
+      { ...COOL_FM, title: null, givesTitles: true },
+      { ...BEAT_FM, givesTitles: false },
+    ]
+    const fetchMock = await openDesktopPlaces({
+      'GET /places/2/stations': { status: 200, body: { place: boardPlace(LAGOS), stations: lagos } },
+      'GET /stations/21/now-playing': { status: 200, body: { stationId: 21, title: 'Fela Kuti – Zombie', readAt: '2026-11-30T20:00:00.000Z' } },
+    })
+
+    await user.selectOptions(placeMenu(), 'Nigeria — Lagos')
+
+    expect(await within(radioMenu()).findByRole('option', { name: 'Cool FM — Fela Kuti – Zombie' })).toBeInTheDocument()
+    const options = within(radioMenu()).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual(['Cool FM — Fela Kuti – Zombie', 'Beat FM'])
+    expect(callsTo(fetchMock, 'GET', '/stations/22/now-playing')).toHaveLength(0)
+    // Aucun nouvel élément à l'écran : le titre vit dans l'option du menu.
+    expect(screen.queryByText('Fela Kuti – Zombie')).not.toBeInTheDocument()
+  })
+
   it('annonce le chargement des radios du lieu', async () => {
     let answer
     const pending = new Promise((resolve) => {

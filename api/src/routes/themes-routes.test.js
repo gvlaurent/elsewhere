@@ -86,7 +86,7 @@ test('GET /api/themes/:slug/stations : le thème et ses stations de tous les lie
   assert.deepEqual(response.json.theme, { slug: 'jazz', name: 'Jazz', stationCount: 2 });
   assert.equal(response.json.neighbor, null);
   const [first, second] = response.json.stations;
-  assert.deepEqual(Object.keys(first).sort(), ['countryCode', 'countryName', 'homepageUrl', 'id', 'name', 'placeName', 'streamUrl', 'timezone', 'title']);
+  assert.deepEqual(Object.keys(first).sort(), ['countryCode', 'countryName', 'givesTitles', 'homepageUrl', 'id', 'name', 'placeName', 'streamUrl', 'timezone', 'title']);
   // Deux lettres majuscules (ISO 3166-1), pour le drapeau de la station (ELS-78).
   assert.match(first.countryCode, /^[A-Z]{2}$/);
   assert.equal(first.countryCode, 'GH');
@@ -100,6 +100,27 @@ test('GET /api/themes/:slug/stations : le thème et ses stations de tous les lie
   assert.deepEqual(
     { name: second.name, placeName: second.placeName, title: second.title },
     { name: 'Arabesk FM', placeName: 'Istanbul', title: 'Müslüm Gürses – Nilüfer' },
+  );
+});
+
+test('GET /api/themes/:slug/stations dit si chaque station donne ses titres : oui, non ou pas encore testée (ELS-90)', requiresDatabase, async (t) => {
+  const yes = station('Oui FM');
+  const no = station('Non FM');
+  const untested = station('Pas testée FM');
+  const { db, url } = await startThemesApi(t, [
+    { place: ACCRA, station: yes, themes: ['jazz'] },
+    { place: ACCRA, station: no, themes: ['jazz'] },
+    { place: ACCRA, station: untested, themes: ['jazz'] },
+  ]);
+  await db.query('UPDATE stations SET gives_titles = true, titles_checked_at = now() WHERE external_id = $1', [yes.externalId]);
+  await db.query('UPDATE stations SET gives_titles = false, titles_checked_at = now() WHERE external_id = $1', [no.externalId]);
+
+  const response = await sendRequest(url('/api/themes/jazz/stations'));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(
+    response.json.stations.map(({ name, givesTitles }) => [name, givesTitles]),
+    [['Non FM', false], ['Oui FM', true], ['Pas testée FM', null]],
   );
 });
 

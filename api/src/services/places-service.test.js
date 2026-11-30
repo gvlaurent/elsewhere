@@ -10,13 +10,16 @@ import { HttpError } from '../errors/http-error.js';
 const NOW = new Date('2026-11-28T21:58:00Z');
 const DAKAR = { id: 1, name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar' };
 
-// Station telle que la renvoie le repository, avec son dernier titre lu.
-function stationRow(id, name, lastTitle, minutesAgo) {
+// Station telle que la renvoie le repository, avec son dernier titre lu et,
+// en option, son résultat du test des titres (ELS-89 ; null par défaut,
+// « pas encore testée »).
+function stationRow(id, name, lastTitle, minutesAgo, givesTitles = null) {
   return {
     id,
     name,
     streamUrl: `https://stream.example/${id}`,
     homepageUrl: null,
+    givesTitles,
     lastTitle,
     lastTitleReadAt: minutesAgo === null ? null : new Date(NOW.getTime() - minutesAgo * 60 * 1000),
   };
@@ -85,9 +88,28 @@ test('le tableau du direct montre le titre lu il y a moins de 5 minutes', async 
       name: 'Radio Teranga',
       streamUrl: 'https://stream.example/10',
       homepageUrl: null,
+      givesTitles: null,
       title: 'Youssou N\'Dour – Birima',
     }],
   });
+});
+
+test('le tableau du direct dit, pour chaque station, si elle donne ses titres (ELS-90)', async () => {
+  const repositories = fakeRepositories({
+    stations: [
+      stationRow(13, 'Oui FM', null, null, true),
+      stationRow(14, 'Non FM', null, null, false),
+      stationRow(15, 'Pas testée FM', null, null, null),
+    ],
+  });
+
+  const board = await getPlaceBoard('pool', 1, { repositories, now: NOW });
+
+  assert.deepEqual(board.stations.map((s) => [s.name, s.givesTitles]), [
+    ['Oui FM', true],
+    ['Non FM', false],
+    ['Pas testée FM', null],
+  ]);
 });
 
 test('un titre lu il y a plus de 5 minutes, ou jamais lu, est « titre indisponible » (null)', async () => {

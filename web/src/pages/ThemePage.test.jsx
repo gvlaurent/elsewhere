@@ -60,6 +60,24 @@ describe("Page d'un thème", () => {
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Thèmes' })).toHaveAttribute('href', '/themes')
   })
 
+  it('dès l’ouverture, le titre d’une station qui donne ses titres s’ajoute à sa place (ELS-90)', async () => {
+    const stations = HIGHLIFE.stations.map((station) => ({ ...station, title: null, givesTitles: station.id === 2 }))
+    const fetchMock = stubApi({
+      'GET /themes/highlife/stations': { status: 200, body: { ...HIGHLIFE, stations } },
+      'GET /stations/2/now-playing': { status: 200, body: { stationId: 2, title: 'Burna Boy – Ye', readAt: '2026-11-30T20:00:00.000Z' } },
+    })
+    renderApp('/themes/highlife')
+
+    const list = await screen.findByRole('list', { name: 'Radios du thème Highlife' })
+    expect(await within(list).findByText('Burna Boy – Ye')).toBeInTheDocument()
+    const rows = within(list).getAllByRole('listitem')
+    expect(within(rows[0]).getByText('Joy FM')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Titre indisponible')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Cool FM')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Burna Boy – Ye')).toBeInTheDocument()
+    expect(callsTo(fetchMock, 'GET', '/stations/1/now-playing')).toHaveLength(0)
+  })
+
   it('thème vide : message honnête, aucune station au hasard, et lien vers le thème voisin', async () => {
     const fetchMock = stubApi({
       'GET /themes/fado/stations': { status: 200, body: FADO_EMPTY },

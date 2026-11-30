@@ -31,6 +31,15 @@ describe('stations-api', () => {
     await expect(getNowPlaying(7)).resolves.toEqual({ title: null, readAt: null })
   })
 
+  it('getNowPlaying transmet le signal d’arrêt à fetch, pour couper la demande quand l’écran est quitté (ELS-90)', async () => {
+    const fetchMock = stubFetch(200, { stationId: 7, title: null, readAt: null })
+    const controller = new AbortController()
+
+    await getNowPlaying(7, { signal: controller.signal })
+
+    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal)
+  })
+
   it("getNowPlaying refuse sans requête un identifiant qui n'est pas un entier positif", async () => {
     const fetchMock = stubFetch(200, {})
 

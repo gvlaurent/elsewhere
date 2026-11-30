@@ -36,7 +36,10 @@
 //
 // Les radios du lieu choisi viennent de la même route que le tableau du
 // direct (GET /api/places/:id/stations) : un titre n'y figure que s'il a été
-// lu il y a moins de 5 minutes. Jamais de faux titre.
+// lu il y a moins de 5 minutes. Jamais de faux titre. Dès le choix d'un
+// lieu (ELS-90, ADR-0023), le titre des radios qui donnent leurs titres est
+// demandé une fois (useLiveTitles) et s'écrit dans leur option du menu
+// « Radio », à leur place : aucun nouvel élément à l'écran.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation } from 'react-router'
@@ -48,6 +51,7 @@ import { PixelDice, PixelFlag } from '../components/PixelArt.jsx'
 import { PlacesMap } from '../components/PlacesMap.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { placeEntry } from '../player/entry-list.js'
+import { useLiveTitles } from '../hooks/use-live-titles.js'
 import { usePlayer } from '../player/player-context.js'
 
 // La clé de chargement du tableau du direct : le lieu et le thème du
@@ -204,6 +208,10 @@ export function PlacesDesktop({ status, places, error, retry }) {
   const board = useApiData(loadBoard, boardKey(place?.id ?? null, themeSlug))
   const boardData = board.status === 'success' ? board.data : null
   const stations = boardData?.stations ?? []
+  // Les radios du menu, avec les titres lus depuis le choix du lieu
+  // (ELS-90). null tant que le tableau n'est pas lu : la même valeur à
+  // chaque affichage, pour ne pas relancer les demandes.
+  const shownStations = useLiveTitles(boardData?.stations ?? null) ?? stations
   const chosenStation = stations.find((station) => station.id === stationId) ?? stations[0] ?? null
   const isSurpriseReady = surpriseDraw.status === 'ready'
   const isSurpriseError = surpriseDraw.status === 'error'
@@ -390,7 +398,12 @@ export function PlacesDesktop({ status, places, error, retry }) {
                   value={chosenStation?.id ?? ''}
                   onChange={(event) => setStationId(Number(event.target.value))}
                 >
-                  <StationOptions hasPlace={place !== null} hasTheme={themeSlug !== null} board={board} stations={stations} />
+                  <StationOptions
+                    hasPlace={place !== null}
+                    hasTheme={themeSlug !== null}
+                    board={board}
+                    stations={shownStations}
+                  />
                 </select>
               </div>
             </div>

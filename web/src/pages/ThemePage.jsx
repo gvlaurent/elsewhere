@@ -4,6 +4,8 @@
 // thème voisin proposé par l'API, jamais une station au hasard.
 // Chaque station a son bouton de lecture (ELS-25) : la liste d'entrée est
 // ce thème, et « Radio suivante » restera dans ses stations.
+// Dès l'ouverture (ELS-90, ADR-0023), le titre des stations qui donnent
+// leurs titres est demandé une fois et s'ajoute à sa ligne (useLiveTitles).
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { getThemeStations } from '../api/themes-api.js'
@@ -12,6 +14,7 @@ import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { StationRow } from '../components/StationRow.jsx'
 import { themeEntry } from '../player/entry-list.js'
+import { useLiveTitles } from '../hooks/use-live-titles.js'
 import { describePlaces, formatRadioCount, ofTheme } from './theme-text.js'
 
 // Ne reçoit rien : le slug est lu dans l'adresse (/themes/:slug).
@@ -50,6 +53,10 @@ function ThemeContent({ theme, stations, neighbor }) {
   // La liste d'entrée du lecteur : les stations de ce thème, dans l'ordre
   // de l'écran, avec le slug du thème (thème d'entrée d'un moment).
   const entry = useMemo(() => themeEntry(theme, stations), [theme, stations])
+  // Les mêmes stations, dans le même ordre, avec les titres lus depuis
+  // l'ouverture (ELS-90). Appelé avant le retour du thème vide : un crochet
+  // React est toujours appelé, dans le même ordre, à chaque affichage.
+  const shownStations = useLiveTitles(stations)
   if (stations.length === 0) return <EmptyTheme theme={theme} neighbor={neighbor} />
 
   return (
@@ -67,7 +74,7 @@ function ThemeContent({ theme, stations, neighbor }) {
         </p>
         {/* StationRow rend lui-même son élément de liste (<li>). */}
         <ul className="card-list" aria-label={`Radios du thème ${theme.name}`}>
-          {stations.map((station) => (
+          {shownStations.map((station) => (
             <StationRow key={station.id} station={station} entry={entry} />
           ))}
         </ul>

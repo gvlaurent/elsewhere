@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 30 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le retrait des règles CSS d'ordinateur devenues inutiles ELS-88, puis la recherche d'un lieu sur téléphone ELS-92, quatrième exception au gel, puis le test des titres à l'import ELS-89, cinquième exception au gel). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 30 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le retrait des règles CSS d'ordinateur devenues inutiles ELS-88, puis la recherche d'un lieu sur téléphone ELS-92, quatrième exception au gel, puis le test des titres à l'import ELS-89, cinquième exception au gel, puis les titres en cours dès l'ouverture d'un lieu ELS-90, sixième exception au gel). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -56,7 +56,7 @@ Les fonctions de l'application, regroupées par grand domaine (les « quartiers 
 | Thèmes (F2, ELS-24) | Titre en cours : jamais de faux titre | Listes personnalisées (F8) | Consentement à l'inscription (C2) | Masquer / réactiver (F10) |
 | | Signaler une station en panne (C8) | Raccourcis (F11) | Export et suppression (F7) | Rôles vérifiés par l'API |
 
-Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les lieux avec leur heure locale et le tableau du direct (F1) sont codés (ELS-23) ; le tableau montre le titre d'une station seulement s'il a été relevé il y a moins de 5 minutes, sinon « titre indisponible ». L'API des moments horodatés (F5) est codée (ELS-19) : garder, lister du plus récent au plus ancien, supprimer, chacun réservé à son propriétaire. Le passeport par pays (F6) est codé (ELS-20, ELS-21 partie 2) : une requête groupée par pays sur les moments du membre, l'écran Passeport, l'écran d'un pays et « Mes moments », avec la suppression confirmée d'un moment. L'entrée par thème (F2) est codée (ELS-24) : la liste fermée de 11 thèmes avec leur nombre de stations actives, la page des stations d'un thème, et un thème voisin proposé quand un thème est vide ; l'importation rattache les stations aux thèmes d'après leurs étiquettes Radio Browser. Le relevé du titre en cours (« jamais de faux titre ») est codé côté API (ELS-71) : pendant l'écoute, le lecteur demande le titre toutes les 30 secondes et l'API relit le flux de la station au plus une fois toutes les 25 secondes, avec une classification stricte. L'import teste aussi, une fois tous les 30 jours, si le flux de chaque station donne ses titres (ELS-89, [ADR-0022](adr/0022-test-des-titres-a-l-import.md)) : la base le sait, aucun écran ne s'en sert encore (ELS-90). La lecture du flux et la radio suivante (F3) sont codées (ELS-25, ELS-65) : un lecteur unique, le son lu en direct sans relais, la radio suivante prise dans le lieu ou le thème d'entrée, le flux en panne expliqué, Media Session sur l'écran verrouillé ; le titre en cours vient de la route d'ELS-71. « Garder ce moment » est codé à l'écran (ELS-26), y compris sans compte. L'API documentée (C12) est codée (ELS-29) : chaque route est décrite dans `api/openapi.yaml` et lisible sur la page `/api/docs/`. Les autres fonctions sont décidées, pas encore codées.
+Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les lieux avec leur heure locale et le tableau du direct (F1) sont codés (ELS-23) ; le tableau montre le titre d'une station seulement s'il a été relevé il y a moins de 5 minutes, sinon « titre indisponible ». L'API des moments horodatés (F5) est codée (ELS-19) : garder, lister du plus récent au plus ancien, supprimer, chacun réservé à son propriétaire. Le passeport par pays (F6) est codé (ELS-20, ELS-21 partie 2) : une requête groupée par pays sur les moments du membre, l'écran Passeport, l'écran d'un pays et « Mes moments », avec la suppression confirmée d'un moment. L'entrée par thème (F2) est codée (ELS-24) : la liste fermée de 11 thèmes avec leur nombre de stations actives, la page des stations d'un thème, et un thème voisin proposé quand un thème est vide ; l'importation rattache les stations aux thèmes d'après leurs étiquettes Radio Browser. Le relevé du titre en cours (« jamais de faux titre ») est codé côté API (ELS-71) : pendant l'écoute, le lecteur demande le titre toutes les 30 secondes et l'API relit le flux de la station au plus une fois toutes les 25 secondes, avec une classification stricte. L'import teste aussi, une fois tous les 30 jours, si le flux de chaque station donne ses titres (ELS-89, [ADR-0022](adr/0022-test-des-titres-a-l-import.md)) : la base le sait, et depuis ELS-90 ([ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md)) les écrans d'un lieu et d'un thème demandent une fois, dès leur ouverture, le titre en cours de ces stations-là : il s'ajoute à sa place, sans changer l'ordre. La lecture du flux et la radio suivante (F3) sont codées (ELS-25, ELS-65) : un lecteur unique, le son lu en direct sans relais, la radio suivante prise dans le lieu ou le thème d'entrée, le flux en panne expliqué, Media Session sur l'écran verrouillé ; le titre en cours vient de la route d'ELS-71. « Garder ce moment » est codé à l'écran (ELS-26), y compris sans compte. L'API documentée (C12) est codée (ELS-29) : chaque route est décrite dans `api/openapi.yaml` et lisible sur la page `/api/docs/`. Les autres fonctions sont décidées, pas encore codées.
 
 ## 3. Vue applicative : composants et flux
 
@@ -79,8 +79,10 @@ flowchart LR
         E87a["Plus de page Thèmes sur ordinateur<br/>(ELS-87) : pas d'onglet, /themes et<br/>/themes/:slug → /lieux (thème choisi) ;<br/>moment gardé avec le thème du filtre"]:::code
         N3["Lecteur audio unique (contexte React) :<br/>lit le flux de la station, sans relais ;<br/>titre demandé toutes les 30 s ;<br/>Media Session (ELS-25, ELS-65)"]:::code
         E92a["Recherche d'un lieu sur téléphone<br/>(ELS-92) : filtre dans le navigateur,<br/>nom du lieu et du pays, sans accents<br/>ni majuscules ; aucune nouvelle route"]:::code
+        E90a["Titres dès l'ouverture (ELS-90) :<br/>use-live-titles demande une fois le titre<br/>des stations « oui » sans titre frais,<br/>4 à la fois ; tableau du direct, thème,<br/>menu Radio de l'ordinateur"]:::code
         E80a --- E86a --- E87a
         N1b --- E92a
+        N1b --- E90a
     end
 
     subgraph API["API Express : en couches"]
@@ -119,6 +121,8 @@ flowchart LR
         A9["Erreurs centrales : 400, 404, 500"]:::code
         A6["Relevé du titre (ICY) + classification<br/>stricte, pendant l'écoute (ELS-71)<br/>et au test des titres (ELS-89)"]:::code
         T71a["Service du titre en cours : relu au plus<br/>toutes les 25 s, 10 lectures à la fois au plus,<br/>freshTitle (ELS-71)"]:::code
+        T90a["Limite par visiteur du titre en cours :<br/>300 demandes par minute et par IP<br/>(trust proxy), 429 (ELS-90)"]:::code
+        A1 --> T90a
         A2 --> T71a --> A4
         T71a --> A6
         A7["Tâche nocturne de synchro<br/>(ELS-37, réutilise l'importation)"]:::decide
@@ -270,6 +274,7 @@ flowchart LR
 - **Le lecteur** (ELS-25, ELS-65, [ADR-0011](adr/0011-lecteur-unique-son-direct-et-moment-en-attente.md)) : `PlayerProvider`, placé dans `Layout`, garde la station en cours, la liste d'entrée et l'état (arrêt, chargement, lecture, pause, panne, son bloqué), et possède le seul élément `<audio>` de l'application. Chaque ligne de station a un bouton « Écouter … » ; le son ne démarre que dans le gestionnaire du toucher, et l'élément lit directement le flux HTTPS de la station. Le mini-lecteur s'affiche au-dessus des onglets ; l'écran `/lecteur` montre tout en grand.
 - **La radio suivante** est prise dans la liste d'entrée (les stations du lieu ou du thème d'où l'on a lancé la radio), en boucle, jamais ailleurs. **Un flux en panne** (erreur de l'élément audio, ou aucun son au bout de 10 secondes) affiche sa cause en mots simples, « Réessayer » et la radio suivante du même lieu ou thème. Un son bloqué par le navigateur affiche un bouton « Relancer le son ».
 - **Le titre en cours** est demandé à `GET /api/stations/:id/now-playing` (contrat commun, route codée par ELS-71) pendant la lecture seulement : dès que le son arrive, puis toutes les 30 secondes ; arrêt à la pause, au changement de radio et au démontage. Un appel en échec affiche « Titre indisponible », jamais l'ancien titre. Media Session montre le nom de la station et le titre seulement s'il est transmis, avec lecture, pause et radio suivante.
+- **Les titres dès l'ouverture d'un écran** (ELS-90, [ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md), exception au gel) : `hooks/use-live-titles.js` reçoit la liste des stations affichées et, une seule fois à l'ouverture (et à chaque nouveau lieu ou thème), demande à `GET /api/stations/:id/now-playing` le titre de chaque station `givesTitles === true` qui n'a pas de titre frais, jamais les « non » ni les « pas encore testées ». 4 demandes à la fois au plus, 60 par écran au plus ; erreurs et 429 ignorés sans rien afficher ; un `AbortController` coupe tout quand l'écran est quitté. Il rend la même liste, dans le même ordre, avec les titres arrivés : `PlaceBoardPage` et `ThemePage` (téléphone) l'affichent dans leurs lignes, `PlacesDesktop` dans les options du menu « Radio » (« Cool FM — Fela Kuti – Zombie »). Pas de relecture périodique : seul le lecteur relit le titre, toutes les 30 secondes.
 - **Garder ce moment** (ELS-26) : connecté, l'écran envoie `POST /api/moments` et annonce « Moment gardé » (`role="status"`). Sans compte, le moment attend dans `sessionStorage` et l'écran propose de créer un compte ou de se connecter ; après la réussite, l'interface ouvre le lecteur, qui envoie le moment sans ressaisie, l'efface et le confirme.
 - **L'habillage** (ELS-78, [ADR-0015](adr/0015-habillage-pixel-art-et-ecran-d-entree.md)) reprend le prototype en pixel art : ses couleurs, rayons, ombres et lueurs sont les variables CSS de `index.css` ; le bleu lumineux `--primaire-vif` est réservé aux formes, le texte bleu est `--primaire` (contrastes dans `docs/els-7-maquettes.md`). Les illustrations, toutes décoratives (`alt=""`), sont des composants de `components/PixelArt.jsx` : la carte du monde en pixels (lieux, lecteur), le drapeau en pixels du pays (`PixelFlag`, vignette des lieux, des stations, des moments et des pays du passeport ; la petite antenne pour un pays sans drapeau dessiné, jamais une image inventée d'un lieu), le logo en onde, et l'antenne sur son île recadrée du prototype. Le même logo en onde, sur un carré bleu nuit, est l'icône de l'onglet du navigateur (`web/public/favicon.svg`, ELS-84 ; elle remplace l'éclair de Vite laissé par le modèle de départ). Les SVG sont fabriqués par `web/scripts/build-pixel-art.js` à partir de Natural Earth (domaine public), versionnés, et le script n'est pas lancé au build.
 - **Les drapeaux de tous les pays** (ELS-85, [ADR-0020](adr/0020-drapeaux-en-pixels-de-tous-les-pays-tires-de-flag-icons.md), exception au gel) : 249 drapeaux en pixels (18 × 12), six dessinés à la main et les autres tirés de flag-icons 7.6.0 (licence MIT) par `web/scripts/build-pixel-flags.js` (rendu sans anticrénelage par `@resvg/resvg-js`, dépendance de développement, puis dans chaque case la couleur la plus fréquente, les couleurs rares d'un emblème pesant plus ; coins transparents du Népal gardés). Ce ne sont pas des imports : ce sont des fichiers statiques de `web/public/flags/`, servis à `/flags/<code>.svg` (`img-src 'self'`), avec leur `LICENSE`. `PixelFlag` lit la liste produite `components/flag-codes.js` pour savoir, sans requête, si un code a un drapeau ; seul un code de la liste devient une adresse, tout autre garde l'antenne. `loading="lazy"` : le navigateur ne demande que les drapeaux proches de l'écran. Sur ordinateur, le drapeau du lieu choisi est devant le menu « Lieu » (un `<select>` ne montre pas d'image) et la bulle d'un point de la carte montre le drapeau de chaque lieu.
@@ -390,6 +395,8 @@ web/src/
 ├── hooks/
 │   ├── use-api-data.js       crochet : chargement, erreur avec nouvel essai, données ; réponse en retard ignorée
 │   ├── use-api-data.test.js
+│   ├── use-live-titles.js    titres demandés une fois à l'ouverture d'un écran, stations « oui » sans titre, 4 à la fois, 60 au plus (ELS-90)
+│   ├── use-live-titles.test.js
 │   ├── use-member-data.js    useApiData des écrans privés : un 401 part à MembersOnly (ELS-20)
 │   ├── use-session-expired.js   signal « session expirée » fourni par MembersOnly (ELS-20)
 │   ├── use-removable-moments.js moments retirés de la liste après suppression (ELS-20)
@@ -472,14 +479,15 @@ api/src/
 │   ├── themes-routes.test.js thème vide et voisin, chaîne de voisins, 404, 400
 │   ├── passport-routes.js    /api/passport : pays et moments d'un pays (session exigée, ELS-20)
 │   ├── passport-routes.test.js   401, 400, 404, ordre des pays, un membre B face au passeport de A
-│   ├── stations-routes.js    /api/stations/:id/now-playing : titre en cours, publique (ELS-71)
-│   ├── stations-routes.test.js  flux simulé : titre écrit, cache de 25 s, faux titre effacé, 404, 400
+│   ├── stations-routes.js    /api/stations/:id/now-playing : titre en cours, publique (ELS-71), limitée par visiteur (ELS-90)
+│   ├── stations-routes.test.js  flux simulé : titre écrit, cache de 25 s, faux titre effacé, 404, 400 ; 429 au-delà de 300 demandes par minute et par IP
 │   └── docs-routes.js        /api/openapi.json et la page /api/docs/ (Swagger UI), publiques (ELS-29)
 ├── middlewares/
 │   ├── validate.js           vérifie params, query et body avec un schéma Zod (400)
 │   ├── validate.test.js
 │   ├── require-auth.js       session valide exigée, sinon 401 ; range le membre dans req.user
 │   ├── login-rate-limit.js   au-delà de 10 échecs de connexion par e-mail en 15 min : 429
+│   ├── now-playing-rate-limit.js   au-delà de 300 demandes du titre en cours par minute et par IP : 429 (ELS-90)
 │   ├── not-found.js          route inconnue sous /api (404)
 │   ├── error-handler.js      gestion d'erreurs centrale, branchée en dernier
 │   └── error-handler.test.js
@@ -660,13 +668,14 @@ flowchart LR
 | Corps trop gros ou mal encodé | 413, 415 | Requête refusée |
 | Pas de session valide (`requireAuth`) | 401 | Connexion requise |
 | Trop d'échecs de connexion (`login-rate-limit`) | 429 | Trop de tentatives de connexion… |
+| Trop de demandes du titre en cours (`now-playing-rate-limit`, ELS-90) | 429 | Trop de demandes de titres… |
 | Erreur prévue d'un service (`HttpError`) : identifiants faux, e-mail déjà inscrit, station ou moment introuvable… | son code (401, 404, 409…) | son message |
 | Route inconnue sous `/api` | 404 | Ressource introuvable |
 | Erreur imprévue, y compris un code 4xx posé par une autre bibliothèque | 500 | Erreur interne du serveur |
 
 **Une erreur imprévue ne laisse rien fuiter.** Son détail (message technique, pile d'appels, adresse de la base) part seulement dans les journaux du serveur : le client ne reçoit que le message générique, qui ne donne aucune prise à un attaquant. Une `HttpError` 5xx lancée par un service est montrée telle quelle, mais aussi journalisée.
 
-**Limites connues.** Le compteur des échecs de connexion vit dans la mémoire du serveur : il repart à zéro au redémarrage. L'inscription n'est pas encore limitée en nombre (à revoir avec ELS-42). Hors de `/api`, Express répond encore avec sa page HTML par défaut : l'interface est servie à part, par le site statique de Render (ELS-15). Si une réponse a déjà commencé à partir quand une erreur survient, on ne peut plus la changer : Express coupe la connexion.
+**Limites connues.** Le compteur des échecs de connexion, comme celui des demandes du titre en cours, vit dans la mémoire du serveur : il repart à zéro au redémarrage. Ce second compteur compte par adresse IP, lue dans `X-Forwarded-For` grâce à `app.set('trust proxy', true)` (derrière les relais de Render) ; cette adresse peut être écrite par le client, donc la limite freine l'abus ordinaire, et le plafond de 10 lectures du service reste la vraie barrière ([ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md)). L'inscription n'est pas encore limitée en nombre (à revoir avec ELS-42). Hors de `/api`, Express répond encore avec sa page HTML par défaut : l'interface est servie à part, par le site statique de Render (ELS-15). Si une réponse a déjà commencé à partir quand une erreur survient, on ne peut plus la changer : Express coupe la connexion.
 
 ### En-têtes de sécurité (ELS-28)
 
@@ -713,7 +722,7 @@ Deux routes publiques (sans `requireAuth` : on écoute sans compte) servent la l
 | Route | Middlewares | Réponse |
 | --- | --- | --- |
 | `GET /api/themes` | | 200 `{ themes: [{ slug, name, stationCount }] }`, dans l'ordre de la liste, thèmes vides compris |
-| `GET /api/themes/:slug/stations` | `validate` (forme du slug) | 200 `{ theme, stations, neighbor }`, chaque station avec son lieu, le code de son pays (`countryCode`, pour le drapeau, ELS-78) et son fuseau (`timezone`, pour l'heure locale du lecteur) ; 400 si le slug est mal formé ; 404 s'il n'est pas dans la liste |
+| `GET /api/themes/:slug/stations` | `validate` (forme du slug) | 200 `{ theme, stations, neighbor }`, chaque station avec son lieu, le code de son pays (`countryCode`, pour le drapeau, ELS-78), son fuseau (`timezone`, pour l'heure locale du lecteur) et `givesTitles` (`true`, `false` ou `null`, ELS-90) ; 400 si le slug est mal formé ; 404 s'il n'est pas dans la liste |
 
 - **La liste vit dans `config/themes.js`** (nom, étiquettes Radio Browser, voisin) ; la migration 003 n'écrit en base que le slug et le nom. Un test vérifie que les deux restent identiques.
 - **Seules les stations actives** sont comptées et montrées, avec leur lieu. Le titre passe par `freshTitle` : lu il y a moins de 5 minutes, sinon `null` (« titre indisponible »).
@@ -832,7 +841,7 @@ sequenceDiagram
 - **Retest au bout de 30 jours**, pour « oui » comme pour « non » (`TITLES_RECHECK_AFTER_DAYS`). Une station « oui » qui ne donne plus de titre pendant l'écoute ne change pas d'état : le prochain test la corrige.
 - **Hors de la transaction de l'import** : chaque test est enregistré aussitôt ; une commande interrompue garde ce qui est fait, la suivante reprend avec ce qui reste.
 - **Durée** : environ 2 600 stations, 5 s au pire chacune, 10 à la fois : une vingtaine de minutes la première fois. Options : `npm run stations:import -- --sans-test-des-titres` (import seul), `-- --titres-seulement` (test seul).
-- **Aucune route ne lit encore `gives_titles`** : rien ne change à l'écran (ELS-90 s'en servira).
+- **`gives_titles` est lu par les routes qui listent des stations** depuis ELS-90 (`givesTitles` dans les réponses) : l'interface ne demande le titre en cours, dès l'ouverture d'un écran, que des stations « oui ».
 
 ### Lieux et tableau du direct (ELS-23)
 
@@ -842,7 +851,7 @@ Les trois routes des lieux sont **publiques** : pas de `requireAuth`, on écoute
 | --- | --- | --- |
 | `GET /api/places` | `validate` (query : `theme` facultatif, schéma strict, ELS-86) | 200 `{ places: [{ id, name, countryCode, countryName, timezone, latitude, longitude, stationCount }] }` : les lieux qui ont au moins une station active, triés par pays en français puis par nom (ELS-70) ; `latitude` et `longitude` valent `null` pour un lieu sans position (ELS-80) ; avec `?theme=`, seulement les lieux qui ont une station active de ce thème, et `stationCount` ne compte qu'elles (ELS-86) ; 404 thème inconnu ; 400 paramètre mal formé ou inattendu |
 | `GET /api/places/random` | `validate` (query : `theme` facultatif, schéma strict, ELS-86) | 200 `{ place, stations, stationId }` : le tableau du direct d'un lieu tiré au hasard parmi ceux qui ont une station active, et la station tirée (« Surprends-moi », ELS-70, [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)) ; `Cache-Control: no-store` ; avec `?theme=`, le tirage reste dans ce thème (ELS-86) ; 404 aucune radio en direct, ou thème inconnu ; 400 paramètre mal formé ou inattendu |
-| `GET /api/places/:id/stations` | `validate` (id : chiffres seulement, entier positif ; query : `theme` facultatif, schéma strict, ELS-86) | 200 `{ place, stations: [{ id, name, streamUrl, homepageUrl, title }] }` ; avec `?theme=`, seulement les stations de ce thème (ELS-86) ; 404 lieu introuvable ou thème inconnu ; 400 identifiant invalide, paramètre mal formé ou inattendu |
+| `GET /api/places/:id/stations` | `validate` (id : chiffres seulement, entier positif ; query : `theme` facultatif, schéma strict, ELS-86) | 200 `{ place, stations: [{ id, name, streamUrl, homepageUrl, givesTitles, title }] }` (`givesTitles` : `true`, `false` ou `null`, ELS-90) ; avec `?theme=`, seulement les stations de ce thème (ELS-86) ; 404 lieu introuvable ou thème inconnu ; 400 identifiant invalide, paramètre mal formé ou inattendu |
 
 ```mermaid
 sequenceDiagram
@@ -868,15 +877,15 @@ sequenceDiagram
 
 - **Une station masquée n'est jamais renvoyée**, et elle ne compte pas dans `stationCount`. Un lieu sans station active n'apparaît pas dans la liste.
 - **La règle des 5 minutes n'existe qu'une fois**, dans `services/fresh-title.js`, partagée avec les moments (ELS-19). Le titre brut et son heure de lecture ne quittent jamais l'API : seul `title` part au client.
-- **`last_title` est écrit par le relevé du titre pendant l'écoute** (ELS-71, section suivante) : une station n'a donc un titre au tableau que si quelqu'un l'a écoutée dans les 5 dernières minutes, et si son flux donne un vrai titre.
+- **`last_title` est écrit par le relevé du titre pendant l'écoute** (ELS-71, section suivante), par le test des titres à l'import (ELS-89), et à l'ouverture d'un écran pour les stations qui donnent leurs titres (ELS-90) : la réponse du tableau garde ce qui est en base, et l'interface demande ensuite le titre de ces stations-là, qui s'ajoute à sa place.
 
 ### Titre en cours, relevé pendant l'écoute (ELS-71)
 
-Le bloc A6 est codé : pendant l'écoute, le lecteur (ELS-25) appelle toutes les 30 secondes une route **publique** qui donne le titre en cours de la station. Les choix sont expliqués dans l'[ADR-0010](adr/0010-titre-releve-pendant-l-ecoute.md).
+Le bloc A6 est codé : pendant l'écoute, le lecteur (ELS-25) appelle toutes les 30 secondes une route **publique** qui donne le titre en cours de la station. Les écrans d'un lieu et d'un thème l'appellent aussi une fois à leur ouverture, pour les stations qui donnent leurs titres (ELS-90). Les choix sont expliqués dans l'[ADR-0010](adr/0010-titre-releve-pendant-l-ecoute.md) et l'[ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md).
 
 | Route | Middlewares | Réponse |
 | --- | --- | --- |
-| `GET /api/stations/:id/now-playing` | `validate` (id : chiffres seulement, entier positif) | 200 `{ stationId, title, readAt }` : `title` « Artiste – Titre » ou `null`, `readAt` heure ISO de la lecture qui a donné ce titre, ou `null` ; 404 station inconnue ou masquée ; 400 identifiant invalide |
+| `GET /api/stations/:id/now-playing` | limite par visiteur (300 par minute et par IP, ELS-90), puis `validate` (id : chiffres seulement, entier positif) | 200 `{ stationId, title, readAt }` : `title` « Artiste – Titre » ou `null`, `readAt` heure ISO de la lecture qui a donné ce titre, ou `null` ; 404 station inconnue ou masquée ; 400 identifiant invalide ; 429 plus de 300 demandes en une minute depuis la même adresse IP |
 
 ```mermaid
 sequenceDiagram
@@ -911,6 +920,31 @@ sequenceDiagram
 - **Le serveur ne lit que l'adresse enregistrée en base**, en HTTPS, redirections comprises ; le navigateur n'envoie que l'identifiant.
 - **Un texte refusé ou absent efface l'ancien titre** : il ne survit pas à un relevé qui n'en trouve plus.
 - **Limites connues** : les flux HLS et OGG n'ont jamais de titre ; un faux titre de forme parfaite (épisode de feuilleton) peut passer ; des vrais titres sont refusés exprès (mot d'antenne, tiret collé, « Titre / Artiste »).
+
+### Titres dès l'ouverture d'un écran (ELS-90)
+
+Le moment « waouh » d'Aminata : elle ouvre Dakar et voit ce qui passe avant d'écouter. C'est une exception au gel ; les choix sont expliqués dans l'[ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md), qui remplace le point « Pas de lecture à l'ouverture d'un écran » de l'ADR-0010. **Aucune nouvelle route, aucune migration.**
+
+```mermaid
+sequenceDiagram
+    participant E as Écran d'un lieu (navigateur)
+    participant A as API
+    participant S as Service du titre en cours
+    E->>A: GET /api/places/1/stations
+    A-->>E: 200 stations, chacune avec title (frais ou null) et givesTitles
+    Note over E: l'écran s'affiche tout de suite
+    loop chaque station givesTitles = true sans titre, 4 à la fois au plus
+        E->>A: GET /api/stations/7/now-playing (limite par IP)
+        A->>S: getNowPlaying : cache de 25 s, 10 lectures au plus
+        S-->>E: 200 { stationId, title, readAt }
+        Note over E: titre ajouté à sa ligne, ordre inchangé
+    end
+```
+
+- **Seules les stations « oui » sans titre frais** sont demandées (`givesTitles === true`), jamais les « non » ni les « pas encore testées » ; une réponse vide, une erreur ou un 429 n'affichent rien.
+- **Les protections de l'ADR-0010 s'appliquent telles quelles** : une lecture par station toutes les 25 secondes, tous visiteurs confondus ; 10 lectures simultanées sur le serveur, la onzième reçoit la valeur en base.
+- **Une limite par visiteur** : 300 demandes par minute et par adresse IP (`middlewares/now-playing-rate-limit.js`), avant la validation ; l'interface en fait au plus 60 par écran : quatre changements de lieu en une minute laissent encore la place au lecteur (les demandes coupées en quittant un écran sont déjà comptées).
+- **Une seule passe par écran**, pas de relecture périodique ; un `AbortController` coupe les demandes quand on quitte l'écran.
 
 ### Documentation de l'API (C12, ELS-29)
 

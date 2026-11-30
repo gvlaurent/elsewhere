@@ -110,6 +110,32 @@ test('GET /api/places/:id/stations : titre récent montré, vieux titre « indis
   assert.equal('lastTitleReadAt' in teranga, false);
 });
 
+test('GET /api/places/:id/stations et /api/places/random disent si chaque station donne ses titres (ELS-90)', requiresDatabase, async (t) => {
+  const { db, url, dakar } = await startPlacesApi(t);
+  // Radio Teranga : « oui » ; Sabar FM : jamais testée (null, l'état après
+  // l'import). Une station « non » est vérifiée dans le test suivant.
+  await db.query(
+    "UPDATE stations SET gives_titles = true, titles_checked_at = now() WHERE name = 'Radio Teranga'",
+  );
+
+  const board = await sendRequest(url(`/api/places/${dakar.id}/stations`));
+  const draw = await sendRequest(url('/api/places/random'));
+
+  for (const response of [board, draw]) {
+    assert.equal(response.status, 200);
+    assert.deepEqual(
+      response.json.stations.map(({ name, givesTitles }) => [name, givesTitles]),
+      [['Radio Teranga', true], ['Sabar FM', null]],
+    );
+  }
+
+  await db.query(
+    "UPDATE stations SET gives_titles = false, titles_checked_at = now() WHERE name = 'Sabar FM'",
+  );
+  const after = await sendRequest(url(`/api/places/${dakar.id}/stations`));
+  assert.equal(after.json.stations[1].givesTitles, false);
+});
+
 test('GET /api/places/:id/stations d\'un lieu existant sans station active : liste vide', requiresDatabase, async (t) => {
   const { url, mexico } = await startPlacesApi(t);
 
