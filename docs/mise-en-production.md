@@ -75,22 +75,24 @@ Le modèle à copier sur un poste est [`api/.env.example`](../api/.env.example).
 
 ## 4. Les migrations de la base
 
-- **Uniquement vers l'avant.** Une migration est un fichier SQL numéroté (`api/src/db/migrations/001_…` à `004_…`), appliqué une seule fois et jamais modifié ensuite ([ADR-0001](adr/0001-migrations-en-sql-pur.md)). La table `schema_migrations` garde la liste de celles déjà passées.
+- **Uniquement vers l'avant.** Une migration est un fichier SQL numéroté (`api/src/db/migrations/001_…` à `005_…`), appliqué une seule fois et jamais modifié ensuite ([ADR-0001](adr/0001-migrations-en-sql-pur.md)). La table `schema_migrations` garde la liste de celles déjà passées.
 - **Appliquées au démarrage de l'API**, à chaque mise en ligne (section 1, étape 5). Personne ne lance de migration à la main contre la base en ligne.
-- **Testées avant** : chaque série de tests rejoue toutes les migrations de zéro dans un schéma jetable, et la migration 004 est aussi rejouée sur une base qui contient déjà des lieux.
+- **Testées avant** : chaque série de tests rejoue toutes les migrations de zéro dans un schéma jetable, la migration 004 est aussi rejouée sur une base qui contient déjà des lieux, et la 005 sur une base qui contient déjà des stations.
 - **Une migration ratée** est annulée en entier (elle tourne dans une transaction) : la base reste dans l'état d'avant, le serveur ne démarre pas, l'ancienne version reste en ligne. On corrige par une nouvelle pull request.
 
 ## 5. Revenir en arrière
 
 - **Le code** : dans le tableau de bord de Render, service concerné, onglet « Events » (liste des déploiements), bouton **« Rollback »** sur un déploiement précédent qui marchait. Render relance cette version sans reconstruire depuis GitHub. Render peut désactiver le déploiement automatique après un retour arrière : vérifier ce réglage, puis corriger `main` par une pull request (par exemple un `git revert` du commit fautif), qui repassera par la CI.
-- **La base** : une migration déjà appliquée **n'est pas défaite**. Pour revenir sur un changement de structure, on écrit une **nouvelle migration** qui le corrige. C'est pourquoi les migrations d'Elsewhere ajoutent sans retirer (la 004 ajoute deux colonnes facultatives) : une version précédente du code continue de marcher avec la base plus récente.
+- **La base** : une migration déjà appliquée **n'est pas défaite**. Pour revenir sur un changement de structure, on écrit une **nouvelle migration** qui le corrige. C'est pourquoi les migrations d'Elsewhere ajoutent sans retirer (la 004 et la 005 ajoutent chacune deux colonnes facultatives) : une version précédente du code continue de marcher avec la base plus récente.
 
 ## 6. Le catalogue des stations
 
-L'importation (`npm run stations:import`, [ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md)) recopie depuis Radio Browser les stations des lieux de départ (`api/src/config/starting-places.js` : six lieux choisis et la capitale de chaque pays, 196 lieux depuis ELS-70, [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)) et les rattache aux thèmes. Elle interroge trois pays à la fois et dure une vingtaine de secondes (mesuré sur un schéma jetable le 29/11/2026). Elle n'a pas de route HTTP et ne tourne pas toute seule (la tâche de chaque nuit viendra avec ELS-37).
+L'importation (`npm run stations:import`, [ADR-0005](adr/0005-importation-des-stations-depuis-radio-browser.md)) recopie depuis Radio Browser les stations des lieux de départ (`api/src/config/starting-places.js` : six lieux choisis et la capitale de chaque pays, 196 lieux depuis ELS-70, [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md)) et les rattache aux thèmes. Elle interroge trois pays à la fois et dure une vingtaine de secondes (mesuré sur un schéma jetable le 29/11/2026). Ensuite, elle **teste les titres** (ELS-89, [ADR-0022](adr/0022-test-des-titres-a-l-import.md)) : elle lit une fois le flux de chaque station jamais testée ou testée il y a plus de 30 jours, dix à la fois, et note si elle donne ses titres. **Le premier test dure une vingtaine de minutes** (environ 2 600 stations, 5 secondes au pire chacune) ; les suivants ne lisent que les nouvelles stations et celles du mois écoulé. Elle n'a pas de route HTTP et ne tourne pas toute seule (la tâche de chaque nuit viendra avec ELS-37).
 
 - **Quand la relancer** : après avoir recréé la base, après un changement de la liste des lieux ou des thèmes (`config/starting-places.js`, `config/themes.js`), ou pour rafraîchir le catalogue (des radios ferment, d'autres ouvrent).
-- **Comment** : depuis un poste, dans `api/`, avec dans `api/.env` la `DATABASE_URL` de la base visée, puis `npm run stations:import`. Elle peut être relancée sans risque : une station déjà présente est mise à jour, pas dupliquée. Elle commence par un bilan (pays demandés, lieux avec au moins une station, stations gardées), puis affiche ce qu'elle a gardé et écarté, et pourquoi.
+- **Comment** : depuis un poste, dans `api/`, avec dans `api/.env` la `DATABASE_URL` de la base visée, puis `npm run stations:import`. Elle peut être relancée sans risque : une station déjà présente est mise à jour, pas dupliquée. Elle commence par un bilan (pays demandés, lieux avec au moins une station, stations gardées), puis affiche ce qu'elle a gardé et écarté, et pourquoi, et enfin le bilan des titres : stations testées pendant l'exécution, stations qui donnent leurs titres au total et pour chacun des six lieux de départ.
+- **Options** (après `--`) : `npm run stations:import -- --sans-test-des-titres` importe sans tester les flux (une vingtaine de secondes) ; `npm run stations:import -- --titres-seulement` teste les flux sans redemander l'annuaire. Le test peut être interrompu (Ctrl+C) sans dommage : chaque station testée est enregistrée aussitôt, et la commande suivante reprend avec celles qui restent.
+- **Après la migration 005** (ELS-89) : elle s'applique seule au démarrage de l'API après la mise en ligne (section 1), ou depuis un poste avec `npm run db:migrate` ; puis `npm run stations:import` remplit l'état « donne ses titres ».
 - **Qui** : Gabriel seulement. Les agents de code ne lancent ni migration ni importation contre la base en ligne.
 
 ## 7. Vérifier la version en ligne après chaque mise en ligne
@@ -133,7 +135,7 @@ Si les services ou la base sont perdus, tout se recrée depuis le dépôt :
 2. **Secret de la CI** : sur GitHub, Settings → Secrets and variables → Actions, mettre à jour `DATABASE_URL`.
 3. **Services** : dans Render, New → Blueprint, choisir le dépôt GitHub. Render lit `render.yaml`, crée `elsewhere-api` et `elsewhere-web`, et demande la valeur de `DATABASE_URL` (le seul `sync: false`).
 4. **Adresse de l'API** : Render peut ajouter un suffixe au nom de l'API (aujourd'hui `-ypk5`). Si l'adresse change, mettre à jour la destination de la réécriture `/api/*` dans `render.yaml`, par une pull request.
-5. **Première migration** : rien à lancer. Au premier démarrage, l'API applique les migrations 001 à 004 sur la base vide.
+5. **Première migration** : rien à lancer. Au premier démarrage, l'API applique les migrations 001 à 005 sur la base vide.
 6. **Catalogue** : lancer l'importation depuis un poste (section 6), avec la nouvelle `DATABASE_URL` dans `api/.env`.
 7. **Vérification** : `npm run verifier:en-ligne -- <nouvelle adresse>` dans `e2e/` (section 7), puis un essai à la main : écouter une radio, créer un compte, garder un moment.
 8. **Protection de `main`** : vérifier sur GitHub que les trois contrôles de la CI, dont « Bout en bout (Playwright) », sont exigés avant fusion.

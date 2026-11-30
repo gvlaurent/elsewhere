@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le 30 novembre le test des titres à l'import ELS-89, exception au gel). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -56,7 +56,7 @@ Les fonctions de l'application, regroupées par grand domaine (les « quartiers 
 | Thèmes (F2, ELS-24) | Titre en cours : jamais de faux titre | Listes personnalisées (F8) | Consentement à l'inscription (C2) | Masquer / réactiver (F10) |
 | | Signaler une station en panne (C8) | Raccourcis (F11) | Export et suppression (F7) | Rôles vérifiés par l'API |
 
-Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les lieux avec leur heure locale et le tableau du direct (F1) sont codés (ELS-23) ; le tableau montre le titre d'une station seulement s'il a été relevé il y a moins de 5 minutes, sinon « titre indisponible ». L'API des moments horodatés (F5) est codée (ELS-19) : garder, lister du plus récent au plus ancien, supprimer, chacun réservé à son propriétaire. Le passeport par pays (F6) est codé (ELS-20, ELS-21 partie 2) : une requête groupée par pays sur les moments du membre, l'écran Passeport, l'écran d'un pays et « Mes moments », avec la suppression confirmée d'un moment. L'entrée par thème (F2) est codée (ELS-24) : la liste fermée de 11 thèmes avec leur nombre de stations actives, la page des stations d'un thème, et un thème voisin proposé quand un thème est vide ; l'importation rattache les stations aux thèmes d'après leurs étiquettes Radio Browser. Le relevé du titre en cours (« jamais de faux titre ») est codé côté API (ELS-71) : pendant l'écoute, le lecteur demande le titre toutes les 30 secondes et l'API relit le flux de la station au plus une fois toutes les 25 secondes, avec une classification stricte. La lecture du flux et la radio suivante (F3) sont codées (ELS-25, ELS-65) : un lecteur unique, le son lu en direct sans relais, la radio suivante prise dans le lieu ou le thème d'entrée, le flux en panne expliqué, Media Session sur l'écran verrouillé ; le titre en cours vient de la route d'ELS-71. « Garder ce moment » est codé à l'écran (ELS-26), y compris sans compte. L'API documentée (C12) est codée (ELS-29) : chaque route est décrite dans `api/openapi.yaml` et lisible sur la page `/api/docs/`. Les autres fonctions sont décidées, pas encore codées.
+Le compte, la connexion (F4), la déconnexion de C1 et le consentement à l'inscription (C2) sont codés : l'API avec ELS-17, les écrans avec ELS-21 et ELS-18. Le remplissage du cache des stations (F9) est codé sous forme d'une commande lancée à la main (ELS-22) ; la tâche de chaque nuit viendra avec ELS-37. Les lieux avec leur heure locale et le tableau du direct (F1) sont codés (ELS-23) ; le tableau montre le titre d'une station seulement s'il a été relevé il y a moins de 5 minutes, sinon « titre indisponible ». L'API des moments horodatés (F5) est codée (ELS-19) : garder, lister du plus récent au plus ancien, supprimer, chacun réservé à son propriétaire. Le passeport par pays (F6) est codé (ELS-20, ELS-21 partie 2) : une requête groupée par pays sur les moments du membre, l'écran Passeport, l'écran d'un pays et « Mes moments », avec la suppression confirmée d'un moment. L'entrée par thème (F2) est codée (ELS-24) : la liste fermée de 11 thèmes avec leur nombre de stations actives, la page des stations d'un thème, et un thème voisin proposé quand un thème est vide ; l'importation rattache les stations aux thèmes d'après leurs étiquettes Radio Browser. Le relevé du titre en cours (« jamais de faux titre ») est codé côté API (ELS-71) : pendant l'écoute, le lecteur demande le titre toutes les 30 secondes et l'API relit le flux de la station au plus une fois toutes les 25 secondes, avec une classification stricte. L'import teste aussi, une fois tous les 30 jours, si le flux de chaque station donne ses titres (ELS-89, [ADR-0022](adr/0022-test-des-titres-a-l-import.md)) : la base le sait, aucun écran ne s'en sert encore (ELS-90). La lecture du flux et la radio suivante (F3) sont codées (ELS-25, ELS-65) : un lecteur unique, le son lu en direct sans relais, la radio suivante prise dans le lieu ou le thème d'entrée, le flux en panne expliqué, Media Session sur l'écran verrouillé ; le titre en cours vient de la route d'ELS-71. « Garder ce moment » est codé à l'écran (ELS-26), y compris sans compte. L'API documentée (C12) est codée (ELS-29) : chaque route est décrite dans `api/openapi.yaml` et lisible sur la page `/api/docs/`. Les autres fonctions sont décidées, pas encore codées.
 
 ## 3. Vue applicative : composants et flux
 
@@ -95,6 +95,7 @@ flowchart LR
         A4["Accès aux données : SQL paramétré<br/>(comptes, sessions, lieux, stations,<br/>thèmes, moments, passeport,<br/>titre en cours)"]:::code
         A4b["Client Radio Browser : serveurs par DNS,<br/>délai maximal (ELS-22) ; 3 pays à la fois,<br/>pause si demandée (ELS-70)"]:::code
         A10["Commande npm run stations:import<br/>(ELS-22) ; 196 lieux : 6 choisis +<br/>la capitale de chaque pays (ELS-70)"]:::code
+        T89a["Service du test des titres : chaque<br/>station à tester (jamais, ou il y a<br/>plus de 30 jours) lue une fois,<br/>10 à la fois ; oui / non (ELS-89)"]:::code
         E70b["Tirage « Surprends-moi » :<br/>GET /api/places/random,<br/>un lieu puis une radio (ELS-70)"]:::code
         E70c["Script build-capitals.js (à la main) :<br/>Natural Earth + zone.tab →<br/>config/capitals.js versionné (ELS-70)"]:::code
         E86b["Filtre ?theme= sur les lieux,<br/>le tableau du direct et le tirage ;<br/>404 thème inconnu (ELS-86)"]:::code
@@ -108,11 +109,13 @@ flowchart LR
         A2 --> A3f --> A4
         A2 --> P20b --> A4
         A10 --> A3c --> A4
+        A10 -- "après l'import" --> T89a --> A4
+        T89a --> A6
         E70c -. "écrit la liste lue par" .-> A10
         A3c --> A4b
         A5["Middleware de session requireAuth :<br/>qui es-tu ? (401) ; essais limités (429)"]:::code
         A9["Erreurs centrales : 400, 404, 500"]:::code
-        A6["Relevé du titre (ICY) + classification<br/>stricte, pendant l'écoute (ELS-71)"]:::code
+        A6["Relevé du titre (ICY) + classification<br/>stricte, pendant l'écoute (ELS-71)<br/>et au test des titres (ELS-89)"]:::code
         T71a["Service du titre en cours : relu au plus<br/>toutes les 25 s, 10 lectures à la fois au plus,<br/>freshTitle (ELS-71)"]:::code
         A2 --> T71a --> A4
         T71a --> A6
@@ -122,7 +125,7 @@ flowchart LR
         A1 -- "sert la documentation" --> O29a
     end
 
-    DB[("PostgreSQL chez Supabase<br/>9 tables + sessions,<br/>migrations 001 à 004<br/>(004 : position des lieux, ELS-80)")]:::code
+    DB[("PostgreSQL chez Supabase<br/>9 tables + sessions,<br/>migrations 001 à 005<br/>(004 : position des lieux, ELS-80 ;<br/>005 : stations qui donnent<br/>leurs titres, ELS-89)")]:::code
 
     subgraph EXT["Services externes"]
         direction TB
@@ -514,6 +517,8 @@ api/src/
 │   ├── places-service.test.js   repositories simulés : titre récent, vieux titre, lieu inconnu, tri, tirage
 │   ├── stations-import-service.js   annuaire (3 pays à la fois, ELS-70) → tri → base, en une transaction
 │   ├── stations-import-service.test.js   annuaire simulé : en erreur, trop lent, 2e importation
+│   ├── titles-check-service.js   après l'import : chaque station à tester lue une fois, 10 à la fois, oui ou non ; bilan (ELS-89)
+│   ├── titles-check-service.test.js   lecteur ICY simulé : oui, textes refusés, injoignable, 30 jours, limite de 10
 │   ├── moments-service.js    garder, lister, supprimer un moment ; copies, titre frais égal au titre vu, instant ; 404
 │   ├── moments-service.test.js   sur des repositories simulés, sans base
 │   ├── theme-rules.js        étiquettes → thèmes, voisin d'un thème vide (module pur)
@@ -532,7 +537,7 @@ api/src/
 │   ├── icy-client.js         StreamTitle du premier bloc ICY d'un flux : HTTPS, 5 s, 64 Ko au plus, jamais d'erreur (ELS-71)
 │   └── icy-client.test.js    faux https.get : redirections, HLS, OGG, flux muet ou coupé, encodages
 ├── commands/
-│   ├── import-stations.js    npm run stations:import : lance l'importation, affiche le rapport
+│   ├── import-stations.js    npm run stations:import : lance l'importation puis le test des titres, affiche les rapports ; --sans-test-des-titres, --titres-seulement (ELS-89)
 │   └── import-stations.test.js
 ├── repositories/
 │   ├── users-repository.js   comptes : créer, chercher par e-mail (SQL paramétré)
@@ -559,9 +564,10 @@ api/src/
 │   │   ├── 001_initial_schema.sql   les 9 tables, contraintes, index, déclencheur, RLS
 │   │   ├── 002_sessions.sql      la table des sessions de connexion (ELS-17)
 │   │   ├── 003_themes.sql        les thèmes fermés d'Elsewhere (ELS-24)
-│   │   └── 004_place_positions.sql   latitude et longitude facultatives des lieux, remplies pour les six lieux de départ (ELS-80)
+│   │   ├── 004_place_positions.sql   latitude et longitude facultatives des lieux, remplies pour les six lieux de départ (ELS-80)
+│   │   └── 005_station_titles_check.sql   gives_titles et titles_checked_at des stations : oui, non, pas encore testé (ELS-89)
 │   ├── postgres-error-codes.js   noms des codes d'erreur de PostgreSQL (23505…)
-│   ├── schema.test.js        les 10 tables et les contraintes du modèle ; migration 004 rejouée sur une base qui a déjà les lieux (ELS-80)
+│   ├── schema.test.js        les 10 tables et les contraintes du modèle ; migration 004 rejouée sur une base qui a déjà les lieux (ELS-80) ; migration 005 rejouée sur une base qui a déjà des stations (ELS-89)
 │   └── start-database-for-tests.js  schéma jetable pour chaque fichier de test
 ├── app.test.js               l'application assemblée : santé, 404, 400, 413, 415, en-têtes de sécurité
 ├── openapi.test.js           la documentation face aux routes réelles, à requireAuth, au schéma OpenAPI et à Zod (ELS-29)
@@ -782,6 +788,42 @@ sequenceDiagram
 - **Pas de doublon** : à l'intérieur d'une importation (même identifiant, même flux, même nom dans un lieu), et d'une importation à l'autre (`ON CONFLICT (external_id)`).
 - **Une station masquée par un admin le reste** : l'importation ne touche jamais au statut.
 - **Limites connues** : une station qui disparaît de l'annuaire reste dans le cache jusqu'à la synchro de chaque nuit (ELS-37). Le repli sur le nom peut rattacher par erreur une station sans région dont le nom cite une ville où elle n'émet pas ; elle reste dans le bon pays.
+
+### Test des titres à l'import (ELS-89)
+
+Après l'import, la même commande lit **une fois** le flux de chaque station « à tester » pour savoir si elle donne ses titres, et range le résultat dans `stations.gives_titles` (oui, non, vide : pas encore testé) et `titles_checked_at` (migration 005). Les choix sont expliqués dans l'[ADR-0022](adr/0022-test-des-titres-a-l-import.md). C'est une exception au gel, qui prépare ELS-90 (les titres dès l'ouverture d'un lieu).
+
+```mermaid
+sequenceDiagram
+    participant K as Commande stations:import
+    participant S as Service du test des titres
+    participant D as Repository des stations
+    participant I as Client ICY
+    participant X as Serveurs de flux
+    participant B as PostgreSQL
+    K->>S: checkStationTitles(pool, { readStreamTitle })
+    S->>D: findStationsToCheckTitles(maintenant − 30 jours)
+    D->>B: SELECT … WHERE status = 'active' AND (titles_checked_at IS NULL OR titles_checked_at < $1)
+    loop chaque station, 10 à la fois au plus (file d'attente)
+        S->>I: readStreamTitle(adresse lue en base)
+        I->>X: GET (Icy-MetaData: 1), 5 s et 64 Ko au plus
+        X-->>I: premier bloc de métadonnées, ou rien
+        I-->>S: texte brut, ou null
+        S->>S: classifyTitle : « Artiste – Titre » ou null
+        S->>D: saveTitlesCheck(oui ou non, maintenant)
+        S->>D: saveStationTitle(titre), seulement pour un oui
+    end
+    S-->>K: { tested, givesTitles }
+    K->>S: summarizeStationTitles(pool)
+    S->>D: countTitlesByPlace (LEFT JOIN, count FILTER)
+    K->>K: affiche le bilan : testées, total, six lieux de départ
+```
+
+- **« Non »** : un texte refusé par la classification stricte, un flux sans métadonnées, injoignable, trop lent ou d'un format non lu (HLS, OGG). Une station masquée n'est pas testée.
+- **Retest au bout de 30 jours**, pour « oui » comme pour « non » (`TITLES_RECHECK_AFTER_DAYS`). Une station « oui » qui ne donne plus de titre pendant l'écoute ne change pas d'état : le prochain test la corrige.
+- **Hors de la transaction de l'import** : chaque test est enregistré aussitôt ; une commande interrompue garde ce qui est fait, la suivante reprend avec ce qui reste.
+- **Durée** : environ 2 600 stations, 5 s au pire chacune, 10 à la fois : une vingtaine de minutes la première fois. Options : `npm run stations:import -- --sans-test-des-titres` (import seul), `-- --titres-seulement` (test seul).
+- **Aucune route ne lit encore `gives_titles`** : rien ne change à l'écran (ELS-90 s'en servira).
 
 ### Lieux et tableau du direct (ELS-23)
 
