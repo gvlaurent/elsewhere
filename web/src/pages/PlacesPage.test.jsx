@@ -1,9 +1,10 @@
 // Tests de l'écran des lieux (maquette 01) : lieux avec heure locale et
-// nombre de radios, sans compte ; chargement, erreur et nouvel essai.
+// nombre de radios, sans compte ; chargement, erreur et nouvel essai ;
+// recherche d'un lieu par son nom ou son pays, sur téléphone (ELS-92).
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { callsTo, flagOf, renderApp, stubApi } from '../test-utils.jsx'
+import { callsTo, flagOf, renderApp, stubApi, stubMedia } from '../test-utils.jsx'
 
 const DAKAR = { id: 1, name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar', stationCount: 7 }
 const LAGOS = { id: 2, name: 'Lagos', countryCode: 'NG', countryName: 'Nigeria', timezone: 'Africa/Lagos', stationCount: 1 }
@@ -96,5 +97,117 @@ describe('Écran des lieux', () => {
     renderApp('/lieux')
 
     expect(await screen.findByText("Aucun lieu n'a de radio en direct pour l'instant.")).toBeInTheDocument()
+  })
+})
+
+describe('Écran des lieux : chercher un lieu (ELS-92)', () => {
+  const BOGOTA = { id: 3, name: 'Bogotá', countryCode: 'CO', countryName: 'Colombie', timezone: 'America/Bogota', stationCount: 4 }
+  const ALL = [BOGOTA, LAGOS, DAKAR]
+
+  // Ouvre la page des lieux sur téléphone et attend la liste. Renvoie
+  // l'utilisateur simulé, le champ de recherche et la liste.
+  async function openPlaces() {
+    stubApi({ 'GET /places': { status: 200, body: { places: ALL } } })
+    const user = userEvent.setup()
+    renderApp('/lieux')
+    const list = await screen.findByRole('list', { name: 'Lieux en direct' })
+    const search = screen.getByRole('searchbox', { name: 'Chercher un lieu' })
+    return { user, search, list }
+  }
+
+  // Les noms des lieux affichés, dans l'ordre.
+  function shownPlaces() {
+    const list = screen.queryByRole('list', { name: 'Lieux en direct' })
+    return list ? within(list).getAllByRole('link').map((link) => link.textContent) : []
+  }
+
+  it('champ vide : la liste complète, sans bouton d’effacement', async () => {
+    const { search } = await openPlaces()
+    expect(search).toHaveValue('')
+    expect(shownPlaces()).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Effacer la recherche' })).not.toBeInTheDocument()
+  })
+
+  it('filtre à chaque lettre, sur le nom du lieu, sans majuscules ni accents', async () => {
+    const { user, search } = await openPlaces()
+
+    await user.type(search, 'DAK')
+    expect(shownPlaces()).toEqual([expect.stringMatching(/^Dakar, Sénégal/)])
+
+    await user.clear(search)
+    await user.type(search, 'bogota')
+    expect(shownPlaces()).toEqual([expect.stringMatching(/^Bogotá, Colombie/)])
+  })
+
+  it('trouve un lieu par le nom de son pays en français', async () => {
+    const { user, search } = await openPlaces()
+    await user.type(search, 'senegal')
+    const dakar = screen.getByRole('link', { name: /Dakar, Sénégal/ })
+    expect(dakar).toHaveAttribute('href', '/lieux/1')
+    expect(shownPlaces()).toHaveLength(1)
+  })
+
+  it('annonce le nombre de résultats aux lecteurs d’écran', async () => {
+    const { user, search } = await openPlaces()
+    const count = screen.getByRole('status')
+    // Zone annoncée poliment : le lecteur d'écran finit sa phrase d'abord.
+    expect(count).toHaveAttribute('aria-live', 'polite')
+
+    await user.type(search, 'a')
+    expect(count).toHaveTextContent('3 lieux trouvés')
+    await user.type(search, 'gos')
+    expect(count).toHaveTextContent('1 lieu trouvé')
+    await user.type(search, 'x')
+    expect(count).toHaveTextContent('Aucun lieu trouvé')
+  })
+
+  it('aucun résultat : un message clair et un bouton qui vide le champ', async () => {
+    const { user, search } = await openPlaces()
+    await user.type(search, 'tokyo')
+
+    expect(screen.queryByRole('list', { name: 'Lieux en direct' })).not.toBeInTheDocument()
+    expect(screen.getByText('Aucun lieu ne correspond à « tokyo ».')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Voir tous les lieux' }))
+    expect(search).toHaveValue('')
+    expect(search).toHaveFocus()
+    expect(shownPlaces()).toHaveLength(3)
+  })
+
+  it('le bouton d’effacement vide le champ et rend le focus au champ', async () => {
+    const { user, search } = await openPlaces()
+    await user.type(search, 'lag')
+    expect(shownPlaces()).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Effacer la recherche' }))
+    expect(search).toHaveValue('')
+    expect(search).toHaveFocus()
+    expect(shownPlaces()).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Effacer la recherche' })).not.toBeInTheDocument()
+  })
+
+  it('aucune nouvelle demande à l’API pendant la recherche', async () => {
+    const fetchMock = stubApi({ 'GET /places': { status: 200, body: { places: ALL } } })
+    const user = userEvent.setup()
+    renderApp('/lieux')
+    await screen.findByRole('list', { name: 'Lieux en direct' })
+
+    await user.type(screen.getByRole('searchbox', { name: 'Chercher un lieu' }), 'dakar')
+    expect(callsTo(fetchMock, 'GET', '/places')).toHaveLength(1)
+  })
+
+  it('pas de champ quand aucun lieu n’est en direct', async () => {
+    stubApi({ 'GET /places': { status: 200, body: { places: [] } } })
+    renderApp('/lieux')
+    await screen.findByText("Aucun lieu n'a de radio en direct pour l'instant.")
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  })
+
+  it('sur ordinateur, rien ne change : pas de champ de recherche', async () => {
+    stubMedia({ desktop: true })
+    stubApi({ 'GET /places': { status: 200, body: { places: ALL } } })
+    renderApp('/lieux')
+    expect(await screen.findByRole('combobox', { name: 'Lieu' })).toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   })
 })

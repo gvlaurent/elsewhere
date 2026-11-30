@@ -12,7 +12,7 @@ Version en ligne : <https://elsewhere-web-ifej.onrender.com>, vérifiée le 29 n
 
 | # | Fonction | État | Preuve, ou ce qui manque |
 | --- | --- | --- | --- |
-| F1 | Parcourir les lieux et ouvrir le tableau du direct | **Livré** | ELS-23 (#38, #39) ; titre en cours relevé pendant l'écoute, refusé dans le doute, affiché s'il a moins de 5 minutes : ELS-71 (#42). 6 lieux de départ en ligne. |
+| F1 | Parcourir les lieux et ouvrir le tableau du direct | **Livré** | ELS-23 (#38, #39) ; titre en cours relevé pendant l'écoute, refusé dans le doute, affiché s'il a moins de 5 minutes : ELS-71 (#42). 6 lieux de départ en ligne. Recherche d'un lieu par son nom ou son pays sur téléphone (story A1, exception au gel) : ELS-92. |
 | F2 | Entrer par un thème | **Livré** | ELS-24 (#40) : liste fermée de 11 thèmes, stations de plusieurs lieux, thème vide expliqué avec un thème voisin. Limite : peu de stations par thème (voir section 3) ; ELS-70 ajoute la capitale de chaque pays (mesuré sur schéma jetable le 29/11/2026 : Afrobeats 5, Highlife 2, Cumbia 10, Jazz 119, Fado 1 ; en ligne : à mesurer après l'import). |
 | F3 | Écouter une station et passer à la suivante | **Livré** | ELS-25 et ELS-65 (#43) : lecteur unique, radio suivante dans le lieu ou le thème d'entrée, flux en panne expliqué, écran verrouillé ; ELS-76 (#48) pour les commandes Android. |
 | F4 | Créer un compte et se connecter | **Livré** | ELS-17 (#34) : mot de passe haché (Argon2id), session en base, cookie `HttpOnly`, `Secure`, `SameSite=Lax` ; écrans ELS-21 (#35). |
@@ -74,6 +74,7 @@ Le PRD du 30 octobre 2026 fait foi ; ses « écarts connus », en tête, notent 
 | La capitale de chaque pays devient un lieu (exception au gel) | 29/11/2026 | PRD, écart n° 10 ; [ADR-0019](adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md) |
 | Sur ordinateur, tout se passe sur la page Lieux : bandeau de lecture complet, filtre « Thème », plus d'écran Lecteur ni de tableau du direct (exception au gel) | 29/11/2026 | PRD, écart n° 12 ; [ADR-0021](adr/0021-page-lieux-ecran-unique-sur-ordinateur.md) |
 | Sur ordinateur, plus de page Thèmes (le filtre « Thème » la remplace), et un moment gardé avec un thème choisi enregistre ce thème (ELS-87, complément de la même exception) | 29/11/2026 | PRD, écart n° 12 ; [ADR-0021](adr/0021-page-lieux-ecran-unique-sur-ordinateur.md), section 5 |
+| Chercher un lieu par son nom ou son pays sur téléphone, dans le navigateur, sans accents ni majuscules ; l'ordinateur ne change pas (ELS-92, story A1, exception au gel) | 30/11/2026 | PRD, écart n° 13 ; aucun ADR |
 | L'import teste si le flux de chaque station donne ses titres (oui, non, pas encore testé), et refait ce test tous les 30 jours ; rien ne change encore à l'écran (ELS-89, exception au gel, prépare ELS-90 : les titres dès l'ouverture d'un lieu) | 30/11/2026 | PRD, écart n° 14 ; [ADR-0022](adr/0022-test-des-titres-a-l-import.md) |
 | Hébergement chez Render, une seule adresse | 28/11/2026 | [ADR-0003](adr/0003-hebergement-sur-render.md) |
 | Gel des fonctionnalités jusqu'au 14/12 | 29/11/2026 | PRD, en tête ; `CONTRIBUTING.md` |
