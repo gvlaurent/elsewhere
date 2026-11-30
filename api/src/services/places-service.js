@@ -97,8 +97,10 @@ export async function drawRandomStation(
 // (entier déjà validé) et, en option, { themeSlug, repositories, now } :
 // themeSlug ne garde que les stations de ce thème (ELS-86) ; now est
 // l'instant présent, fixé par les tests. Renvoie { place, stations }, où
-// chaque station est { id, name, streamUrl, homepageUrl, title } et title
-// vaut null quand le titre est indisponible. Lève une HttpError 404 si le
+// chaque station est { id, name, streamUrl, homepageUrl, givesTitles,
+// title } : title vaut null quand le titre est indisponible ; givesTitles
+// (true, false ou null, ELS-89) dit à l'interface quelles stations relire
+// dès l'ouverture de l'écran (ELS-90, ADR-0023). Lève une HttpError 404 si le
 // thème ou le lieu n'existe pas.
 export async function getPlaceBoard(
   db,
@@ -112,11 +114,12 @@ export async function getPlaceBoard(
   const rows = await repositories.findActiveStationsByPlace(db, placeId, { themeSlug });
   // Jamais de faux titre : le titre brut et son heure de lecture ne
   // sortent pas du service, seul le résultat de freshTitle part au client.
-  const stations = rows.map(({ id, name, streamUrl, homepageUrl, lastTitle, lastTitleReadAt }) => ({
+  const stations = rows.map(({ id, name, streamUrl, homepageUrl, givesTitles, lastTitle, lastTitleReadAt }) => ({
     id,
     name,
     streamUrl,
     homepageUrl,
+    givesTitles,
     title: freshTitle(lastTitle, lastTitleReadAt, now),
   }));
   return { place, stations };

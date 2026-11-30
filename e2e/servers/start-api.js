@@ -39,10 +39,14 @@ async function seed(db) {
     );
     const placeId = rows[0].id;
     for (const station of place.stations) {
+      // gives_titles et titles_checked_at vont ensemble (contrainte CHECK
+      // de la migration 005) : tous deux NULL pour une station non testée.
+      const givesTitles = station.givesTitles ?? null;
       const inserted = await db.query(
-        `INSERT INTO stations (external_id, place_id, name, stream_url)
-         VALUES ($1, $2, $3, $4) RETURNING id`,
-        [randomUUID(), placeId, station.name, station.streamUrl],
+        `INSERT INTO stations (external_id, place_id, name, stream_url, gives_titles, titles_checked_at)
+         VALUES ($1, $2, $3, $4, $5::boolean, CASE WHEN $5::boolean IS NULL THEN NULL ELSE now() END)
+         RETURNING id`,
+        [randomUUID(), placeId, station.name, station.streamUrl, givesTitles],
       );
       // Les 11 thèmes existent déjà : la migration 003 les a écrits.
       for (const slug of station.themes) {

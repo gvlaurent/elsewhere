@@ -30,7 +30,11 @@ export const XSS = {
 //   (title-classifier.js) : « - » devient « – ». null : la radio ne
 //   transmet aucun titre lisible ;
 // - themes : les slugs de la liste fermée (config/themes.js de l'API)
-//   auxquels la station est rattachée.
+//   auxquels la station est rattachée ;
+// - givesTitles (facultatif) : le résultat du test des titres (ELS-89),
+//   true ou false ; absent, la station n'est « pas encore testée » (null).
+//   Seule une station « oui » voit son titre demandé dès l'ouverture d'un
+//   écran (ELS-90, titres-des-l-ouverture.test.js).
 // latitude et longitude : la position du lieu (ELS-80), qui place son
 // antenne sur la carte de la version ordinateur ; absentes, pas d'antenne
 // (c'est le cas du lieu piégé, qui reste dans le menu « Lieu »).
@@ -76,12 +80,16 @@ export const PLACES = [
         streamUrl: 'https://flux.e2e.invalid/fado-alfama',
         streamTitle: 'Amália Rodrigues - Barco Negro',
         themes: ['fado'],
+        // Son flux a un titre, mais le test l'a classée « non » : l'écran ne
+        // le demande jamais à l'ouverture (ELS-90).
+        givesTitles: false,
       },
       {
         name: 'Lisboa Jazz',
         streamUrl: 'https://flux.e2e.invalid/lisboa-jazz',
         streamTitle: 'Miles Davis - So What',
         themes: ['jazz'],
+        givesTitles: true,
       },
     ],
   },
