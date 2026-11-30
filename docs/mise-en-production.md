@@ -121,6 +121,14 @@ Il affiche un tableau « vérification / résultat », à coller dans la pull re
 
 Ce que le script ne vérifie pas : le son réel d'une radio, l'inscription et la connexion (ce serait écrire dans la base en ligne). Ceux-là se vérifient à la main dans le navigateur, sur téléphone et sur ordinateur, avant une démonstration.
 
+**Après la mise en ligne d'ELS-90 : la limite par visiteur du titre en cours** ([ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md)). L'API compte les demandes de `GET /api/stations/<id>/now-playing` par adresse IP, lue dans `X-Forwarded-For` derrière les relais de Render (`trust proxy`). À vérifier une fois, à la main, avec l'identifiant d'une station en ligne :
+
+```bash
+curl -s -D - -o /dev/null https://elsewhere-web-ifej.onrender.com/api/stations/<id>/now-playing | grep -i '^ratelimit:'
+```
+
+Le compte restant (`r=`) doit baisser de 1 à chaque appel depuis le même poste, et repartir de 120 depuis un autre réseau (un téléphone en 4G, par exemple). Si deux réseaux différents partagent le même compte, tous les visiteurs partagent un seul compteur : la limite est à revoir avant la démonstration.
+
 ## 8. L'offre de Render et la mise en veille
 
 L'API est en **offre gratuite** (`plan: free` dans `render.yaml`). Render l'endort après une période sans visite ; la visite suivante la réveille, ce qui prend de quelques dizaines de secondes à environ une minute. Pendant ce réveil, l'interface s'affiche, et si l'API ne répond pas encore, les écrans le disent (« Serveur injoignable. Réessayez dans un instant. », avec un bouton « Réessayer », ELS-69) au lieu de renvoyer un membre vers la connexion. Le site statique de l'interface ne s'endort pas.

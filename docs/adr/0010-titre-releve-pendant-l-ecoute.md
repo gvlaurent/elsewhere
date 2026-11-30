@@ -1,6 +1,6 @@
 # ADR-0010 : le titre en cours est relevé pendant l'écoute, avec un cache de 25 secondes, une limite de lectures simultanées et une classification stricte
 
-Date : 29 novembre 2026 (ELS-71). Statut : accepté.
+Date : 29 novembre 2026 (ELS-71). Statut : accepté ; le point « Pas de lecture à l'ouverture d'un écran » (décision 1) est remplacé par l'[ADR-0023](0023-titres-en-cours-des-l-ouverture-d-un-ecran.md) (ELS-90, 30 novembre 2026) : les stations qui donnent leurs titres sont relues à l'ouverture d'un lieu ou d'un thème, par cette même route. Le reste tient.
 
 ## Contexte
 

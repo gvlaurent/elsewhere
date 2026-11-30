@@ -219,7 +219,7 @@ Types PostgreSQL utilisés : `integer` (entier), `numeric(p, d)` (nombre décima
 | status_changed_by | integer | non | → users ; devient vide si ce compte est supprimé | Admin auteur de ce changement (C9) |
 | last_title | text | non | rempli avec last_title_read_at, ou vide avec lui | Dernier titre lu **et classé lisible** ; jamais un faux titre |
 | last_title_read_at | timestamptz | non | idem | Heure de cette lecture, pour la règle des 5 minutes |
-| gives_titles | boolean | non | rempli avec titles_checked_at, ou vide avec lui (migration 005) | Le flux donne-t-il ses titres ? `true` (oui), `false` (non : textes refusés, pas de métadonnées, injoignable), vide (pas encore testé) ; ELS-89 |
+| gives_titles | boolean | non | rempli avec titles_checked_at, ou vide avec lui (migration 005) | Le flux donne-t-il ses titres ? `true` (oui), `false` (non : textes refusés, pas de métadonnées, injoignable), vide (pas encore testé) ; ELS-89. Renvoyé par l'API dans les listes de stations (`givesTitles`) : l'interface ne demande le titre en cours à l'ouverture d'un écran que des stations « oui » (ELS-90) |
 | titles_checked_at | timestamptz | non | idem | Date de ce test ; la station est retestée 30 jours plus tard ([ADR-0022](adr/0022-test-des-titres-a-l-import.md)) |
 | created_at | timestamptz | oui | par défaut : maintenant | Date d'entrée dans le cache |
 | updated_at | timestamptz | oui | par défaut : maintenant ; remise à l'heure courante par un déclencheur à chaque modification | Date de la dernière modification (synchro, modération) |
