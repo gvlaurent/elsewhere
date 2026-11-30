@@ -123,9 +123,12 @@ test('un identifiant qui n\'est pas fait de chiffres seulement : 400', requiresD
 // suite. Ils prouvent la limite de la route, pas la lecture des flux.
 
 // Démarre l'API avec un service du titre en cours simulé. Reçoit le
-// contexte du test ; renvoie { url, calls }, calls comptant les appels
-// arrivés jusqu'au service.
-async function startRateLimitedApi(t) {
+// contexte du test et, au besoin, env : les variables d'environnement lues
+// par createApp. Par défaut, un relais est cru (TRUST_PROXY_HOPS=1) : le
+// client des tests joue alors le relais de Render, qui écrit l'adresse du
+// visiteur à la fin de X-Forwarded-For (ELS-93, ADR-0025). Renvoie
+// { url, calls }, calls comptant les appels arrivés jusqu'au service.
+async function startRateLimitedApi(t, env = { TRUST_PROXY_HOPS: '1' }) {
   const calls = { count: 0 };
   const nowPlaying = {
     getNowPlaying: async (db, stationId) => {
@@ -133,15 +136,21 @@ async function startRateLimitedApi(t) {
       return { stationId, title: null, readAt: null };
     },
   };
-  const baseUrl = await startApp(t, createApp({ nowPlaying }));
+  const baseUrl = await startApp(t, createApp({ nowPlaying, env }));
   return { url: (path) => `${baseUrl}${path}`, calls };
 }
 
-// Demande le titre en cours de la station 7, comme le navigateur, depuis
-// l'adresse IP donnée : derrière les relais de Render, l'API la lit dans
-// l'en-tête X-Forwarded-For. Renvoie la réponse de fetch.
-function askFrom(url, ip) {
-  return fetch(url('/api/stations/7/now-playing'), { headers: { 'X-Forwarded-For': ip } });
+// Demande le titre en cours de la station 7, comme le navigateur, avec
+// l'en-tête X-Forwarded-For donné : derrière les relais de Render, l'API y
+// lit l'adresse du visiteur. Renvoie la réponse de fetch.
+function askFrom(url, forwardedFor) {
+  return fetch(url('/api/stations/7/now-playing'), { headers: { 'X-Forwarded-For': forwardedFor } });
+}
+
+// Lit le compte restant (r=…) de l'en-tête RateLimit d'une réponse
+// (format IETF draft-8 : "300-in-1min"; r=299; t=60). Renvoie un nombre.
+function remaining(response) {
+  return Number(/r=(\d+)/.exec(response.headers.get('ratelimit'))[1]);
 }
 
 test('now-playing : 300 demandes par minute passent pour un même visiteur, la 301e reçoit 429 dans le format commun', async (t) => {
@@ -200,4 +209,83 @@ test('la limite ne touche que now-playing : les autres routes publiques ne sont 
   const health = await fetch(url('/api/health'), { headers: { 'X-Forwarded-For': '203.0.113.7' } });
 
   assert.notEqual(health.status, 429);
+});
+
+// --- Adresse du visiteur derrière les relais (ELS-93, ADR-0025) ---
+// Un client peut écrire lui-même un X-Forwarded-For ; chaque relais de
+// Render y ajoute à la fin l'adresse d'où vient la demande. Seules les
+// dernières entrées, écrites par les relais, doivent compter.
+
+test('un X-Forwarded-For écrit par le client ne change plus l\'adresse vue par la limite', async (t) => {
+  // Un relais cru : le visiteur 203.0.113.7 invente une adresse différente
+  // à chaque demande, devant celle que le relais a écrite pour lui.
+  const { url } = await startRateLimitedApi(t, { TRUST_PROXY_HOPS: '1' });
+
+  const first = await askFrom(url, '198.51.100.1, 203.0.113.7');
+  const second = await askFrom(url, '198.51.100.2, 203.0.113.7');
+  const third = await askFrom(url, '203.0.113.7');
+
+  // Un seul compteur : celui de 203.0.113.7, quoi que le client ait écrit.
+  assert.deepEqual([remaining(first), remaining(second), remaining(third)], [299, 298, 297]);
+});
+
+test('le client ne peut pas contourner la limite en changeant de fausse adresse', async (t) => {
+  const { url, calls } = await startRateLimitedApi(t, { TRUST_PROXY_HOPS: '1' });
+  for (let n = 0; n < NOW_PLAYING_MAX_PER_MINUTE; n += 1) {
+    await (await askFrom(url, `198.51.100.${n % 250}, 203.0.113.7`)).arrayBuffer();
+  }
+
+  const refused = await askFrom(url, '192.0.2.99, 203.0.113.7');
+
+  assert.equal(refused.status, 429);
+  assert.equal(calls.count, NOW_PLAYING_MAX_PER_MINUTE);
+});
+
+test('deux relais crus : l\'adresse est l\'avant-dernière entrée, écrite par le premier relais', async (t) => {
+  const { url } = await startRateLimitedApi(t, { TRUST_PROXY_HOPS: '2' });
+
+  // « client, relais 1 » : le relais 2 (ici, le client des tests) est la
+  // connexion elle-même.
+  const first = await askFrom(url, '198.51.100.1, 203.0.113.7, 10.0.0.5');
+  const second = await askFrom(url, '198.51.100.2, 203.0.113.7, 10.0.0.6');
+  const other = await askFrom(url, '203.0.113.8, 10.0.0.5');
+
+  assert.deepEqual([remaining(first), remaining(second), remaining(other)], [299, 298, 299]);
+});
+
+test('par défaut, aucun relais n\'est cru : X-Forwarded-For est ignoré', async (t) => {
+  // Valeur par défaut sûre : sans TRUST_PROXY_HOPS, l'adresse est celle de
+  // la connexion. Deux fausses adresses partagent le même compteur.
+  // express-rate-limit signale alors une fois, dans le journal, un
+  // X-Forwarded-For reçu sans relais cru : c'est l'avertissement voulu.
+  t.mock.method(console, 'error', () => {});
+  const { url } = await startRateLimitedApi(t, {});
+
+  const first = await askFrom(url, '198.51.100.1');
+  const second = await askFrom(url, '198.51.100.2');
+
+  assert.deepEqual([remaining(first), remaining(second)], [299, 298]);
+});
+
+test('l\'avertissement d\'express-rate-limit est rétabli : un relais cru, aucun message', async (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const { url } = await startRateLimitedApi(t, { TRUST_PROXY_HOPS: '1' });
+
+  await (await askFrom(url, '198.51.100.1, 203.0.113.7')).arrayBuffer();
+
+  assert.equal(errors.mock.callCount(), 0);
+});
+
+test('l\'avertissement d\'express-rate-limit est rétabli : aucun relais cru, il signale X-Forwarded-For', async (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const { url } = await startRateLimitedApi(t, {});
+
+  await (await askFrom(url, '203.0.113.7')).arrayBuffer();
+
+  const messages = errors.mock.calls.map((call) => call.arguments.map(String).join(' '));
+  assert.ok(messages.some((message) => message.includes('ERR_ERL_UNEXPECTED_X_FORWARDED_FOR')), messages.join('\n'));
+});
+
+test('une valeur invalide de TRUST_PROXY_HOPS empêche l\'application de démarrer', () => {
+  assert.throws(() => createApp({ nowPlaying: {}, env: { TRUST_PROXY_HOPS: 'true' } }), /TRUST_PROXY_HOPS/);
 });
