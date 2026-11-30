@@ -1,0 +1,57 @@
+# Rôle : relecture automatique de chaque pull request par Claude (Claude Code
+# GitHub Action). À l'ouverture d'une PR, puis à chaque nouveau push dessus,
+# Claude lit les changements et laisse ses remarques directement sur la PR :
+# un commentaire sur la ligne concernée pour chaque problème trouvé, ou un
+# seul commentaire de synthèse s'il ne trouve rien.
+#
+# Complète ci.yml sans le remplacer : la CI dit si le code marche (lint,
+# tests, construction), la relecture dit s'il est bien écrit et sans faille.
+#
+# Prérequis (une seule fois) :
+#   1. l'application GitHub « Claude » installée sur le dépôt ;
+#   2. le secret CLAUDE_CODE_OAUTH_TOKEN, créé avec `claude setup-token`
+#      (les relectures consomment alors l'abonnement Claude, pas une clé API).
+#
+# Claude saute les PR en brouillon, les PR fermées, les PR qu'il juge
+# triviales et celles qu'il a déjà commentées.
+name: Relecture Claude
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+# Deux pushes rapprochés sur la même PR : la première relecture, devenue
+# inutile, est annulée.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Relecture du code (Claude)
+    runs-on: ubuntu-latest
+    # Garde-fou : une relecture bloquée ne consomme pas des heures de machine.
+    timeout-minutes: 20
+    # Sécurité : le jeton du workflow ne fait que lire. Les commentaires sont
+    # publiés par l'application Claude, avec ses propres droits.
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          # Sécurité : GitHub masque la valeur du secret dans les journaux.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
+          plugins: "code-review@claude-code-plugins"
+          # --comment : la relecture est publiée sur la PR, pas seulement
+          # dans le journal du workflow.
+          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
+          # Indispensable : sans cette ligne, Claude n'a pas l'outil qui pose
+          # les commentaires sur les lignes de code.
+          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
