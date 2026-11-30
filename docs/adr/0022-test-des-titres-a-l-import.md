@@ -28,14 +28,18 @@ Une contrainte `CHECK` refuse un état sans date ou une date sans état, comme p
 
 `api/src/services/titles-check-service.js`, fonction `checkStationTitles(db, { readStreamTitle })` :
 
-1. choisit les stations **à tester** : actives, et jamais testées ou testées il y a plus de 30 jours (`findStationsToCheckTitles`) ;
-2. lit **une fois** le flux de chacune avec le lecteur ICY existant (`clients/icy-client.js`) : 5 secondes et 64 Ko au plus par flux ;
+1. choisit les stations **à tester** : actives, et jamais testées ou testées il y a plus de 30 jours (`findStationsToCheckTitles`). **Une station masquée par un admin n'est jamais testée**, et elle n'est pas comptée dans le rapport (`countTitlesByPlace` ne compte que les stations actives) ;
+2. lit **une fois** le flux de chacune avec le lecteur ICY existant (`clients/icy-client.js`) : 5 secondes et 64 Ko au plus par flux. Ces deux limites sont passées explicitement au lecteur par la commande (`TITLES_CHECK_READ_LIMITS`, vérifié par un test), pour qu'un changement des valeurs par défaut du lecteur ne les change pas en silence ;
 3. classe le texte avec la classification stricte (`title-classifier.js`) : un titre accepté donne « oui » ; un texte refusé, un flux sans métadonnées, injoignable ou trop lent donnent « non » ;
 4. range le résultat (`saveTitlesCheck`) ; un titre accepté devient aussi le dernier titre de la station (`saveStationTitle`, `last_title` et `last_title_read_at`), comme pendant l'écoute. Un « non » n'efface rien : un ancien titre s'éteint seul après 5 minutes (`fresh-title.js`).
 
-**Dix lectures en même temps au plus**, avec une file d'attente (`limitConcurrency`, la même valeur `MAX_CONCURRENT_READS` qu'ELS-71). Contrairement à la route du titre en cours, on n'abandonne pas une lecture de trop : on attend son tour, puisque personne n'attend la réponse.
+**Dix lectures en même temps au plus**, avec une file d'attente (`limitConcurrency`). La valeur, `MAX_CONCURRENT_STREAM_READS`, est rangée dans `limit-concurrency.js` et partagée avec le titre en cours (ELS-71). Contrairement à la route du titre en cours, on n'abandonne pas une lecture de trop : on attend son tour, puisque personne n'attend la réponse.
 
-**Pourquoi un service à part**, et pas dans `importStations` : l'import est tout ou rien, dans une transaction de quelques secondes ; le test dure une vingtaine de minutes et enregistre chaque station aussitôt. Une commande interrompue garde ce qui est fait, et la suivante reprend avec les stations qui restent. Les deux services ne connaissent pas HTTP : la commande les appelle l'un après l'autre aujourd'hui, la tâche de chaque nuit (ELS-37) fera de même.
+**Ce plafond est propre au test**, distinct de celui du serveur (ADR-0010) : chaque service a son propre limiteur. Aujourd'hui, le test tourne sur le poste qui lance la commande, donc les deux ne se rencontrent pas. Quand la tâche de chaque nuit (ELS-37) tournera sur le serveur, les deux plafonds pourront s'additionner (jusqu'à 20 lectures en même temps) : c'est à régler dans ELS-37 (un limiteur commun, ou un plafond plus bas pour la nuit).
+
+**Une station injoignable est un « non » et n'arrête rien.** En revanche, **la première écriture en base qui échoue arrête tout le test** (base coupée) : plus aucune nouvelle lecture ne part, les lectures déjà parties (dix au plus, 5 secondes au plus) n'écrivent pas leur résultat, et la commande sort avec le message « Test des titres arrêté : écriture en base impossible (…) ». Sans cet arrêt, les 2 600 tâches en file liraient leurs flux pendant de longues minutes pour des écritures qui échoueraient toutes.
+
+**Pourquoi un service à part**, et pas dans `importStations` : l'import est tout ou rien, dans une transaction de quelques secondes ; le test dure une vingtaine de minutes et enregistre chaque station aussitôt. Une commande arrêtée (à la main, ou par une base coupée) garde les stations déjà enregistrées, et la suivante reprend avec celles qui restent. Les deux services ne connaissent pas HTTP : la commande les appelle l'un après l'autre aujourd'hui, la tâche de chaque nuit (ELS-37) fera de même.
 
 ### 3. Retester au bout de 30 jours, pour « oui » comme pour « non »
 
@@ -70,5 +74,5 @@ Environ 2 600 stations, au pire 5 secondes chacune, 10 à la fois : **une vingta
 
 - La base sait, pour chaque station testée, si son flux donne ses titres : ELS-90 pourra ne relire que les stations « oui » et montrer leurs titres dès l'ouverture d'un lieu, et ELS-37 reprendra le test chaque nuit.
 - La première commande d'import après la migration 005 dure une vingtaine de minutes de plus. `--sans-test-des-titres` garde un import rapide pour les essais.
-- Le serveur de l'API n'est pas concerné : le test tourne sur le poste qui lance la commande. Les radios reçoivent une connexion courte par station et par mois.
+- Le serveur de l'API n'est pas concerné : le test tourne sur le poste qui lance la commande. Avec ELS-37, il tournera sur le serveur : son plafond de dix lectures s'ajoutera alors à celui du titre en cours, à régler dans ce ticket. Les radios reçoivent une connexion courte par station et par mois.
 - Rien ne change à l'écran dans ce ticket : `gives_titles` n'est lu par aucune route.

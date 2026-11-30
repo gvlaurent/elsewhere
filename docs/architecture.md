@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 29 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le 30 novembre le test des titres à l'import ELS-89, exception au gel). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 30 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le 30 novembre le test des titres à l'import ELS-89, exception au gel). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -507,7 +507,7 @@ api/src/
 │   ├── auth-service.js       règles des comptes, jeton de session et son empreinte
 │   ├── password-hashing.js   hachage Argon2id des mots de passe, 4 calculs à la fois au plus
 │   ├── password-hashing.test.js
-│   ├── limit-concurrency.js  au plus N tâches asynchrones en même temps : file d'attente, ou refus immédiat (ELS-71)
+│   ├── limit-concurrency.js  au plus N tâches asynchrones en même temps : file d'attente, ou refus immédiat (ELS-71) ; plafond commun des lectures de flux (ELS-89)
 │   ├── limit-concurrency.test.js
 │   ├── station-selection.js  règles du tri des stations : lieu, hors ligne, HTTPS, doublons
 │   ├── station-selection.test.js   sur des stations simulées, sans base ni réseau
@@ -819,7 +819,9 @@ sequenceDiagram
     K->>K: affiche le bilan : testées, total, six lieux de départ
 ```
 
-- **« Non »** : un texte refusé par la classification stricte, un flux sans métadonnées, injoignable, trop lent ou d'un format non lu (HLS, OGG). Une station masquée n'est pas testée.
+- **« Non »** : un texte refusé par la classification stricte, un flux sans métadonnées, injoignable, trop lent ou d'un format non lu (HLS, OGG) ; il n'arrête rien. Une station masquée n'est ni testée ni comptée dans le rapport.
+- **Arrêt au premier échec d'écriture** : si la base coupe, la file s'arrête, plus aucun flux n'est lu, et la commande sort avec « Test des titres arrêté : écriture en base impossible (…) ».
+- **Dix lectures à la fois, propres au test** (`MAX_CONCURRENT_STREAM_READS`, dans `limit-concurrency.js`, valeur partagée avec le titre en cours) ; quand ELS-37 fera tourner le test sur le serveur, les deux plafonds pourront s'additionner, à régler dans ELS-37. Les limites du lecteur (5 s, 64 Ko) sont passées explicitement par la commande.
 - **Retest au bout de 30 jours**, pour « oui » comme pour « non » (`TITLES_RECHECK_AFTER_DAYS`). Une station « oui » qui ne donne plus de titre pendant l'écoute ne change pas d'état : le prochain test la corrige.
 - **Hors de la transaction de l'import** : chaque test est enregistré aussitôt ; une commande interrompue garde ce qui est fait, la suivante reprend avec ce qui reste.
 - **Durée** : environ 2 600 stations, 5 s au pire chacune, 10 à la fois : une vingtaine de minutes la première fois. Options : `npm run stations:import -- --sans-test-des-titres` (import seul), `-- --titres-seulement` (test seul).
