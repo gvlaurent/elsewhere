@@ -145,3 +145,59 @@ export async function saveStationTitle(db, stationId, title, readAt) {
     [stationId, title, title === null ? null : readAt],
   );
 }
+
+// --- Stations qui donnent leurs titres (ELS-89, ADR-0022) ---
+
+// Cherche les stations dont il faut tester le flux : jamais testées, ou
+// testées avant la limite donnée. Reçoit db et la limite (une Date : le
+// service la calcule, 30 jours avant maintenant ; le délai n'est pas écrit
+// ici, en SQL). Renvoie [{ id, name, streamUrl }], par identifiant. Une
+// station masquée par un admin n'est jamais testée : elle n'est plus
+// proposée. Sécurité : l'adresse lue vient de la base, comme pour ELS-71.
+export async function findStationsToCheckTitles(db, checkedBefore) {
+  const { rows } = await db.query(
+    // « titles_checked_at < $1 » est faux pour NULL : d'où le « IS NULL »
+    // explicite pour les stations jamais testées.
+    `SELECT id, name, stream_url AS "streamUrl"
+     FROM stations
+     WHERE status = 'active'
+       AND (titles_checked_at IS NULL OR titles_checked_at < $1)
+     ORDER BY id`,
+    [checkedBefore],
+  );
+  return rows;
+}
+
+// Enregistre le résultat du test d'une station. Reçoit db, l'identifiant de
+// la station, givesTitles (true ou false) et l'instant du test. Les deux
+// colonnes changent ensemble, comme l'exige la contrainte CHECK de la
+// migration 005. Ne renvoie rien.
+export async function saveTitlesCheck(db, stationId, givesTitles, checkedAt) {
+  await db.query(
+    'UPDATE stations SET gives_titles = $2, titles_checked_at = $3 WHERE id = $1',
+    [stationId, givesTitles, checkedAt],
+  );
+}
+
+// Compte, pour chaque lieu, ses stations actives, celles qui donnent leurs
+// titres et celles pas encore testées : le bilan du rapport d'import.
+// Reçoit db. Renvoie [{ name, countryCode, stations, givesTitles,
+// untested }], par nom de lieu, un lieu sans station compris (zéros).
+export async function countTitlesByPlace(db) {
+  const { rows } = await db.query(
+    // LEFT JOIN : un lieu sans station garde sa ligne, avec des zéros.
+    // La condition sur le statut est dans le ON, pas dans le WHERE, pour ne
+    // pas perdre ces lieux. count(*) FILTER compte seulement les lignes
+    // qui remplissent la condition ; ::int, parce que pg renvoie un
+    // bigint en texte.
+    `SELECT p.name, p.country_code AS "countryCode",
+            count(s.id)::int AS stations,
+            count(*) FILTER (WHERE s.gives_titles)::int AS "givesTitles",
+            count(*) FILTER (WHERE s.id IS NOT NULL AND s.gives_titles IS NULL)::int AS untested
+     FROM places p
+     LEFT JOIN stations s ON s.place_id = p.id AND s.status = 'active'
+     GROUP BY p.id
+     ORDER BY p.name, p.id`,
+  );
+  return rows;
+}

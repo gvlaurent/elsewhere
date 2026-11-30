@@ -1,8 +1,9 @@
 // Rôle : vérifie le texte du rapport affiché par npm run stations:import,
-// à partir d'un rapport simulé (sans base ni réseau).
+// à partir d'un rapport simulé (sans base ni réseau), et la lecture de ses
+// options (ELS-89).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatImportReport } from './import-stations.js';
+import { formatImportReport, formatTitlesReport, parseImportOptions } from './import-stations.js';
 
 const report = {
   places: [
@@ -68,4 +69,46 @@ test('le rapport liste à part les lieux restés sans station, qui ne s\'affiche
   const text = formatImportReport(report);
 
   assert.match(text, /Lieux sans station \(1\), absents de l'écran des lieux : Accra \(GH\)/);
+});
+
+// --- Test des titres (ELS-89, ADR-0022) ---
+
+const summary = {
+  total: { stations: 2600, givesTitles: 820, untested: 0 },
+  startingPlaces: [
+    { name: 'Dakar', countryCode: 'SN', stations: 9, givesTitles: 4, untested: 0 },
+    { name: 'Lagos', countryCode: 'NG', stations: 12, givesTitles: 5, untested: 1 },
+  ],
+};
+
+test('le rapport des titres dit combien de stations ont été testées et combien donnent leurs titres', () => {
+  const text = formatTitlesReport({ check: { tested: 2600, givesTitles: 820 }, summary });
+
+  assert.match(text, /^Test des titres : 2600 stations testées pendant cette exécution, dont 820 donnent leurs titres\./);
+  assert.match(text, /En tout : 820 stations sur 2600 donnent leurs titres \(0 pas encore testées\)\./);
+  assert.match(text, /Six lieux de départ :\n- Dakar \(SN\) : 4 sur 9\n- Lagos \(NG\) : 5 sur 12 \(1 pas encore testées\)/);
+});
+
+test('le rapport des titres dit quand le test a été sauté', () => {
+  const text = formatTitlesReport({ check: null, summary });
+
+  assert.match(text, /^Test des titres sauté \(--sans-test-des-titres\)\./);
+  assert.match(text, /En tout : 820 stations sur 2600 donnent leurs titres/);
+});
+
+test('sans option, la commande importe puis teste les titres', () => {
+  assert.deepEqual(parseImportOptions([]), { importStations: true, checkTitles: true });
+});
+
+test('--sans-test-des-titres importe sans tester ; --titres-seulement teste sans importer', () => {
+  assert.deepEqual(parseImportOptions(['--sans-test-des-titres']), { importStations: true, checkTitles: false });
+  assert.deepEqual(parseImportOptions(['--titres-seulement']), { importStations: false, checkTitles: true });
+});
+
+test('une option inconnue, ou les deux options ensemble, sont refusées', () => {
+  assert.throws(() => parseImportOptions(['--vite']), /Option inconnue : --vite/);
+  assert.throws(
+    () => parseImportOptions(['--sans-test-des-titres', '--titres-seulement']),
+    /ne vont pas ensemble/,
+  );
 });
