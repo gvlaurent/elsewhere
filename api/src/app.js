@@ -46,13 +46,14 @@ export function createApp({
   // Avec N = TRUST_PROXY_HOPS relais, les N dernières entrées sont écrites
   // par eux, et Express prend la première d'entre elles (la N-ième en
   // partant de la fin) : l'adresse vue par le premier relais (ELS-93,
-  // ADR-0025). Sécurité : ce que le client a écrit avant n'est jamais lu. Par défaut (0),
-  // aucun relais n'est cru et req.ip est l'adresse de la connexion ; on
-  // passe alors false, pour qu'express-rate-limit signale dans le journal
-  // un X-Forwarded-For reçu sans relais réglé.
+  // ADR-0025). Sécurité : ce que le client a écrit avant n'est jamais lu.
+  // Par défaut (0), aucun relais n'est cru et req.ip est l'adresse de la
+  // connexion ; on passe alors false, pour qu'express-rate-limit signale
+  // dans le journal un X-Forwarded-For reçu sans relais réglé.
   app.set('trust proxy', proxy.trustProxyHops === 0 ? false : proxy.trustProxyHops);
 
-  // Diagnostic temporaire, coupé par défaut (LOG_PROXY_HOPS) : note le
+  // Diagnostic temporaire, coupé par défaut (LOG_PROXY_HOPS) : pour les
+  // seules demandes marquées ?relais=<étiquette>, note l'étiquette et le
   // nombre d'adresses de X-Forwarded-For, jamais les adresses.
   if (proxy.logProxyHops) {
     app.use(createLogProxyHops());

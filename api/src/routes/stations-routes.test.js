@@ -254,10 +254,9 @@ test('deux relais crus : l\'adresse est l\'avant-dernière entrée, écrite par 
 });
 
 test('par défaut, aucun relais n\'est cru : X-Forwarded-For est ignoré', async (t) => {
-  // Valeur par défaut sûre : sans TRUST_PROXY_HOPS, l'adresse est celle de
-  // la connexion. Deux fausses adresses partagent le même compteur.
-  // express-rate-limit signale alors une fois, dans le journal, un
-  // X-Forwarded-For reçu sans relais cru : c'est l'avertissement voulu.
+  // Valeur par défaut sûre : l'adresse est celle de la connexion, et deux
+  // fausses adresses partagent le même compteur. console.error est rendu
+  // muet : l'avertissement attendu est vérifié par le test suivant.
   t.mock.method(console, 'error', () => {});
   const { url } = await startRateLimitedApi(t, {});
 
@@ -267,23 +266,22 @@ test('par défaut, aucun relais n\'est cru : X-Forwarded-For est ignoré', async
   assert.deepEqual([remaining(first), remaining(second)], [299, 298]);
 });
 
-test('l\'avertissement d\'express-rate-limit est rétabli : un relais cru, aucun message', async (t) => {
-  const errors = t.mock.method(console, 'error', () => {});
-  const { url } = await startRateLimitedApi(t, { TRUST_PROXY_HOPS: '1' });
+test('l\'avertissement d\'express-rate-limit est rétabli : muet avec un relais cru, il signale X-Forwarded-For sans relais', async (t) => {
+  const cases = [
+    { env: { TRUST_PROXY_HOPS: '1' }, warns: false },
+    { env: {}, warns: true },
+  ];
+  for (const { env, warns } of cases) {
+    const errors = t.mock.method(console, 'error', () => {});
+    const { url } = await startRateLimitedApi(t, env);
 
-  await (await askFrom(url, '198.51.100.1, 203.0.113.7')).arrayBuffer();
+    await (await askFrom(url, '203.0.113.7')).arrayBuffer();
 
-  assert.equal(errors.mock.callCount(), 0);
-});
-
-test('l\'avertissement d\'express-rate-limit est rétabli : aucun relais cru, il signale X-Forwarded-For', async (t) => {
-  const errors = t.mock.method(console, 'error', () => {});
-  const { url } = await startRateLimitedApi(t, {});
-
-  await (await askFrom(url, '203.0.113.7')).arrayBuffer();
-
-  const messages = errors.mock.calls.map((call) => call.arguments.map(String).join(' '));
-  assert.ok(messages.some((message) => message.includes('ERR_ERL_UNEXPECTED_X_FORWARDED_FOR')), messages.join('\n'));
+    const messages = errors.mock.calls.map((call) => call.arguments.map(String).join(' '));
+    const warned = messages.some((message) => message.includes('ERR_ERL_UNEXPECTED_X_FORWARDED_FOR'));
+    assert.equal(warned, warns, `TRUST_PROXY_HOPS=${env.TRUST_PROXY_HOPS ?? '(absent)'} : ${messages.join('\n')}`);
+    errors.mock.restore();
+  }
 });
 
 test('une valeur invalide de TRUST_PROXY_HOPS empêche l\'application de démarrer', () => {
