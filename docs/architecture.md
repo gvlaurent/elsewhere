@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 30 novembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le retrait des règles CSS d'ordinateur devenues inutiles ELS-88, puis la recherche d'un lieu sur téléphone ELS-92, quatrième exception au gel, puis le test des titres à l'import ELS-89, cinquième exception au gel, puis les titres en cours dès l'ouverture d'un lieu ELS-90, sixième exception au gel, puis la relecture automatique des pull requests par Claude). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 1er décembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le retrait des règles CSS d'ordinateur devenues inutiles ELS-88, puis la recherche d'un lieu sur téléphone ELS-92, quatrième exception au gel, puis le test des titres à l'import ELS-89, cinquième exception au gel, puis les titres en cours dès l'ouverture d'un lieu ELS-90, sixième exception au gel, puis la relecture automatique des pull requests par Claude, puis l'adresse du visiteur derrière les relais de Render ELS-93). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -121,7 +121,7 @@ flowchart LR
         A9["Erreurs centrales : 400, 404, 500"]:::code
         A6["Relevé du titre (ICY) + classification<br/>stricte, pendant l'écoute (ELS-71)<br/>et au test des titres (ELS-89)"]:::code
         T71a["Service du titre en cours : relu au plus<br/>toutes les 25 s, 10 lectures à la fois au plus,<br/>freshTitle (ELS-71)"]:::code
-        T90a["Limite par visiteur du titre en cours :<br/>300 demandes par minute et par IP<br/>(trust proxy), 429 (ELS-90)"]:::code
+        T90a["Limite par visiteur du titre en cours :<br/>300 demandes par minute et par IP<br/>(TRUST_PROXY_HOPS relais crus, ELS-93),<br/>429 (ELS-90)"]:::code
         A1 --> T90a
         A2 --> T71a --> A4
         T71a --> A6
@@ -467,7 +467,7 @@ Deux contrôles d'accès se complètent, chacun dans une seule couche :
 ```text
 api/src/
 ├── server.js                 crée le pool de la base et démarre l'API sur un port
-├── app.js                    createApp({ db }) : crée l'application, range le pool, pose les en-têtes de sécurité (helmet, ELS-28), branche les routes sous /api
+├── app.js                    createApp({ db, env }) : crée l'application, range le pool, règle les relais crus (trust proxy, TRUST_PROXY_HOPS, ELS-93), pose les en-têtes de sécurité (helmet, ELS-28), branche les routes sous /api
 ├── routes/
 │   ├── index.js              rassemble les routes de chaque ressource
 │   ├── health-routes.js
@@ -490,6 +490,8 @@ api/src/
 │   ├── require-auth.js       session valide exigée, sinon 401 ; range le membre dans req.user
 │   ├── login-rate-limit.js   au-delà de 10 échecs de connexion par e-mail en 15 min : 429
 │   ├── now-playing-rate-limit.js   au-delà de 300 demandes du titre en cours par minute et par IP : 429 (ELS-90)
+│   ├── log-proxy-hops.js     diagnostic coupé par défaut (LOG_PROXY_HOPS) : note le nombre d'adresses de X-Forwarded-For, jamais les adresses (ELS-93)
+│   ├── log-proxy-hops.test.js
 │   ├── not-found.js          route inconnue sous /api (404)
 │   ├── error-handler.js      gestion d'erreurs centrale, branchée en dernier
 │   └── error-handler.test.js
@@ -502,6 +504,8 @@ api/src/
 │   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici ; pathId, l'identifiant d'une adresse (lieux, stations)
 │   ├── user-agent.js         nom envoyé aux services extérieurs (Radio Browser, serveurs de flux)
 │   ├── session.js            durée de la session, nom et options du cookie
+│   ├── proxy.js              lit et vérifie TRUST_PROXY_HOPS (0 à 5, 0 par défaut) et LOG_PROXY_HOPS ; une valeur invalide arrête le démarrage (ELS-93, ADR-0025)
+│   ├── proxy.test.js
 │   ├── openapi-document.js   lit api/openapi.yaml, la documentation de l'API (ELS-29)
 │   ├── session.test.js       le cookie reste Secure, HttpOnly et SameSite=Lax quel que soit NODE_ENV (ELS-28)
 │   ├── starting-places.js    les 6 lieux choisis, leur fuseau, leurs alias (ELS-22) et leur position (ELS-80), réunis aux capitales sans doublon (ELS-70)
@@ -677,7 +681,7 @@ flowchart LR
 
 **Une erreur imprévue ne laisse rien fuiter.** Son détail (message technique, pile d'appels, adresse de la base) part seulement dans les journaux du serveur : le client ne reçoit que le message générique, qui ne donne aucune prise à un attaquant. Une `HttpError` 5xx lancée par un service est montrée telle quelle, mais aussi journalisée.
 
-**Limites connues.** Le compteur des échecs de connexion, comme celui des demandes du titre en cours, vit dans la mémoire du serveur : il repart à zéro au redémarrage. Ce second compteur compte par adresse IP, lue dans `X-Forwarded-For` grâce à `app.set('trust proxy', true)` (derrière les relais de Render) ; cette adresse peut être écrite par le client, donc la limite freine l'abus ordinaire, et le plafond de 10 lectures du service reste la vraie barrière ([ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md)). L'inscription n'est pas encore limitée en nombre (à revoir avec ELS-42). Hors de `/api`, Express répond encore avec sa page HTML par défaut : l'interface est servie à part, par le site statique de Render (ELS-15). Si une réponse a déjà commencé à partir quand une erreur survient, on ne peut plus la changer : Express coupe la connexion.
+**Limites connues.** Le compteur des échecs de connexion, comme celui des demandes du titre en cours, vit dans la mémoire du serveur : il repart à zéro au redémarrage. Ce second compteur compte par adresse IP, lue dans `X-Forwarded-For` en ne croyant que les `TRUST_PROXY_HOPS` dernières entrées, écrites par les relais de Render : une adresse écrite par le client ne change pas le compteur ([ADR-0025](adr/0025-adresse-du-visiteur-derriere-les-relais-de-render.md), ELS-93). Par défaut (0), aucun relais n'est cru : le nombre se règle sur Render après une mesure (`docs/mise-en-production.md`, section 7). Limite connue : l'API reste joignable directement par son adresse `onrender.com` ; si ce chemin compte moins de relais que celui du site statique, un script qui l'appelle peut encore choisir son adresse. Le plafond de 10 lectures du service reste la vraie barrière. L'inscription n'est pas encore limitée en nombre (à revoir avec ELS-42). Hors de `/api`, Express répond encore avec sa page HTML par défaut : l'interface est servie à part, par le site statique de Render (ELS-15). Si une réponse a déjà commencé à partir quand une erreur survient, on ne peut plus la changer : Express coupe la connexion.
 
 ### En-têtes de sécurité (ELS-28)
 
@@ -945,7 +949,7 @@ sequenceDiagram
 
 - **Seules les stations « oui » sans titre frais** sont demandées (`givesTitles === true`), jamais les « non » ni les « pas encore testées » ; une réponse vide, une erreur ou un 429 n'affichent rien.
 - **Les protections de l'ADR-0010 s'appliquent telles quelles** : une lecture par station toutes les 25 secondes, tous visiteurs confondus ; 10 lectures simultanées sur le serveur, la onzième reçoit la valeur en base.
-- **Une limite par visiteur** : 300 demandes par minute et par adresse IP (`middlewares/now-playing-rate-limit.js`), avant la validation ; l'interface en fait au plus 60 par écran : quatre changements de lieu en une minute laissent encore la place au lecteur (les demandes coupées en quittant un écran sont déjà comptées).
+- **Une limite par visiteur** : 300 demandes par minute et par adresse IP (`middlewares/now-playing-rate-limit.js`), avant la validation ; l'adresse ne croit que les relais de Render (`TRUST_PROXY_HOPS`, ELS-93, ADR-0025) ; l'interface en fait au plus 60 par écran : quatre changements de lieu en une minute laissent encore la place au lecteur (les demandes coupées en quittant un écran sont déjà comptées).
 - **Une seule passe par écran**, pas de relecture périodique ; un `AbortController` coupe les demandes quand on quitte l'écran.
 
 ### Documentation de l'API (C12, ELS-29)

@@ -77,7 +77,7 @@ flowchart LR
         SI -- "themes from<br/>station tags" --> D
         SI --> RC["Radio Browser client<br/>(DNS servers, timeout,<br/>3 countries at a time,<br/>waits when asked, ELS-70)"]:::code
         C --> T71a["Now-playing service: read<br/>while you listen, at most every 25 s,<br/>strict title classification (ELS-71)"]:::code --> D
-        R --> RL["Per-visitor limit on now-playing:<br/>300 requests a minute per IP,<br/>429 beyond (ELS-90)"]:::code
+        R --> RL["Per-visitor limit on now-playing:<br/>300 requests a minute per IP,<br/>429 beyond (ELS-90); the IP trusts<br/>only Render's relays, TRUST_PROXY_HOPS (ELS-93)"]:::code
         T71a --> T71b["ICY client<br/>(HTTPS, 5 s, 64 KB max)"]:::code
         I -- "after the import" --> T89r["Title check service (ELS-89):<br/>each station read once every<br/>30 days, 10 at a time;<br/>gives titles: yes / no"]:::code --> D
         T89r --> T71b

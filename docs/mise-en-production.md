@@ -67,6 +67,8 @@ Les valeurs ne sont **jamais** écrites dans le dépôt ni dans ce document : se
 | `DATABASE_CA_CERT` | API | `render.yaml` (valeur écrite : un chemin) ; `.github/workflows/ci.yml` ; `api/.env` | Chemin du certificat public de Supabase, versionné dans `api/certs/`. Pas un secret. |
 | `NODE_VERSION` | API et interface | `render.yaml` | Version de Node utilisée par Render pour construire et lancer. |
 | `PORT` | API | Posée par Render ; `api/.env` en local | Port d'écoute de l'API (3000 par défaut en local). |
+| `TRUST_PROXY_HOPS` | API | Tableau de bord de Render (à régler après la mesure, section 7) ; `api/.env` en local (0) | Nombre de relais de Render dont l'API croit l'en-tête `X-Forwarded-For`, pour trouver l'adresse du visiteur (ELS-93, [ADR-0025](adr/0025-adresse-du-visiteur-derriere-les-relais-de-render.md)). Entier de 0 à 5, 0 par défaut (aucun relais cru) ; une valeur invalide arrête l'API au démarrage. Pas un secret. |
+| `LOG_PROXY_HOPS` | API | Tableau de bord de Render, le temps de la mesure seulement | Diagnostic : `true` écrit dans le journal le **nombre** d'adresses de `X-Forwarded-For`, jamais les adresses. `false` par défaut. |
 | `API_PROXY_TARGET` | Interface, développement et tests seulement | `e2e/playwright.config.js` | Où Vite relaie `/api` en local ; inutile en ligne (c'est la réécriture de Render). |
 
 L'application ne lit pas `NODE_ENV` : aucune règle de sécurité ne dépend du mode de Node (le cookie de session reste `Secure` partout, testé par `api/src/config/session.test.js`).
@@ -121,13 +123,31 @@ Il affiche un tableau « vérification / résultat », à coller dans la pull re
 
 Ce que le script ne vérifie pas : le son réel d'une radio, l'inscription et la connexion (ce serait écrire dans la base en ligne). Ceux-là se vérifient à la main dans le navigateur, sur téléphone et sur ordinateur, avant une démonstration.
 
-**Après la mise en ligne d'ELS-90 : la limite par visiteur du titre en cours** ([ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md)). L'API compte les demandes de `GET /api/stations/<id>/now-playing` par adresse IP, lue dans `X-Forwarded-For` derrière les relais de Render (`trust proxy`). À vérifier une fois, à la main, avec l'identifiant d'une station en ligne :
+**La limite par visiteur du titre en cours et les relais de Render** (ELS-90, puis ELS-93 ; [ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md), [ADR-0025](adr/0025-adresse-du-visiteur-derriere-les-relais-de-render.md)). L'API compte les demandes de `GET /api/stations/<id>/now-playing` par adresse IP. Derrière Render, elle lit cette adresse dans `X-Forwarded-For`, en ne croyant que les `TRUST_PROXY_HOPS` dernières entrées, écrites par les relais de Render : ce qu'un client écrit lui-même au début de l'en-tête n'est jamais lu.
+
+*Mesurer le nombre de relais, une fois* (après la fusion d'ELS-93, ou si Render change son réseau), par le coordinateur avec l'accord de Gabriel, quand personne d'autre n'utilise la préproduction :
+
+1. Render → service `elsewhere-api` → *Environment* : ajouter `LOG_PROXY_HOPS` = `true` (avant la fusion : la version en ligne l'ignore ; après, Render redémarre l'API).
+2. Une demande par le site statique, **sans** en-tête ajouté :
+
+   ```bash
+   curl -s -o /dev/null https://elsewhere-web-ifej.onrender.com/api/health
+   ```
+
+   Dans *Logs*, une ligne `[relais] X-Forwarded-For : N adresse(s) reçue(s) par l'API` apparaît : N est le nombre du chemin par le site statique.
+3. Une demande directe à l'API : `curl -s -o /dev/null https://elsewhere-api-ypk5.onrender.com/api/health`. Une seconde ligne n'apparaît que si son nombre est différent.
+4. Régler `TRUST_PROXY_HOPS` = le nombre du **site statique** (étape 2), puis supprimer `LOG_PROXY_HOPS`. Noter les deux nombres dans l'ADR-0025.
+
+Tant que `TRUST_PROXY_HOPS` n'est pas réglé, tous les visiteurs partagent un seul compteur de 300 par minute, et les journaux de Render montrent `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR` : à régler avant toute démonstration.
+
+*Vérifier la limite*, avec l'identifiant d'une station en ligne :
 
 ```bash
 curl -s -D - -o /dev/null https://elsewhere-web-ifej.onrender.com/api/stations/<id>/now-playing | grep -i '^ratelimit:'
+curl -s -D - -o /dev/null -H 'X-Forwarded-For: 203.0.113.7' https://elsewhere-web-ifej.onrender.com/api/stations/<id>/now-playing | grep -i '^ratelimit:'
 ```
 
-Le compte restant (`r=`) doit baisser de 1 à chaque appel depuis le même poste, et repartir de 300 depuis un autre réseau (un téléphone en 4G, par exemple). Si deux réseaux différents partagent le même compte, tous les visiteurs partagent un seul compteur : la limite est à revoir avant la démonstration.
+Le compte restant (`r=`) doit baisser de 1 à chaque appel depuis le même poste, **y compris avec l'en-tête inventé** de la seconde commande : s'il repart à 299, l'API croit encore le client (nombre trop grand). Il doit repartir de 300 depuis un autre réseau (un téléphone en 4G, par exemple) : si deux réseaux différents partagent le même compte, le nombre est trop petit. Dans les deux cas, refaire la mesure.
 
 ## 8. L'offre de Render et la mise en veille
 
