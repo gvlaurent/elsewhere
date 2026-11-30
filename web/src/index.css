@@ -1199,14 +1199,18 @@ html:has(.entry--leaving) {
    Version ordinateur (ELS-79, ADR-0016)
    Les mêmes composants changent de forme au-delà de 1024 px de large : la
    barre d'onglets devient un menu à gauche, le mini-lecteur une barre de
-   lecture en bas, sur toute la largeur, et le contenu passe en deux
-   colonnes. En dessous, le téléphone d'ELS-78 ne change pas d'un pixel :
-   les éléments ajoutés pour l'ordinateur y sont cachés (display: none, donc
-   tus aussi par le lecteur d'écran), et les enveloppes de colonnes
-   (split, player-layout, page-narrow) sont de simples blocs sans marge ni
-   bordure. La page des lieux, elle, change de forme par JavaScript sur
-   ordinateur (ELS-80) : voir le bloc à la fin du fichier ; son enveloppe
-   places-layout ne sert plus qu'au téléphone.
+   lecture en bas, sur toute la largeur, et le passeport et les moments
+   passent en grille de cartes. En dessous, le téléphone d'ELS-78 ne change
+   pas d'un pixel : les éléments ajoutés pour l'ordinateur y sont cachés
+   (display: none, donc tus aussi par le lecteur d'écran), et l'enveloppe
+   des formulaires (page-narrow) est un simple bloc sans marge ni bordure.
+   La page des lieux, elle, change de forme par JavaScript sur ordinateur
+   (ELS-80) : voir le bloc à la fin du fichier ; son enveloppe
+   places-layout ne sert plus qu'au téléphone. Depuis ELS-86 et ELS-87
+   (ADR-0021), le tableau d'un lieu, les thèmes et le Lecteur ne
+   s'affichent plus sur ordinateur (leurs adresses ramènent à la page
+   Lieux) : leurs règles en deux colonnes ont été retirées (ELS-88), et
+   leurs enveloppes split et player-layout n'ont plus de style.
    ========================================================================== */
 
 /* Éléments propres à l'ordinateur, cachés sur téléphone. */
@@ -1392,42 +1396,6 @@ html:has(.entry--leaving) {
     color: var(--texte);
     box-shadow: var(--ombre-carte);
     cursor: pointer;
-  }
-
-  /* Deux colonnes : à gauche ce qui situe (l'en-tête), à droite ce qu'on
-     choisit (la liste). La colonne de gauche reste en vue quand la liste
-     défile. (La page des lieux a sa propre forme sur ordinateur, ELS-80 :
-     voir la fin du fichier.) Depuis ELS-86 et ELS-87 (ADR-0021), les
-     écrans qui portent split et player-layout (tableau d'un lieu, page
-     d'un thème, Lecteur) ne s'affichent plus sur ordinateur : leurs
-     adresses y ramènent à la page Lieux. */
-  .split,
-  .player-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 56px;
-    align-items: start;
-  }
-
-  .split__aside {
-    position: sticky;
-    top: 48px;
-  }
-
-  .split__main > .note:first-child {
-    margin-top: 0;
-  }
-
-  /* Lecteur : la carte du monde et la carte de la station à gauche ; le
-     titre, les commandes et « Garder ce moment » à droite, centrés sur la
-     hauteur de la carte. */
-  .player-layout {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
-    align-items: center;
-  }
-
-  .player-layout__panel > :first-child {
-    margin-top: 0;
   }
 
   /* Passeport et moments : une grille de cartes plutôt qu'une longue

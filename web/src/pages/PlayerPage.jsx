@@ -23,10 +23,10 @@ import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player
 import { useKeepMoment } from '../player/use-keep-moment.js'
 
 // Ne reçoit rien. Renvoie l'écran du lecteur, ou un message et un lien vers
-// les lieux quand aucune radio n'est en cours. Sur ordinateur (ELS-79), la
-// carte du monde et la carte de la station passent à gauche, le titre, les
-// commandes et « Garder ce moment » à droite (player-layout, index.css),
-// dans l'ordre du téléphone ; sur téléphone, les enveloppes ne changent rien.
+// les lieux quand aucune radio n'est en cours. Écran du téléphone seulement :
+// sur ordinateur, /lecteur ramène à /lieux (ELS-86, desktop-redirects.jsx).
+// Les enveloppes player-layout n'ont plus de style (leurs deux colonnes
+// d'ordinateur ont été retirées, ELS-88).
 export function PlayerPage() {
   const player = usePlayer()
   // Appelé même sans radio : un moment en attente (retour d'inscription)
