@@ -65,9 +65,9 @@ import { useStampedPlaces } from '../map/use-stamped-places.js'
 // Reçoit l'état de la lecture de tous les lieux, faite par AtlasShell avec
 // useApiData ({ status, error, retry } : pour le message de la carte et
 // l'erreur ; la liste elle-même passe par MapChoiceProvider). Renvoie la
-// ligne du haut et la carte. Le choix
-// lui-même (ville, thème, indices, cache des radios, son) vient de
-// MapChoiceProvider, posé dans AtlasShell (useMapChoice, ELS-104).
+// ligne du haut et la carte. Le choix lui-même (ville, thème, indices,
+// cache des radios, son) vient de MapChoiceProvider, posé dans AtlasShell
+// (useMapChoice, ELS-104).
 export function PlacesDesktop({ status, error, retry }) {
   const {
     loadedPlaces,

@@ -4,12 +4,23 @@
 // sur une ligne qui relance la radio pendant le geste, et la suppression
 // avec « Annuler » pendant 5 secondes (fausses minuteries). Sur téléphone,
 // l'écran Mes moments ne change pas (MomentsPage.test.jsx, inchangé).
+// Après relecture : liste des lieux ou liste du thème pas encore lues au
+// moment du clic, et lignes qui ne se redessinent pas à chaque changement
+// du lecteur.
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { stampStyle } from '../passport/stamp-style.js'
 import { cityKey } from '../passport/week-stamps.js'
 import { MEMBER, callsTo, renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
+
+// stampStyle reste la vraie fonction, mais espionnée : chaque ligne
+// dessinée l'appelle une fois. Compter ses appels dit combien de lignes ont
+// été redessinées (voir « les lignes ne se redessinent pas »).
+vi.mock('../passport/stamp-style.js', async (importOriginal) => {
+  const actual = await importOriginal()
+  return { ...actual, stampStyle: vi.fn(actual.stampStyle) }
+})
 
 const CONNECTED = { 'GET /auth/me': { status: 200, body: { user: MEMBER } } }
 
@@ -78,6 +89,18 @@ const dakarPoint = () => screen.getByRole('button', { name: 'Dakar, Sénégal, 1
 // Le point de Dakar (élément de liste de la carte), qui porte le pointillé
 // d'une ville tamponnée.
 const dakarMarker = () => dakarPoint().closest('li')
+const themeChip = (name) => within(screen.getByRole('group', { name: 'Thèmes' })).getByRole('button', { name })
+
+// Une réponse de l'API qui n'arrive que quand le test le décide. Renvoie
+// { route, answer } : route va dans les réponses de stubApi, answer(réponse)
+// la livre.
+function slowRoute() {
+  let answer
+  const pending = new Promise((resolve) => {
+    answer = resolve
+  })
+  return { route: () => pending, answer }
+}
 
 // Attend que le tableau du direct d'une ville, lu d'avance, soit arrivé.
 async function boardRead(fetchMock, path) {
@@ -200,6 +223,25 @@ describe('Vue Mes moments (ordinateur) : clic sur une ligne, la radio se relance
     expect(within(rowOf('Sabar FM')).getByRole('status')).toHaveTextContent('')
   })
 
+  it('liste des lieux pas encore lue : « Choisis-le encore pour écouter », la ville est lue d’avance dès que la liste arrive, et le clic suivant joue', async () => {
+    const { play } = stubAudio()
+    const places = slowRoute()
+    const fetchMock = await openMoments({ 'GET /places': places.route })
+
+    fireEvent.click(replayButton('Sabar FM'))
+
+    expect(play).not.toHaveBeenCalled()
+    expect(within(rowOf('Sabar FM')).getByRole('status')).toHaveTextContent('Choisis-le encore pour écouter.')
+    // La liste des lieux arrive : le tableau de Dakar est lu sans autre geste.
+    await act(async () => places.answer({ status: 200, body: { places: [LAGOS, DAKAR] } }))
+    await boardRead(fetchMock, '/places/3/stations')
+
+    fireEvent.click(replayButton('Sabar FM'))
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(theAudio()).toHaveAttribute('src', 'https://flux.example/sabar')
+  })
+
   it('la radio joue déjà : rien n’est relancé', async () => {
     const { play } = stubAudio()
     const user = userEvent.setup()
@@ -255,6 +297,127 @@ describe('Vue Mes moments (ordinateur) : clic sur une ligne, la radio se relance
     expect(play).toHaveBeenCalledTimes(1)
     expect(await screen.findByText('Lagos n’a aucune radio du thème Jazz : le filtre revient à « Tout ».')).toBeInTheDocument()
     expect(lagosPoint()).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('liste du thème pas encore lue : la radio joue, le filtre attend sa liste, puis revient à « Tout » si la ville n’en fait pas partie', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    const jazz = slowRoute()
+    const fetchMock = await openMoments({ 'GET /places?theme=jazz': jazz.route })
+    await user.hover(replayButton('Lagos Groove'))
+    await boardRead(fetchMock, '/places/2/stations')
+    await user.click(themeChip('Jazz'))
+
+    fireEvent.click(replayButton('Lagos Groove'))
+
+    expect(play).toHaveBeenCalledTimes(1)
+    // Rien n'est encore décidé : on ne sait pas si Lagos a une radio de jazz.
+    expect(themeChip('Jazz')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText(/le filtre revient à « Tout »/)).not.toBeInTheDocument()
+
+    await act(async () => jazz.answer({ status: 200, body: { places: [DAKAR] } }))
+
+    expect(await screen.findByText('Lagos n’a aucune radio du thème Jazz : le filtre revient à « Tout ».')).toBeInTheDocument()
+    expect(themeChip('Tout')).toHaveAttribute('aria-pressed', 'true')
+    expect(lagosPoint()).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('liste du thème pas encore lue, ville du thème : le filtre reste, la ville reste choisie, sans message', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    const jazz = slowRoute()
+    const fetchMock = await openMoments({ 'GET /places?theme=jazz': jazz.route })
+    await user.hover(replayButton('Sabar FM'))
+    await boardRead(fetchMock, '/places/3/stations')
+    await user.click(themeChip('Jazz'))
+
+    fireEvent.click(replayButton('Sabar FM'))
+    await act(async () => jazz.answer({ status: 200, body: { places: [DAKAR] } }))
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(themeChip('Jazz')).toHaveAttribute('aria-pressed', 'true')
+    expect(dakarPoint()).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText(/Dakar n’a aucune radio/)).not.toBeInTheDocument()
+  })
+
+  it('les lignes ne se redessinent pas quand seul le lecteur change (le son part, un titre arrive)', async () => {
+    stubAudio()
+    const user = userEvent.setup()
+    const fetchMock = await openMoments()
+    await user.hover(replayButton('Lagos Groove'))
+    await boardRead(fetchMock, '/places/2/stations')
+    fireEvent.click(replayButton('Lagos Groove'))
+    await act(async () => {})
+    const drawnBefore = stampStyle.mock.calls.length
+
+    // Le lecteur passe à « en cours » : seul son état change.
+    fireEvent.playing(theAudio())
+    await act(async () => {})
+
+    expect(stampStyle.mock.calls.length).toBe(drawnBefore)
+  })
+
+  it('les lignes ne se redessinent pas quand la radio transmet un nouveau titre', async () => {
+    // Le titre n'est pas écrit dans la colonne de l'ordinateur : on le lit
+    // là où le lecteur le donne au système (Media Session, ADR-0011).
+    const session = { metadata: null, setActionHandler: vi.fn() }
+    Object.defineProperty(navigator, 'mediaSession', { value: session, configurable: true })
+    vi.stubGlobal('MediaMetadata', class {
+      constructor(fields) {
+        Object.assign(this, fields)
+      }
+    })
+    onTestFinished(() => delete navigator.mediaSession)
+    stubAudio()
+    const user = userEvent.setup()
+    const title = slowRoute()
+    const fetchMock = await openMoments({ 'GET /stations/21/now-playing': title.route })
+    await user.hover(replayButton('Lagos Groove'))
+    await boardRead(fetchMock, '/places/2/stations')
+    fireEvent.click(replayButton('Lagos Groove'))
+    fireEvent.playing(theAudio())
+    await vi.waitFor(() => expect(callsTo(fetchMock, 'GET', '/stations/21/now-playing')).toHaveLength(1))
+    await act(async () => {})
+    const drawnBefore = stampStyle.mock.calls.length
+
+    // Le titre lu par la radio arrive : seul le lecteur change.
+    await act(async () =>
+      title.answer({ status: 200, body: { stationId: 21, title: 'Fela Kuti – Zombie', readAt: new Date().toISOString() } }),
+    )
+
+    expect(session.metadata.artist).toBe('Fela Kuti – Zombie')
+    expect(stampStyle.mock.calls.length).toBe(drawnBefore)
+  })
+
+  it('liste du thème en erreur : le filtre ne revient pas à « Tout » plus tard, même quand la liste finit par arriver', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    const firstJazz = slowRoute()
+    let jazzCalls = 0
+    // Première lecture de la liste Jazz : lente, puis en erreur. Les
+    // suivantes : Dakar seule.
+    const jazzRoute = () => {
+      jazzCalls += 1
+      return jazzCalls === 1 ? firstJazz.route() : { status: 200, body: { places: [DAKAR] } }
+    }
+    const fetchMock = await openMoments({ 'GET /places?theme=jazz': jazzRoute })
+    await user.hover(replayButton('Lagos Groove'))
+    await boardRead(fetchMock, '/places/2/stations')
+    await user.click(themeChip('Jazz'))
+    fireEvent.click(replayButton('Lagos Groove'))
+    expect(play).toHaveBeenCalledTimes(1)
+
+    await act(async () => firstJazz.answer({ status: 500, body: { error: { message: 'Erreur interne du serveur', details: [] } } }))
+    // « Réessayer » : la liste arrive enfin, sans Lagos.
+    // Le « Réessayer » de la liste du thème (celui des radios de Lagos dans
+    // ce thème, non prévues par le test, s'affiche aussi).
+    const themeError = (await screen.findByText('Erreur interne du serveur')).closest('.load-error')
+    await user.click(within(themeError).getByRole('button', { name: 'Réessayer' }))
+    await vi.waitFor(() => expect(jazzCalls).toBe(2))
+    await act(async () => {})
+
+    expect(screen.queryByText(/le filtre revient à « Tout »/)).not.toBeInTheDocument()
+    expect(themeChip('Jazz')).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
