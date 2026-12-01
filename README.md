@@ -65,6 +65,7 @@ flowchart LR
     E80r --- E70r["Dense map (ELS-70): one dot per grid cell,<br/>waves on the chosen place and on hover;<br/>Surprise me draws from GET /api/places/random"]:::code
     E80r --- E86r["Desktop: the places page is the only screen<br/>(ELS-86): the play bar holds the whole player,<br/>a Theme filter (?theme=) narrows the menus;<br/>/lecteur and /lieux/:id lead back to /lieux"]:::code
     W --- E92r["Phone place search (ELS-92): filters<br/>the places already loaded, by place or<br/>country name, ignoring accents and capitals;<br/>no new API route"]:::code
+    W --- E96r["Atlas design tokens (ELS-96): 12 colours<br/>and 2 self-hosted fonts (OFL) as CSS<br/>variables, for desktop and phone;<br/>2 px focus ring everywhere"]:::code
     W --- E90r["Titles on opening (ELS-90): a place or<br/>theme screen asks once for the title of each<br/>station that gives titles (yes) and has none,<br/>4 at a time; in place, order unchanged;<br/>desktop: in the Radio menu"]:::code
     W --- ATr["Atlas redesign (ELS-95, ADR-0026), decided:<br/>the map in the middle, one passport with<br/>5 views, a right column on a computer<br/>(coded by ELS-97), a bottom drawer on a<br/>phone; one player above both"]:::decide
     E86r --- E87r["Desktop, ELS-87: no Themes tab or page<br/>(/themes and /themes/:slug lead back to the<br/>places page with that theme chosen); a kept<br/>moment records the chosen theme"]:::code
@@ -193,6 +194,7 @@ How a change goes live on Render, how to check the live version (`cd e2e && npm 
 - **Country names in French**: the CLDR data shipped with Node.js (`Intl.DisplayNames`).
 - **Stations**: the [Radio Browser](https://www.radio-browser.info/) community directory.
 - **Pixel flags**: six are hand-drawn for Elsewhere; all the others are made from [flag-icons](https://github.com/lipis/flag-icons) 7.6.0, Copyright (c) 2013 Panayiotis Lipiridis, under the [MIT License](https://opensource.org/license/mit) (full text in [`web/public/flags/LICENSE`](web/public/flags/LICENSE)). How they are made: [ADR-0020](docs/adr/0020-drapeaux-en-pixels-de-tous-les-pays-tires-de-flag-icons.md) (in French).
+- **Fonts**: [Big Shoulders Display](https://github.com/xotypeco/big_shoulders) (Copyright 2019 The Big Shoulders Project Authors) and [Libre Franklin](https://github.com/googlefonts/Libre-Franklin) (Copyright 2020 The Libre Franklin Project Authors), under the [SIL Open Font License 1.1](https://openfontlicense.org), served by Elsewhere itself (full texts in [`web/src/assets/fonts/`](web/src/assets/fonts/)).
 
 How the capitals are chosen (one per country, the source's own rule) is in [ADR-0019](docs/adr/0019-capitale-de-chaque-pays-carte-dense-et-tirage-par-l-api.md) and [`docs/donnees.md`](docs/donnees.md) (in French).
 
