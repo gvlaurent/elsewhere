@@ -11,6 +11,7 @@ import { createNowPlayingService } from './services/now-playing-service.js';
 import { createIcyClient } from './clients/icy-client.js';
 import { readProxyConfig } from './config/proxy.js';
 import { createLogProxyHops } from './middlewares/log-proxy-hops.js';
+import { createMemoCache } from './services/memo-cache.js';
 
 // Fabrique l'application. Reçoit { db }, le pool de connexions à la base :
 // server.js passe celui de la vraie base, un test celui de sa base jetable.
@@ -18,8 +19,11 @@ import { createLogProxyHops } from './middlewares/log-proxy-hops.js';
 // Reçoit aussi, en option, nowPlaying : le service du titre en cours
 // (ELS-71). Par défaut, createApp le fabrique et lui branche le vrai client
 // ICY ; un test y passe un service dont le flux est simulé.
-// Reçoit enfin env, les variables d'environnement (process.env par défaut,
+// Reçoit aussi env, les variables d'environnement (process.env par défaut,
 // un objet écrit à la main dans un test) : on y lit le réglage des relais.
+// Reçoit enfin, en option, memoCache : la mémoire courte des lieux et des
+// thèmes (ELS-119, ADR-0029). Par défaut, une mémoire neuve de 5 minutes ;
+// un test y passe une mémoire dont l'horloge est simulée.
 // Renvoie l'application Express, prête à être mise à l'écoute. Lève une
 // erreur si le réglage des relais est invalide : server.js s'arrête alors
 // au démarrage (ELS-93).
@@ -27,6 +31,7 @@ export function createApp({
   db,
   nowPlaying = createNowPlayingService({ readStreamTitle: createIcyClient().readStreamTitle }),
   env = process.env,
+  memoCache = createMemoCache(),
 } = {}) {
   const app = express();
   const proxy = readProxyConfig(env);
@@ -38,6 +43,10 @@ export function createApp({
   // (cache de 25 s, lectures en cours, limite de lectures simultanées) est
   // commune à toutes les requêtes de cette application (ADR-0010).
   app.locals.nowPlaying = nowPlaying;
+  // Une mémoire courte par application (ELS-119, ADR-0029) : les listes des
+  // lieux et des thèmes y sont gardées 5 minutes, partagées par tous les
+  // visiteurs. Rien de ce qui dépend du membre ni du direct n'y passe.
+  app.locals.memoCache = memoCache;
 
   // Adresse du visiteur (req.ip), lue par la limite du titre en cours
   // (ELS-90). En ligne, l'API est derrière les relais de Render : la
