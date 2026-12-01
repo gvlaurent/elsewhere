@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 1er décembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le retrait des règles CSS d'ordinateur devenues inutiles ELS-88, puis la recherche d'un lieu sur téléphone ELS-92, quatrième exception au gel, puis le test des titres à l'import ELS-89, cinquième exception au gel, puis les titres en cours dès l'ouverture d'un lieu ELS-90, sixième exception au gel, puis la relecture automatique des pull requests par Claude, puis les connexions des tests bornées sous la limite de Supabase, ELS-94, puis l'adresse du visiteur derrière les relais de Render ELS-93, complétée par la mesure en ligne, 6 relais, ELS-102, puis la décision de la refonte Atlas, la carte au centre et un seul passeport sur ordinateur et sur téléphone, gel levé pour elle, ELS-109, [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md) : décidée, puis ses jetons de design, ELS-96, puis sa première tranche codée, la coquille de l'ordinateur, ELS-97 : la carte à gauche, la colonne passeport à droite ; puis la vue Écoute de la maquette Atlas, ELS-100 : « Ailleurs », « Tamponner ce moment », « Titre non transmis par la radio » ; puis la carte Atlas cliquable de l'ordinateur, ELS-98, [ADR-0027](adr/0027-carte-atlas-cliquable-projection-regroupement-et-son-dans-le-clic.md) : un clic sur une ville lance une de ses radios ; puis la base PostgreSQL lancée par la CI pour les tests de l'API et de bout en bout, à la place de Supabase, et les ports réglables du bout en bout, ELS-117, [ADR-0028](adr/0028-base-postgresql-dans-la-ci-et-ports-de-bout-en-bout-reglables.md) ; puis la vue Compte de la maquette Atlas, ELS-105 : la page d'identité du passeport, ouverte par le bouton rond ; puis la vue Passeport de la maquette Atlas, ELS-103 : les tampons de la semaine, tout le passeport et les compteurs ; puis ces mêmes tampons sous la vue Écoute, ELS-116, avec une seule clé de ville et une seule lecture des moments pour la carte et la colonne ; puis la vue Connexion dans la colonne, ELS-106 : « Fais tamponner ton passeport », deux onglets, retour à la vue de départ ; puis la recherche et les thèmes au-dessus de la carte, ELS-99, ADR-0026 §7 : les trois menus et « Surprends-moi » retirés ; puis la vue Mes moments dans la colonne, ELS-104 avec ses corrections après relecture : une ligne relance sa radio pendant le clic, la corbeille s'annule pendant 5 s, et le choix sur la carte est partagé par la carte et la colonne, `MapChoiceProvider` ; les cinq vues du passeport ont leur rendu Atlas ; puis le passeport fermé, l'entrée de l'ordinateur, ELS-101, ADR-0026 §9 : à `/`, la carte et la couverture, et un seul clic lance une radio). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 1er décembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le retrait des règles CSS d'ordinateur devenues inutiles ELS-88, puis la recherche d'un lieu sur téléphone ELS-92, quatrième exception au gel, puis le test des titres à l'import ELS-89, cinquième exception au gel, puis les titres en cours dès l'ouverture d'un lieu ELS-90, sixième exception au gel, puis la relecture automatique des pull requests par Claude, puis les connexions des tests bornées sous la limite de Supabase, ELS-94, puis l'adresse du visiteur derrière les relais de Render ELS-93, complétée par la mesure en ligne, 6 relais, ELS-102, puis la décision de la refonte Atlas, la carte au centre et un seul passeport sur ordinateur et sur téléphone, gel levé pour elle, ELS-109, [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md) : décidée, puis ses jetons de design, ELS-96, puis sa première tranche codée, la coquille de l'ordinateur, ELS-97 : la carte à gauche, la colonne passeport à droite ; puis la vue Écoute de la maquette Atlas, ELS-100 : « Ailleurs », « Tamponner ce moment », « Titre non transmis par la radio » ; puis la carte Atlas cliquable de l'ordinateur, ELS-98, [ADR-0027](adr/0027-carte-atlas-cliquable-projection-regroupement-et-son-dans-le-clic.md) : un clic sur une ville lance une de ses radios ; puis la base PostgreSQL lancée par la CI pour les tests de l'API et de bout en bout, à la place de Supabase, et les ports réglables du bout en bout, ELS-117, [ADR-0028](adr/0028-base-postgresql-dans-la-ci-et-ports-de-bout-en-bout-reglables.md) ; puis la vue Compte de la maquette Atlas, ELS-105 : la page d'identité du passeport, ouverte par le bouton rond ; puis la vue Passeport de la maquette Atlas, ELS-103 : les tampons de la semaine, tout le passeport et les compteurs ; puis ces mêmes tampons sous la vue Écoute, ELS-116, avec une seule clé de ville et une seule lecture des moments pour la carte et la colonne ; puis la vue Connexion dans la colonne, ELS-106 : « Fais tamponner ton passeport », deux onglets, retour à la vue de départ ; puis la recherche et les thèmes au-dessus de la carte, ELS-99, ADR-0026 §7 : les trois menus et « Surprends-moi » retirés ; puis la vue Mes moments dans la colonne, ELS-104 avec ses corrections après relecture : une ligne relance sa radio pendant le clic, la corbeille s'annule pendant 5 s, et le choix sur la carte est partagé par la carte et la colonne, `MapChoiceProvider` ; les cinq vues du passeport ont leur rendu Atlas ; puis le passeport fermé, l'entrée de l'ordinateur, ELS-101, ADR-0026 §9 : à `/`, la carte et la couverture, et un seul clic lance une radio ; puis la performance, ELS-119, [ADR-0029](adr/0029-memoire-courte-du-serveur-et-cache-du-navigateur.md) : les lieux et les thèmes gardés 5 minutes dans le serveur, la connexion à la base ouverte dès le démarrage, les fichiers de `/assets/` gardés un an par le navigateur, et le message de réveil du serveur après 3 s d'attente). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -204,9 +204,9 @@ Le détail des outils et de leurs versions est dans `docs/els-11-environnement.m
 
 **La relecture automatique** (`.github/workflows/claude-code-review.yml`, depuis le 30 novembre 2026) complète la CI : la CI dit si le code marche, la relecture dit s'il est bien écrit et sans faille. À l'ouverture d'une pull request, puis à chaque nouveau push dessus, Claude Code Action lance la relecture `code-review` (la même que `/code-review` en local) et publie ses remarques sur la PR : un commentaire sur chaque ligne en cause, ou une synthèse s'il ne trouve rien. Elle conseille sans bloquer : elle ne fait pas partie des contrôles exigés pour fusionner. Le jeton du workflow ne fait que lire ; les commentaires sont publiés par l'application GitHub Claude, et l'accès à Claude passe par le secret GitHub `CLAUDE_CODE_OAUTH_TOKEN`.
 
-**L'hébergement** est décrit dans `render.yaml` ([ADR-0003](adr/0003-hebergement-sur-render.md)) : l'API (`elsewhere-api`, Node 24, Francfort) et l'interface (`elsewhere-web`, site statique) sont chez Render. Le navigateur ne connaît qu'une adresse, celle de l'interface : Render y transmet `/api/*` à l'API, comme Vite le fait en développement. Les deux services ne se déploient qu'après une CI verte sur `main` ; l'API lance la migration de la base à son démarrage. Adresse de préproduction : <https://elsewhere-web-ifej.onrender.com>. Le site statique de l'interface reçoit de Render ses en-têtes de sécurité (`headers` dans `render.yaml`, ELS-28) : une politique de contenu (CSP) qui n'autorise que les scripts et les appels d'Elsewhere, et le son des radios en HTTPS, plus la protection contre l'affichage dans un cadre.
+**L'hébergement** est décrit dans `render.yaml` ([ADR-0003](adr/0003-hebergement-sur-render.md)) : l'API (`elsewhere-api`, Node 24, Francfort) et l'interface (`elsewhere-web`, site statique) sont chez Render. Le navigateur ne connaît qu'une adresse, celle de l'interface : Render y transmet `/api/*` à l'API, comme Vite le fait en développement. Les deux services ne se déploient qu'après une CI verte sur `main` ; l'API lance la migration de la base à son démarrage. Adresse de préproduction : <https://elsewhere-web-ifej.onrender.com>. Le site statique de l'interface reçoit de Render ses en-têtes de sécurité (`headers` dans `render.yaml`, ELS-28) : une politique de contenu (CSP) qui n'autorise que les scripts et les appels d'Elsewhere, et le son des radios en HTTPS, plus la protection contre l'affichage dans un cadre. Depuis ELS-119, il reçoit aussi ses règles de cache ([ADR-0029](adr/0029-memoire-courte-du-serveur-et-cache-du-navigateur.md)) : les fichiers de `/assets/`, dont le nom porte une empreinte que Vite change à chaque version, sont gardés un an (`public, max-age=31536000, immutable`) ; la page (`/` et `/index.html`) est toujours revérifiée (`no-cache`), et les adresses profondes gardent la valeur par défaut de Render (`max-age=0`). Les chemins des règles ne se chevauchent pas : la documentation de Render ne dit pas quelle règle gagnerait. L'offre gratuite de Render endort l'API après un moment sans visite (30 à 60 s au réveil) : l'interface le dit après 3 s d'attente des lieux.
 
-**La mise en production** (ELS-30) est décrite pour le jury dans [`docs/mise-en-production.md`](mise-en-production.md) : la chaîne du push à la bascule, ce qui se passe quand une étape échoue (l'ancienne version reste en ligne), les variables d'environnement par leur nom, les migrations vers l'avant, le retour arrière, l'importation des stations, l'offre de Render et la recréation de zéro. Après chaque mise en ligne, `npm run verifier:en-ligne` (dans `e2e/`) vérifie la version servie par Render, en lectures seulement ([ADR-0018](adr/0018-verification-en-ligne-a-la-main-apres-chaque-mise-en-ligne.md)) ; vérifié le 29 novembre 2026 : 7 sur 7, et Render ne pose pas la politique de contenu de l'interface sur `/api/docs/` (ELS-75). **Le MVP est gelé** depuis ELS-30 jusqu'au 14 décembre 2026 (`CONTRIBUTING.md`) ; ce qui est livré et reporté est dans [`docs/bilan-mvp.md`](bilan-mvp.md).
+**La mise en production** (ELS-30) est décrite pour le jury dans [`docs/mise-en-production.md`](mise-en-production.md) : la chaîne du push à la bascule, ce qui se passe quand une étape échoue (l'ancienne version reste en ligne), les variables d'environnement par leur nom, les migrations vers l'avant, le retour arrière, l'importation des stations, l'offre de Render et la recréation de zéro. Après chaque mise en ligne, `npm run verifier:en-ligne` (dans `e2e/`) vérifie la version servie par Render, en lectures seulement ([ADR-0018](adr/0018-verification-en-ligne-a-la-main-apres-chaque-mise-en-ligne.md)) ; vérifié le 29 novembre 2026 : 7 sur 7 (9 vérifications depuis ELS-119, qui ajoute le cache des fichiers et de la page), et Render ne pose pas la politique de contenu de l'interface sur `/api/docs/` (ELS-75). **Le MVP est gelé** depuis ELS-30 jusqu'au 14 décembre 2026 (`CONTRIBUTING.md`) ; ce qui est livré et reporté est dans [`docs/bilan-mvp.md`](bilan-mvp.md).
 
 **Les tests de bout en bout** (ELS-28, [ADR-0013](adr/0013-tests-de-bout-en-bout-avec-playwright.md)) vivent dans leur propre dossier. Playwright y démarre la vraie API sur un schéma jetable, avec un jeu de données de test et un faux client ICY, puis l'interface construite, et pilote Chromium en écran de téléphone, et en grand écran pour la version ordinateur (ELS-79) :
 
@@ -221,7 +221,7 @@ e2e/
 │   ├── environment.js        ports réservés (API 3100, interface 4173, réglables par E2E_API_PORT et E2E_WEB_PORT, ELS-117) et présence de la base, écrits une seule fois
 │   ├── test-data.js          lieux, stations, thèmes et titres de test, dont les textes piégés (XSS)
 │   ├── fixtures.js           saut sans base, son simulé, membre et moment créés par l'API, passage de l'écran d'entrée (ELS-78 ; sur ordinateur, le passeport fermé puis /lieux, ELS-101)
-│   └── online-checks.js      logique de la vérification en ligne : 7 lectures, en-têtes lus dans render.yaml, attente du réveil (ELS-30)
+│   └── online-checks.js      logique de la vérification en ligne : 9 lectures, en-têtes lus dans render.yaml selon le chemin, cache de /assets/ et de la page (ELS-119), attente du réveil (ELS-30)
 ├── scripts/
 │   └── verifier-en-ligne.js  npm run verifier:en-ligne [-- adresse] : vérifie la version servie par Render, à la main après chaque mise en ligne (ELS-30, ADR-0018)
 └── tests/
@@ -242,7 +242,7 @@ e2e/
     ├── securite-acces.test.js       sans compte : rien de privé ; un membre B face aux moments de A
     ├── securite-session.test.js     cookie HttpOnly, SameSite=Lax, Secure ; inutilisable après déconnexion
     ├── securite-entrees.test.js     400 propres, sans trace technique ; identifiant piégé refusé avant la base
-    ├── securite-en-tetes.test.js    en-têtes de l'API ; CSP de render.yaml rejouée, son compris, sur téléphone et en grand écran, et sur /api/docs/ (pire cas, absent en préproduction le 29/11, ELS-75)
+    ├── securite-en-tetes.test.js    en-têtes de l'API ; CSP de render.yaml rejouée, son compris, sur téléphone et en grand écran, et sur /api/docs/ (pire cas, absent en préproduction le 29/11, ELS-75) ; règles de cache, jamais deux règles pour un même en-tête, empreinte dans le nom de chaque fichier de /assets/ (ELS-119)
     └── verification-en-ligne.test.js   la vérification en ligne sans réseau : chaque panne repérée, seulement des GET et HEAD (ELS-30)
 ```
 
@@ -400,6 +400,7 @@ web/src/
 │   ├── LoginForm.jsx         formulaire de connexion, partagé par le téléphone et la colonne (ELS-106)
 │   ├── RegisterForm.jsx      formulaire d'inscription et consentement (CONSENT_TEXT), partagé par le téléphone et la colonne (ELS-18, ELS-106)
 │   ├── LoadError.jsx         erreur de chargement et bouton « Réessayer »
+│   ├── LoadingStatus.jsx     « Chargement… » de la liste des lieux du téléphone, puis le réveil du serveur après 3 s (ELS-119)
 │   ├── BackLink.jsx          « ← Retour »
 │   ├── TextField.jsx         champ accessible : étiquette, aide, erreur
 │   ├── FormAlert.jsx         erreur en tête de formulaire (role="alert")
@@ -474,6 +475,8 @@ web/src/
 ├── hooks/
 │   ├── use-api-data.js       crochet : chargement, erreur avec nouvel essai, données ; réponse en retard ignorée
 │   ├── use-api-data.test.js
+│   ├── use-loading-message.js   « Chargement… », puis « Le serveur se réveille… » après 3 s ; texte et délai écrits une fois pour le téléphone et la carte de l'ordinateur (ELS-119)
+│   ├── use-loading-message.test.js   fausses horloges (vi.useFakeTimers)
 │   ├── use-live-titles.js    titres demandés une fois à l'ouverture d'un écran, stations « oui » sans titre, 4 à la fois, 60 au plus (ELS-90)
 │   ├── use-live-titles.test.js
 │   ├── use-member-data.js    useApiData des écrans privés : un 401 part à MembersOnly (ELS-20)
@@ -579,8 +582,8 @@ Deux contrôles d'accès se complètent, chacun dans une seule couche :
 
 ```text
 api/src/
-├── server.js                 crée le pool de la base et démarre l'API sur un port
-├── app.js                    createApp({ db, env }) : crée l'application, range le pool, règle les relais crus (trust proxy, TRUST_PROXY_HOPS, ELS-93), pose les en-têtes de sécurité (helmet, ELS-28), branche les routes sous /api
+├── server.js                 crée le pool de la base, l'ouvre dès le démarrage sans attendre (warmUpDatabase, ELS-119) et démarre l'API sur un port
+├── app.js                    createApp({ db, env, memoCache }) : crée l'application, range le pool et la mémoire courte des lieux et des thèmes (ELS-119), règle les relais crus (trust proxy, TRUST_PROXY_HOPS, ELS-93), pose les en-têtes de sécurité (helmet, ELS-28), branche les routes sous /api
 ├── routes/
 │   ├── index.js              rassemble les routes de chaque ressource
 │   ├── health-routes.js
@@ -614,6 +617,7 @@ api/src/
 │   ├── normalize-text.js     comparer deux textes sans accents ni majuscules ; module neutre, partagé par services/, config/ et scripts/ (ELS-70)
 │   └── normalize-text.test.js
 ├── config/
+│   ├── cache-control.js      PUBLIC_LIST_CACHE_CONTROL (public, max-age=60), lu par les contrôleurs des lieux et des thèmes (ELS-119)
 │   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici ; pathId, l'identifiant d'une adresse (lieux, stations)
 │   ├── user-agent.js         nom envoyé aux services extérieurs (Radio Browser, serveurs de flux)
 │   ├── session.js            durée de la session, nom et options du cookie
@@ -629,9 +633,9 @@ api/src/
 ├── controllers/
 │   ├── health-controller.js
 │   ├── auth-controller.js    pose et efface le cookie de session
-│   ├── places-controller.js  lieux, tirage « Surprends-moi » (no-store) et tableau du direct ; filtre ?theme= transmis au service (ELS-86)
+│   ├── places-controller.js  lieux (mémoire de l'application passée au service, Cache-Control public, max-age=60, ELS-119), tirage « Surprends-moi » (no-store) et tableau du direct ; filtre ?theme= transmis au service (ELS-86)
 │   ├── moments-controller.js lit req.user, répond 201, 200 ou 204
-│   ├── themes-controller.js  liste des thèmes et stations d'un thème (ELS-24)
+│   ├── themes-controller.js  liste des thèmes (mémoire passée au service, cache d'une minute, ELS-119) et stations d'un thème (ELS-24)
 │   ├── passport-controller.js   lit req.user, répond 200 (ELS-20)
 │   ├── stations-controller.js   titre en cours d'une station (ELS-71)
 │   └── docs-controller.js    renvoie le document OpenAPI en JSON (ELS-29)
@@ -643,11 +647,13 @@ api/src/
 │   ├── password-hashing.test.js
 │   ├── limit-concurrency.js  au plus N tâches asynchrones en même temps : file d'attente, ou refus immédiat (ELS-71) ; plafond commun des lectures de flux (ELS-89)
 │   ├── limit-concurrency.test.js
+│   ├── memo-cache.js         mémoire courte du serveur : réponse gardée 5 min (MEMO_TTL_MS), erreur jamais gardée, une seule lecture pour des demandes simultanées (ELS-119, ADR-0029)
+│   ├── memo-cache.test.js    horloge simulée : expiration, erreur, demandes simultanées, clé par thème
 │   ├── station-selection.js  règles du tri des stations : lieu, hors ligne, HTTPS, doublons
 │   ├── station-selection.test.js   sur des stations simulées, sans base ni réseau
 │   ├── fresh-title.js        règle « jamais de faux titre » : titre de moins de 5 min, sinon null
 │   ├── fresh-title.test.js
-│   ├── places-service.js     lieux triés par pays en français, tableau du direct filtré par freshTitle (ELS-23), tirage d'un lieu puis d'une radio (ELS-70), filtre par thème et 404 thème inconnu (ELS-86)
+│   ├── places-service.js     lieux triés par pays en français, tableau du direct filtré par freshTitle (ELS-23), tirage d'un lieu puis d'une radio (ELS-70), filtre par thème et 404 thème inconnu (ELS-86) ; liste des lieux gardée 5 min sous « places:<thème> » dans la mémoire fournie (ELS-119)
 │   ├── places-service.test.js   repositories simulés : titre récent, vieux titre, lieu inconnu, tri, tirage
 │   ├── stations-import-service.js   annuaire (3 pays à la fois, ELS-70) → tri → base, en une transaction
 │   ├── stations-import-service.test.js   annuaire simulé : en erreur, trop lent, 2e importation
@@ -657,7 +663,7 @@ api/src/
 │   ├── moments-service.test.js   sur des repositories simulés, sans base
 │   ├── theme-rules.js        étiquettes → thèmes, voisin d'un thème vide (module pur)
 │   ├── theme-rules.test.js
-│   ├── themes-service.js     liste, stations actives, titres frais, voisin (ELS-24)
+│   ├── themes-service.js     liste (gardée 5 min sous « themes » dans la mémoire fournie, ELS-119), stations actives, titres frais, voisin (ELS-24)
 │   ├── themes-service.test.js   base simulée : le compte par thème n'est lu que pour un thème vide
 │   ├── passport-service.js   passeport du membre, moments d'un pays ; 404 si aucun (ELS-20)
 │   ├── passport-service.test.js   sur des repositories simulés, sans base
@@ -691,6 +697,8 @@ api/src/
 ├── db/
 │   ├── pool.js               connexion à PostgreSQL (réserve de connexions, TLS vérifié)
 │   ├── pool.test.js
+│   ├── warm-up.js            SELECT 1 au démarrage, sans bloquer ; base absente : un avertissement, pas d'arrêt (ELS-119)
+│   ├── warm-up.test.js
 │   ├── migrate.js            applique les migrations dans l'ordre (npm run db:migrate)
 │   ├── transaction.js        withTransaction : plusieurs écritures en tout ou rien
 │   ├── transaction.test.js
@@ -995,9 +1003,32 @@ sequenceDiagram
     end
 ```
 
+- **La liste des lieux est gardée 5 minutes dans le serveur** (ELS-119, section « Mémoire courte du serveur » ci-dessous) ; le tableau du direct et le tirage, jamais.
 - **Une station masquée n'est jamais renvoyée**, et elle ne compte pas dans `stationCount`. Un lieu sans station active n'apparaît pas dans la liste.
 - **La règle des 5 minutes n'existe qu'une fois**, dans `services/fresh-title.js`, partagée avec les moments (ELS-19). Le titre brut et son heure de lecture ne quittent jamais l'API : seul `title` part au client.
 - **`last_title` est écrit par le relevé du titre pendant l'écoute** (ELS-71, section suivante), par le test des titres à l'import (ELS-89), et à l'ouverture d'un écran pour les stations qui donnent leurs titres (ELS-90) : la réponse du tableau garde ce qui est en base, et l'interface demande ensuite le titre de ces stations-là, qui s'ajoute à sa place.
+
+### Mémoire courte du serveur (ELS-119)
+
+Les lieux et les thèmes changent presque jamais (un import de temps en temps, une station masquée), mais ils étaient relus dans la base à chaque visite, et le premier accès à Supabase est lent (2 à 7 s mesurés le 01/12/2026). Depuis ELS-119, l'API garde ces deux listes en mémoire ([ADR-0029](adr/0029-memoire-courte-du-serveur-et-cache-du-navigateur.md)) :
+
+```mermaid
+flowchart LR
+    N["Navigateur"] -- "GET /api/places?theme=jazz" --> C["Contrôleur lieux<br/>(pose Cache-Control)"]
+    C -- "listPlaces(db, { themeSlug, memo })" --> S["Service lieux :<br/>vérifie le thème,<br/>choisit la clé"]
+    S -- "remember('places:jazz')" --> M{"Mémoire<br/>(memo-cache.js)"}
+    M -- "gardée depuis moins de 5 min" --> S
+    M -- "vide ou expirée :<br/>une seule lecture,<br/>partagée" --> D["Repository lieux"] --> B[("PostgreSQL")]
+```
+
+- **Qui décide** : la couche service. `createApp` range la mémoire dans `app.locals.memoCache`, comme le pool ; le contrôleur la passe au service avec `db`, puis pose l'en-tête et répond. `listPlaces` et `listThemes` décident ce qui est gardé et la forme des clés (`places:<thème>`, `places:` sans thème, `themes`) ; sans mémoire fournie (tests, commandes), ils relisent la base à chaque appel (`NO_MEMO_CACHE`).
+- **Ce qui est gardé** : `GET /api/places` (une clé par thème, « sans thème » compris) et `GET /api/themes`, pendant `MEMO_TTL_MS` (5 minutes, une seule source dans `services/memo-cache.js`). Un import ou une station masquée se voient donc au plus 5 minutes plus tard.
+- **Ce qui ne l'est jamais** : le tableau du direct, les stations d'un thème, le tirage, le titre en cours, les moments, le passeport et tout ce qui dépend du membre. Les titres restent frais : jamais de faux titre.
+- **Une erreur n'est jamais gardée** : la demande suivante relit la base. Un thème inconnu lève sa 404 dans le service avant d'atteindre la mémoire, la réponse est la même qu'avant ; comme les clés viennent de la liste fermée des thèmes, la mémoire a au plus 12 clés (« sans thème » et les 11 thèmes, testé).
+- **Deux demandes en même temps, mémoire vide** : une seule lecture de la base, dont la promesse est partagée.
+- **Une seule instance de l'API** chez Render : une mémoire dans le processus suffit, sans Redis. Elle repart vide à chaque redémarrage ou réveil.
+- **Cache du navigateur** : ces deux réponses portent `Cache-Control: public, max-age=60`. Elles ne dépendent ni du compte ni d'un cookie, et le thème est dans l'adresse : le navigateur garde chaque thème à part. Une erreur ne porte pas cet en-tête.
+- **Connexion prête au démarrage** : `server.js` lance `warmUpDatabase` (`SELECT 1`) sans l'attendre, pour que le premier visiteur ne paie pas l'ouverture de la connexion (mesurée à 13 ms en local, bien plus vers Supabase : réseau et chiffrement). Si la base est absente, un avertissement est écrit et le serveur reste à l'écoute.
 
 ### Titre en cours, relevé pendant l'écoute (ELS-71)
 

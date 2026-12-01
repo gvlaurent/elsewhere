@@ -57,6 +57,10 @@ Les deux services sont décrits dans [`render.yaml`](../render.yaml), un « Blue
 
 **Les en-têtes de sécurité.** Render pose sur les pages de l'interface les en-têtes écrits dans `render.yaml` : une politique de contenu stricte (`Content-Security-Policy` : seuls les scripts et les appels d'Elsewhere, le son des radios en HTTPS), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` et `Referrer-Policy: strict-origin-when-cross-origin`. L'API pose les siens avec `helmet` (sans politique de contenu, voir `docs/architecture.md`). Vérifié en ligne le 29 novembre 2026 : Render ne pose pas la politique de contenu de l'interface sur `/api/docs/` (ELS-75, `docs/plan-de-tests.md`).
 
+**Les en-têtes de cache** (ELS-119, [ADR-0029](adr/0029-memoire-courte-du-serveur-et-cache-du-navigateur.md)). `render.yaml` pose aussi `Cache-Control: public, max-age=31536000, immutable` sur `/assets/*` (les fichiers à empreinte de Vite, gardés un an par le navigateur) et `Cache-Control: no-cache` sur `/` et `/index.html` (la page, toujours revérifiée) ; les adresses profondes gardent la valeur par défaut de Render (`max-age=0`). Côté API, `GET /api/places` et `GET /api/themes` répondent avec `Cache-Control: public, max-age=60`, et le serveur garde ces deux listes 5 minutes en mémoire.
+
+**Synchroniser le blueprint après la fusion d'ELS-119.** Le déploiement automatique reconstruit le site, mais les `headers` d'un service statique sont des réglages du Blueprint : si les nouveaux en-têtes n'apparaissent pas (`npm run verifier:en-ligne` en échec sur `HEAD /` ou `HEAD /assets/…`), Gabriel ouvre dans Render le Blueprint d'Elsewhere et lance la synchronisation (*Manual sync*), puis relance la vérification. Rien d'autre ne change : ni variable d'environnement, ni migration.
+
 ## 3. Variables d'environnement
 
 Les valeurs ne sont **jamais** écrites dans le dépôt ni dans ce document : seulement les noms.
@@ -116,8 +120,10 @@ Il ne fait **que des lectures** (GET et HEAD) : aucun compte créé, aucune donn
 | `GET /api/themes` | La liste des thèmes. |
 | `GET /api/docs/` | 200, **sans** `Content-Security-Policy` (ELS-75). |
 | `GET /api/openapi.json` | 200, un document OpenAPI. |
-| `HEAD /` | Les en-têtes de `render.yaml`, valeur exacte, lus dans le fichier plutôt que recopiés. |
+| `HEAD /` | Les en-têtes de `render.yaml` pour `/`, valeur exacte, lus dans le fichier plutôt que recopiés : sécurité, et `Cache-Control: no-cache` (ELS-119). |
 | `GET /passeport` | La même page que l'accueil (réécriture vers `index.html`). |
+| `HEAD /passeport` | Une page toujours revérifiée : `no-cache` ou `max-age=0`, jamais `immutable` (ELS-119). |
+| `HEAD /assets/…` | Un fichier `.js` trouvé dans la page d'accueil porte le `Cache-Control` de `render.yaml` pour `/assets/*`, valeur exacte (ELS-119). |
 
 Il affiche un tableau « vérification / résultat », à coller dans la pull request, et sort en erreur (code 1) si une vérification échoue. Sa logique (`e2e/support/online-checks.js`) est testée sans réseau dans la série de bout en bout (`e2e/tests/verification-en-ligne.test.js`). Le script lui-même ne tourne pas en CI : il dépend d'Internet et de Render, et la CI passe **avant** la mise en ligne.
 
@@ -168,7 +174,7 @@ Le compte restant (`r=`) doit baisser de 1 à chaque appel depuis le même poste
 
 ## 8. L'offre de Render et la mise en veille
 
-L'API est en **offre gratuite** (`plan: free` dans `render.yaml`). Render l'endort après une période sans visite ; la visite suivante la réveille, ce qui prend de quelques dizaines de secondes à environ une minute. Pendant ce réveil, l'interface s'affiche, et si l'API ne répond pas encore, les écrans le disent (« Serveur injoignable. Réessayez dans un instant. », avec un bouton « Réessayer », ELS-69) au lieu de renvoyer un membre vers la connexion. Le site statique de l'interface ne s'endort pas.
+L'API est en **offre gratuite** (`plan: free` dans `render.yaml`). Render l'endort après une période sans visite ; la visite suivante la réveille, ce qui prend de quelques dizaines de secondes à environ une minute. Pendant ce réveil, l'interface s'affiche ; si les lieux n'arrivent pas en 3 s, la carte (ordinateur) ou la liste (téléphone) dit « Le serveur se réveille, ça peut prendre jusqu’à une minute… » (ELS-119) ; et si l'API ne répond pas du tout, les écrans le disent (« Serveur injoignable. Réessayez dans un instant. », avec un bouton « Réessayer », ELS-69) au lieu de renvoyer un membre vers la connexion. Le site statique de l'interface ne s'endort pas.
 
 **Passer à l'offre payante** (à faire par Gabriel avant le 14 décembre 2026, pas dans ce ticket) : dans `render.yaml`, service `elsewhere-api`, remplacer `plan: free` par une offre payante (par exemple `plan: starter`), par une pull request. À la fusion, Render applique le Blueprint et **la facturation commence**. L'API ne s'endort plus. Le choix de l'offre et son prix se vérifient sur la page des tarifs de Render au moment du changement.
 

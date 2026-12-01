@@ -83,6 +83,7 @@ flowchart LR
         direction TB
         R["Routes + input validation<br/>+ session check when required"]:::code --> C["Controllers"]:::code --> S["Other business rules<br/>(planned)"]:::decide --> D["Data access<br/>(parameterized SQL)"]:::code
         C --> SB["Built services<br/>(accounts, places<br/>and moments)"]:::code --> D
+        C --> M119["Short server memory (ELS-119):<br/>places (per theme) and themes<br/>kept 5 min, errors never kept,<br/>one read for simultaneous requests;<br/>Cache-Control: public, max-age=60"]:::code --> SB
         E70s["build-capitals.js, run by hand:<br/>Natural Earth + IANA zone.tab →<br/>capital of every country (ELS-70)"]:::code -. "writes the list read by" .-> I
         I["npm run stations:import<br/>(196 places)"]:::code --> SI["Station import service<br/>(HTTPS only, offline and<br/>duplicates dropped, place)"]:::code --> D
         C --> TS["Theme service: closed list,<br/>stations, neighbor of an<br/>empty theme (ELS-24)"]:::code --> D
@@ -109,7 +110,7 @@ flowchart LR
     RC -- "copies stations<br/>(nightly sync later)" --> RB
     E28a["End-to-end tests (ELS-28): Playwright<br/>drives Chromium on a phone screen<br/>and a desktop screen, API on a<br/>throwaway schema, security tests,<br/>HTML report published by CI;<br/>ports set by E2E_API_PORT and<br/>E2E_WEB_PORT; in CI, its own<br/>PostgreSQL, not Supabase (ELS-117)"]:::code
     E28a -. "drives, like a listener" .-> W
-    E30a["Online check (ELS-30): npm run<br/>verifier:en-ligne, read-only, run by hand<br/>after each deploy: API, data, docs,<br/>headers from render.yaml, deep links"]:::code
+    E30a["Online check (ELS-30): npm run<br/>verifier:en-ligne, read-only, run by hand<br/>after each deploy: API, data, docs,<br/>headers from render.yaml, deep links,<br/>cache of /assets/ and pages (ELS-119)"]:::code
     E30a -. "reads the live version" .-> W
 
     classDef code fill:#d3f9d8,stroke:#2b8a3e,color:#000
@@ -142,6 +143,7 @@ Green blocks are built, blue ones are decided but not built yet. Built so far:
 - **Keep a moment, even without an account**: the moment waits in the browser tab while you sign up, then is saved without retyping anything.
 - **Private passport**: a member's moments grouped by country with one SQL `GROUP BY`, the moments of one country, all moments, and deleting a moment after confirmation.
 - **Server unreachable on load** (ELS-69): if the API does not answer when the site opens (often the free API waking up), the account and private screens say so with a "Try again" button, instead of sending a member to the log-in screen.
+- **Speed for the first visitor** (ELS-119, [ADR-0029](docs/adr/0029-memoire-courte-du-serveur-et-cache-du-navigateur.md), in French): the API keeps the list of places (per theme) and the list of themes in memory for 5 minutes (live boards, titles and anything tied to a member are never kept), and opens its database connection as soon as it starts. The browser keeps the fingerprinted files of `/assets/` for a year, while the page itself is always checked again. If the places take more than 3 seconds, the map (computer) or the list (phone) says "Le serveur se réveille, ça peut prendre jusqu'à une minute…", announced to screen readers.
 
 The data model (conceptual and logical models, data dictionary) is in [`docs/donnees.md`](docs/donnees.md) (in French). Four views (business, functional, application, infrastructure), the status of each block (built, decided, still open) and the request walkthroughs are in [`docs/architecture.md`](docs/architecture.md) (in French). It is updated in every pull request that changes the architecture.
 

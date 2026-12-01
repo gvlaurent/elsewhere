@@ -92,6 +92,40 @@ describe('Écran des lieux', () => {
     expect(callsTo(fetchMock, 'GET', '/places')).toHaveLength(1)
   })
 
+  it('ELS-119 : lieux lents à venir, le message de réveil du serveur après 3 s, qui disparaît à leur arrivée', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let answer
+    const places = new Promise((resolve) => {
+      answer = resolve
+    })
+    stubApi({ 'GET /places': () => places })
+    renderApp('/lieux')
+
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement…')
+    act(() => vi.advanceTimersByTime(3000))
+    expect(screen.getByRole('status')).toHaveTextContent('Le serveur se réveille, ça peut prendre jusqu’à une minute…')
+
+    await act(async () => answer({ status: 200, body: { places: [DAKAR] } }))
+    expect(await screen.findByRole('link', { name: /Dakar, Sénégal/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Le serveur se réveille/)).not.toBeInTheDocument()
+  })
+
+  it('ELS-119 : après le message de réveil, une vraie erreur garde son message et « Réessayer »', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let answer
+    const places = new Promise((resolve) => {
+      answer = resolve
+    })
+    stubApi({ 'GET /places': () => places })
+    renderApp('/lieux')
+    act(() => vi.advanceTimersByTime(3000))
+
+    await act(async () => answer(SERVER_ERROR))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur interne du serveur')
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.queryByText(/Le serveur se réveille/)).not.toBeInTheDocument()
+  })
+
   it("dit honnêtement qu'aucun lieu n'est en direct", async () => {
     stubApi({ 'GET /places': { status: 200, body: { places: [] } } })
     renderApp('/lieux')

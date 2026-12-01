@@ -69,6 +69,26 @@ services:
       - path: /*
         name: Referrer-Policy
         value: strict-origin-when-cross-origin
+      # Cache du navigateur (ELS-119, ADR-0029). Les fichiers de /assets/
+      # portent une empreinte dans leur nom (index-<empreinte>.js) que Vite
+      # change à chaque version : le navigateur peut les garder un an sans
+      # jamais redemander (immutable). Une nouvelle version a d'autres noms.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      # La page, elle, est toujours revérifiée (no-cache : gardée, mais
+      # redemandée avant usage) : c'est elle qui donne les noms des fichiers
+      # de la version en ligne. Les adresses profondes (/lieux, /passeport…)
+      # gardent la valeur par défaut de Render (max-age=0), qui revient au
+      # même. Les chemins ne se chevauchent pas exprès : la documentation de
+      # Render ne dit pas quelle règle gagne si deux règles posent le même
+      # en-tête sur une adresse (vérifié par securite-en-tetes.test.js).
+      - path: /
+        name: Cache-Control
+        value: no-cache
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache
     routes:
       # L'interface appelle /api/… sur sa propre adresse ; Render transmet à
       # l'API. Le navigateur ne voit qu'un seul site : pas de CORS à ouvrir.

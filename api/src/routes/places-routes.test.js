@@ -10,6 +10,7 @@ import { startTestDatabase, requiresDatabase } from '../db/start-database-for-te
 import { upsertPlace } from '../repositories/places-repository.js';
 import { upsertStations } from '../repositories/stations-repository.js';
 import { replaceStationThemes } from '../repositories/themes-repository.js';
+import { MEMO_TTL_MS, createMemoCache } from '../services/memo-cache.js';
 
 // Station minimale ; n donne un identifiant Radio Browser et un flux uniques.
 function station(n, name) {
@@ -291,4 +292,100 @@ test('?theme mal formé, ou un autre paramètre : 400 sur les trois routes', req
       assert.equal(response.json.error.details[0].location, 'query');
     }
   }
+});
+
+// --- Mémoire courte du serveur (ELS-119, ADR-0029) ---
+
+// Enveloppe la base pour compter ses lectures. Reçoit le pool ; renvoie un
+// objet qui a la même méthode query (la seule qu'utilisent ces routes) et
+// queries, le nombre de requêtes SQL envoyées.
+function countQueries(db) {
+  const counted = {
+    queries: 0,
+    query: (...args) => {
+      counted.queries += 1;
+      return db.query(...args);
+    },
+  };
+  return counted;
+}
+
+// Démarre l'API comme startPlacesApi, mais sur une base qui compte ses
+// lectures et, au besoin, avec une mémoire réglée par le test. Reçoit le
+// contexte et, en option, memoCache ; renvoie { db, counted, url, dakar,
+// mexico }.
+async function startCountedPlacesApi(t, memoCache) {
+  const { db, dakar, mexico } = await startPlacesApi(t);
+  const counted = countQueries(db);
+  const baseUrl = await startApp(t, createApp({ db: counted, memoCache }));
+  return { db, counted, url: (path) => `${baseUrl}${path}`, dakar, mexico };
+}
+
+test('deux GET /api/places ne lisent la base qu’une fois, avec la même réponse et un cache navigateur d’une minute', requiresDatabase, async (t) => {
+  const { counted, url } = await startCountedPlacesApi(t);
+
+  const first = await fetch(url('/api/places'));
+  const second = await fetch(url('/api/places'));
+
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.deepEqual(await second.json(), await first.json());
+  assert.equal(counted.queries, 1);
+  assert.equal(first.headers.get('cache-control'), 'public, max-age=60');
+});
+
+test('GET /api/places : la mémoire expire seule après 5 minutes (horloge simulée)', requiresDatabase, async (t) => {
+  let now = 0;
+  const memoCache = createMemoCache({ now: () => now });
+  const { db, counted, url, dakar } = await startCountedPlacesApi(t, memoCache);
+
+  await sendRequest(url('/api/places'));
+  // Une station de plus à Dakar : invisible tant que la mémoire tient.
+  await upsertStations(db, dakar.id, [station(20, 'Radio nouvelle')]);
+  now = MEMO_TTL_MS - 1;
+  const remembered = await sendRequest(url('/api/places'));
+  now = MEMO_TTL_MS;
+  const fresh = await sendRequest(url('/api/places'));
+
+  assert.equal(remembered.json.places[0].stationCount, 2);
+  assert.equal(fresh.json.places[0].stationCount, 3);
+  assert.equal(counted.queries, 2);
+});
+
+test('GET /api/places : chaque thème a sa mémoire, « sans thème » compris', requiresDatabase, async (t) => {
+  const { db, counted, url, dakar, mexico } = await startCountedPlacesApi(t);
+  await addThemes(db, mexico);
+
+  const all = await sendRequest(url('/api/places'));
+  const salsa = await sendRequest(url('/api/places?theme=salsa'));
+  await sendRequest(url('/api/places'));
+  await sendRequest(url('/api/places?theme=salsa'));
+
+  assert.deepEqual(all.json.places.map((place) => place.id).sort(), [dakar.id, mexico.id].sort());
+  assert.deepEqual(salsa.json.places.map((place) => place.id), [mexico.id]);
+  assert.equal(counted.queries, 2);
+});
+
+test('GET /api/places : un thème inconnu donne toujours la même 404, sans cache', requiresDatabase, async (t) => {
+  const { url } = await startCountedPlacesApi(t);
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await fetch(url('/api/places?theme=polka'));
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: { message: 'Thème introuvable', details: [] } });
+    assert.notEqual(response.headers.get('cache-control'), 'public, max-age=60');
+  }
+});
+
+test('le tableau du direct n’est jamais gardé en mémoire : un nouveau titre se voit tout de suite', requiresDatabase, async (t) => {
+  const { db, url, dakar } = await startCountedPlacesApi(t);
+  await setLastTitle(db, 'Radio Teranga', 'Avant', 1);
+
+  const before = await fetch(url(`/api/places/${dakar.id}/stations`));
+  await setLastTitle(db, 'Radio Teranga', 'Après', 0);
+  const after = await sendRequest(url(`/api/places/${dakar.id}/stations`));
+
+  assert.equal((await before.json()).stations.find((one) => one.name === 'Radio Teranga').title, 'Avant');
+  assert.equal(after.json.stations.find((one) => one.name === 'Radio Teranga').title, 'Après');
+  assert.equal(before.headers.get('cache-control'), null);
 });

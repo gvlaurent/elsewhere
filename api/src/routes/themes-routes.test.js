@@ -180,3 +180,30 @@ test('un slug mal formé est refusé avant d\'atteindre la base (400)', requires
   assert.equal(response.status, 400);
   assert.equal(response.json.error.details[0].field, 'slug');
 });
+
+test('deux GET /api/themes ne lisent la base qu’une fois, avec un cache navigateur d’une minute (ELS-119)', requiresDatabase, async (t) => {
+  const { db } = await startThemesApi(t, [{ place: ACCRA, station: station('Joy FM'), themes: ['highlife'] }]);
+  // Compte les requêtes SQL : la route des thèmes n'utilise que query.
+  let queries = 0;
+  const counted = { query: (...args) => { queries += 1; return db.query(...args); } };
+  const baseUrl = await startApp(t, createApp({ db: counted }));
+
+  const first = await fetch(`${baseUrl}/api/themes`);
+  const second = await fetch(`${baseUrl}/api/themes`);
+
+  assert.deepEqual(await second.json(), await first.json());
+  assert.equal(queries, 1);
+  assert.equal(first.headers.get('cache-control'), 'public, max-age=60');
+});
+
+test('les stations d’un thème ne sont jamais gardées en mémoire (titres frais, ELS-119)', requiresDatabase, async (t) => {
+  const joy = station('Joy FM');
+  const { db, url } = await startThemesApi(t, [{ place: ACCRA, station: joy, themes: ['highlife'] }]);
+
+  await sendRequest(url('/api/themes/highlife/stations'));
+  await db.query("UPDATE stations SET last_title = 'Nouveau', last_title_read_at = now() WHERE external_id = $1", [joy.externalId]);
+  const after = await fetch(url('/api/themes/highlife/stations'));
+
+  assert.equal((await after.json()).stations[0].title, 'Nouveau');
+  assert.equal(after.headers.get('cache-control'), null);
+});

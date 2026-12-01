@@ -11,19 +11,25 @@
 //   marche avec eux, écoute comprise, et que la politique de contenu bloque
 //   bien un script injecté.
 import { readFile } from 'node:fs/promises';
-import { readExpectedHeaders } from '../support/online-checks.js';
+import { pathMatches, readExpectedHeaders, readHeaderRules } from '../support/online-checks.js';
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
 
 // Le vrai lecteur audio du navigateur, pour vérifier que la politique de
 // contenu laisse passer le son d'une radio en HTTPS.
 test.use({ simulatedAudio: false });
 
-// Lit les en-têtes que Render pose sur les pages de l'interface. Ne reçoit
-// rien ; renvoie un objet { nom: valeur }. La lecture de render.yaml est
-// écrite une seule fois, dans support/online-checks.js : la vérification en
-// ligne (ELS-30) compare la version servie par Render à ces mêmes en-têtes.
-async function readInterfaceHeaders() {
-  return readExpectedHeaders(await readFile(new URL('../../render.yaml', import.meta.url), 'utf8'));
+// Lit le texte de render.yaml. Ne reçoit rien ; renvoie une promesse du texte.
+function readRenderYaml() {
+  return readFile(new URL('../../render.yaml', import.meta.url), 'utf8');
+}
+
+// Lit les en-têtes que Render pose sur une adresse de l'interface. Reçoit,
+// en option, le chemin (« / » par défaut) ; renvoie un objet { nom: valeur }.
+// La lecture de render.yaml est écrite une seule fois, dans
+// support/online-checks.js : la vérification en ligne (ELS-30) compare la
+// version servie par Render à ces mêmes en-têtes.
+async function readInterfaceHeaders(path = '/') {
+  return readExpectedHeaders(await readRenderYaml(), path);
 }
 
 // Fabrique un son WAV muet de quelques secondes, servi à la place du flux
@@ -57,12 +63,15 @@ function silentWav(seconds) {
 // sous /api/* (la documentation /api/docs/) : elles reçoivent donc les
 // mêmes en-têtes ici, pour tester le pire cas.
 async function applyRenderHeaders(page, baseURL) {
-  const headers = await readInterfaceHeaders();
+  const renderYaml = await readRenderYaml();
   const appOrigin = new URL(baseURL).origin;
   await page.route(
     (url) => url.origin === appOrigin,
     async (route) => {
       if (route.request().resourceType() !== 'document') return route.fallback();
+      // Les règles dépendent du chemin depuis ELS-119 (cache) : chaque page
+      // reçoit celles qui visent son adresse.
+      const headers = readExpectedHeaders(renderYaml, new URL(route.request().url()).pathname);
       const response = await route.fetch();
       return route.fulfill({ response, headers: { ...response.headers(), ...headers } });
     },
@@ -108,6 +117,54 @@ test('render.yaml donne à l’interface une politique de contenu stricte et les
   expect(csp).toContain("media-src 'self' https:");
   expect(csp).not.toContain('unsafe-inline');
   expect(csp).not.toContain('unsafe-eval');
+});
+
+// ELS-119 (ADR-0029) : le cache du navigateur. Des adresses typiques de
+// l'interface, pour vérifier les règles de render.yaml sur chacune.
+const SAMPLE_PATHS = ['/', '/index.html', '/lieux', '/passeport/pays/SN', '/assets/index-AbC123xy.js', '/flags/ng.svg', '/favicon.svg'];
+
+test('render.yaml : fichiers de /assets/ gardés un an, page toujours revérifiée, aucun cache long ailleurs', async () => {
+  const longCache = 'public, max-age=31536000, immutable';
+  expect((await readInterfaceHeaders('/assets/index-AbC123xy.js'))['Cache-Control']).toBe(longCache);
+  expect((await readInterfaceHeaders('/'))['Cache-Control']).toBe('no-cache');
+  expect((await readInterfaceHeaders('/index.html'))['Cache-Control']).toBe('no-cache');
+  // Les adresses profondes et les autres fichiers (drapeaux, icône, sans
+  // empreinte) n'ont pas de règle : Render pose sa valeur par défaut
+  // (max-age=0), revérifiée à chaque visite. Jamais de cache long sans
+  // empreinte, sinon une nouvelle version ne serait pas vue.
+  for (const path of ['/lieux', '/passeport/pays/SN', '/flags/ng.svg', '/favicon.svg']) {
+    expect((await readInterfaceHeaders(path))['Cache-Control'], path).toBeUndefined();
+  }
+  // La sécurité vise toujours toutes les adresses, fichiers compris.
+  expect((await readInterfaceHeaders('/assets/index-AbC123xy.js'))['X-Content-Type-Options']).toBe('nosniff');
+});
+
+test('render.yaml : jamais deux règles qui posent le même en-tête sur une même adresse', async () => {
+  // La documentation de Render ne dit pas quelle règle gagne dans ce cas
+  // (lue le 01/12/2026) : on ne s'y expose pas.
+  const rules = readHeaderRules(await readRenderYaml());
+  for (const path of SAMPLE_PATHS) {
+    const names = rules.filter((rule) => pathMatches(rule.path, path)).map((rule) => rule.name.toLowerCase());
+    expect(names.length, path).toBe(new Set(names).size);
+  }
+});
+
+test('chaque fichier de /assets/ chargé par l’application porte une empreinte dans son nom (le cache d’un an est sans risque)', async ({ page }) => {
+  const assets = new Set();
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/assets/')) assets.add(pathname);
+  });
+
+  await page.goto('/');
+  await passEntryScreen(page);
+  await page.waitForLoadState('networkidle');
+
+  expect(assets.size).toBeGreaterThan(0);
+  for (const asset of assets) {
+    // Vite nomme les fichiers « nom-<empreinte de 8 caractères>.ext ».
+    expect(asset).toMatch(/^\/assets\/[\w.-]+-[\w-]{8}\.\w+$/);
+  }
 });
 
 // Les deux tests suivants tournent sur les deux mises en page : le

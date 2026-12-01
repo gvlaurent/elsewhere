@@ -16,8 +16,12 @@ const HEADERS = {
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Cache-Control': 'no-cache',
 };
-const INDEX_HTML = '<!doctype html><div id="root"></div>';
+// ELS-119 : le cache long des fichiers à empreinte de /assets/.
+const ASSET_HEADERS = { 'Cache-Control': 'public, max-age=31536000, immutable' };
+const ASSET = '/assets/index-AbC123xy.js';
+const INDEX_HTML = `<!doctype html><script type="module" src="${ASSET}"></script><div id="root"></div>`;
 
 // Les réponses d'une version en ligne qui marche, par « MÉTHODE chemin ».
 // Chaque test en remplace une pour simuler une panne.
@@ -35,6 +39,9 @@ function healthySite() {
     'HEAD /': { ...html, body: null },
     'GET /': html,
     'GET /passeport': html,
+    // Une adresse profonde garde la valeur par défaut de Render (ELS-119).
+    'HEAD /passeport': { status: 200, headers: { ...html.headers, 'Cache-Control': 'public, max-age=0, must-revalidate' }, body: null },
+    [`HEAD ${ASSET}`]: { status: 200, headers: { 'content-type': 'text/javascript', ...ASSET_HEADERS }, body: null },
   };
 }
 
@@ -58,7 +65,7 @@ function fakeFetch(routes) {
 // Lance les vérifications sur un site simulé ; renvoie { name: résultat }.
 async function check(routes) {
   const { fetch, requests } = fakeFetch(routes);
-  const results = await runChecks({ baseUrl: BASE, fetch, expectedHeaders: HEADERS });
+  const results = await runChecks({ baseUrl: BASE, fetch, expectedHeaders: HEADERS, expectedAssetHeaders: ASSET_HEADERS });
   return { byName: Object.fromEntries(results.map((result) => [result.name, result])), results, requests };
 }
 
@@ -66,13 +73,17 @@ test.describe('Vérification en ligne (ELS-30)', () => {
   test('lit les en-têtes de l’interface dans le vrai render.yaml, sans les recopier', async () => {
     const yaml = await readFile(new URL('../../render.yaml', import.meta.url), 'utf8');
     const headers = readExpectedHeaders(yaml);
-    expect(Object.keys(headers).sort()).toEqual(['Content-Security-Policy', 'Referrer-Policy', 'X-Content-Type-Options', 'X-Frame-Options']);
+    expect(Object.keys(headers).sort()).toEqual(['Cache-Control', 'Content-Security-Policy', 'Referrer-Policy', 'X-Content-Type-Options', 'X-Frame-Options']);
     expect(headers['X-Frame-Options']).toBe('DENY');
+    // ELS-119 : la page est toujours revérifiée, les fichiers à empreinte
+    // sont gardés un an.
+    expect(headers['Cache-Control']).toBe('no-cache');
+    expect(readExpectedHeaders(yaml, '/assets/')['Cache-Control']).toBe('public, max-age=31536000, immutable');
   });
 
   test('une version qui marche : toutes les vérifications réussissent, en lectures seulement', async () => {
     const { results, requests } = await check(healthySite());
-    expect(results).toHaveLength(7);
+    expect(results).toHaveLength(9);
     expect(results.filter((result) => !result.ok)).toEqual([]);
     // Jamais d'écriture : ni POST, ni PUT, ni PATCH, ni DELETE.
     for (const request of requests) expect(request).toMatch(/^(GET|HEAD) /);
@@ -90,10 +101,30 @@ test.describe('Vérification en ligne (ELS-30)', () => {
     delete routes['HEAD /'].headers['X-Frame-Options'];
     routes['HEAD /'].headers['Referrer-Policy'] = 'no-referrer';
     const { byName } = await check(routes);
-    const result = byName['En-têtes de sécurité de la page d’accueil (HEAD /)'];
+    const result = byName['En-têtes de sécurité et de cache de la page d’accueil (HEAD /)'];
     expect(result.ok).toBe(false);
     expect(result.detail).toContain('X-Frame-Options');
     expect(result.detail).toContain('Referrer-Policy');
+  });
+
+  test('ELS-119 : un fichier de /assets/ sans le cache long de render.yaml est un échec, et le fichier est nommé', async () => {
+    const routes = healthySite();
+    routes[`HEAD ${ASSET}`].headers['Cache-Control'] = 'public, max-age=0, must-revalidate';
+    const result = (await check(routes)).byName['Cache long des fichiers du site (HEAD /assets/…)'];
+    expect(result.ok).toBe(false);
+    expect(result.detail).toContain(ASSET);
+  });
+
+  test('ELS-119 : une page sans fichier /assets/ à vérifier est un échec', async () => {
+    const routes = healthySite();
+    routes['GET /'].body = '<!doctype html><div id="root"></div>';
+    expect((await check(routes)).byName['Cache long des fichiers du site (HEAD /assets/…)'].ok).toBe(false);
+  });
+
+  test('ELS-119 : une adresse profonde gardée sans revérification est un échec', async () => {
+    const routes = healthySite();
+    routes['HEAD /passeport'].headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+    expect((await check(routes)).byName['Page toujours revérifiée (HEAD /passeport)']).toMatchObject({ ok: false, detail: expect.stringContaining('immutable') });
   });
 
   test('un lieu sans position, ou aucun lieu, est un échec', async () => {
@@ -116,7 +147,7 @@ test.describe('Vérification en ligne (ELS-30)', () => {
     routes['GET /api/themes'] = 'réseau';
     const { results, byName } = await check(routes);
     expect(byName['Thèmes (GET /api/themes)']).toMatchObject({ ok: false, detail: expect.stringContaining('erreur') });
-    expect(results).toHaveLength(7);
+    expect(results).toHaveLength(9);
     expect(byName['Document OpenAPI (GET /api/openapi.json)'].ok).toBe(true);
   });
 
