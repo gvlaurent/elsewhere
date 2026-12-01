@@ -83,7 +83,7 @@ test('en grand écran : la carte à gauche, la colonne passeport à droite, de l
   });
 
   await test.step('écouter : la vue Écoute de la colonne porte tout le lecteur', async () => {
-    await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
+    await page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' }).click();
     const radioMenu = page.getByRole('combobox', { name: 'Radio' });
     // Le texte de l'option dépend du titre en cours : on choisit par valeur.
     const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
@@ -155,18 +155,20 @@ test('en grand écran : la carte à gauche, la colonne passeport à droite, de l
   });
 });
 
-test('au clavier : d’abord le lien d’évitement, puis la carte et ses menus, puis la colonne', async ({ page }) => {
+test('au clavier : d’abord le lien d’évitement, puis la carte (un seul arrêt) et ses menus, puis la colonne', async ({ page }) => {
   await page.goto('/lieux');
-  await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' })).toBeVisible();
 
   // Le lien d'évitement est caché jusqu'à ce qu'il reçoive le focus.
   await page.keyboard.press('Tab');
   const skip = page.getByRole('link', { name: 'Aller au contenu' });
   await expect(skip).toBeFocused();
   await expect(skip).toBeVisible();
-  // Les points de la carte sont hors de l'ordre de tabulation (ELS-70,
-  // ADR-0019) : le premier arrêt est le menu « Thème » (ELS-86), puis le
-  // menu « Lieu », qui offre le même choix que les points.
+  // La carte n'est qu'un seul arrêt de la touche Tab (ELS-98, ADR-0027) :
+  // la première ville d'ouest en est (Lisbonne) ; les flèches mènent aux
+  // autres. Puis le menu « Thème » (ELS-86) et le menu « Lieu ».
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Lisbonne, Portugal, 2 radios' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('combobox', { name: 'Thème' })).toBeFocused();
   await page.keyboard.press('Tab');
@@ -184,7 +186,7 @@ test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle d
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
   const column = page.getByRole('region', { name: 'Passeport' });
   await page.goto('/lieux');
-  await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' })).toBeVisible();
 
   // 1024 px : encore la version ordinateur (la colonne passeport).
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -197,9 +199,9 @@ test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle d
   expect(tabs.y + tabs.height).toBe(768);
   await expect(column).toHaveCount(0);
   // La page des lieux redevient celle du téléphone : la liste, sans les
-  // points de la carte ni les menus (ELS-80).
+  // villes de la carte ni les menus (ELS-80).
   await expect(page.getByRole('link', { name: /Lagos, Nigeria/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' })).toHaveCount(0);
 
   // Un écran de 1280 × 800 zoomé à 200 % se comporte comme une fenêtre de
   // 640 × 400 : la version téléphone, sans défilement de côté.
@@ -211,7 +213,7 @@ test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle d
 
 test('le son continue quand la fenêtre passe d’ordinateur à téléphone et revient', async ({ page }) => {
   await page.goto('/lieux');
-  await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
+  await page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' }).click();
   const radioMenu = page.getByRole('combobox', { name: 'Radio' });
   const jazz = radioMenu.locator('option', { hasText: 'Lagos Jazz Club' });
   await radioMenu.selectOption(await jazz.getAttribute('value'));

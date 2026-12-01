@@ -27,8 +27,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
     // attend « Titre non transmis par la radio » sur cette radio encore
     // jamais écoutée, échouerait.
     await page.route('**/api/stations/*/now-playing', (route) => route.abort());
-    // Un e-mail long (environ 60 caractères), sans espace où couper.
-    const { email } = await registerMember(page.request, 'titulaire-avec-une-adresse-longue');
+    // Un e-mail long (59 à 62 caractères selon le suffixe au hasard de
+    // uniqueEmail), sans espace où couper.
+    const { email } = await registerMember(page.request, 'titulaire-avec-une-adresse-tres-longue');
     expect(email.length).toBeGreaterThanOrEqual(58);
     await keepMomentViaApi(page.request, 'Lagos Groove');
     await keepMomentViaApi(page.request, 'Eko Highlife');
@@ -36,7 +37,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
     await test.step('écouter une radio de Lagos dans la vue Écoute', async () => {
       await page.goto('/');
       await passEntryScreen(page);
-      await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
+      // Lagos par le menu « Lieu », qui ne lance aucun son : depuis ELS-98,
+      // un clic sur la ville de la carte lancerait déjà une de ses radios.
+      await page.getByRole('combobox', { name: 'Lieu' }).selectOption({ label: 'Nigeria — Lagos' });
       const radioMenu = page.getByRole('combobox', { name: 'Radio' });
       const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
       await radioMenu.selectOption(await groove.getAttribute('value'));

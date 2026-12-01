@@ -64,7 +64,10 @@ describe('Ordinateur : la vue Compte, une page d’identité du passeport', () =
     expect(valueOf('Tampons')).toHaveTextContent('8 moments')
     expect(within(identityPage()).getByText('Consentement donné le 11 novembre 2026. Tes moments restent privés.'))
       .toBeInTheDocument()
-    expect(callsTo(fetchMock, 'GET', '/moments')).toHaveLength(1)
+    // Deux lectures, chacune une seule fois : celle de la vue Compte (le
+    // nombre de tampons) et celle de la carte, qui dessine les villes
+    // tamponnées depuis ELS-98 (use-stamped-places.js).
+    expect(callsTo(fetchMock, 'GET', '/moments')).toHaveLength(2)
   })
 
   it('un seul tampon : « 1 moment », au singulier', async () => {
