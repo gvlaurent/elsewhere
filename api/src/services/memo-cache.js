@@ -5,9 +5,10 @@
 // lecture ; les suivants reçoivent la même réponse sans attendre la base.
 //
 // Elle est créée une fois par application (createApp la range dans
-// app.locals.memoCache) et utilisée par les contrôleurs des lieux et des
-// thèmes. Elle ne connaît ni HTTP ni la base : elle reçoit une clé et une
-// fonction de lecture. Ce qui doit rester frais (tableau du direct, titres,
+// app.locals.memoCache, comme le pool db) ; les contrôleurs la passent aux
+// services des lieux et des thèmes, qui décident seuls ce qui est gardé et
+// la forme des clés. Elle ne connaît ni HTTP ni la base : elle reçoit une
+// clé et une fonction de lecture. Ce qui doit rester frais (tableau du direct, titres,
 // tirage au hasard, tout ce qui dépend du membre) n'y passe jamais.
 //
 // Trois règles, testées dans memo-cache.test.js :
@@ -17,9 +18,9 @@
 //   la seconde attend la promesse de la première au lieu d'en lancer une.
 //
 // Pas de limite de taille : les clés viennent d'une liste fermée (« sans
-// thème » et les 11 thèmes, ADR-0008). Un thème inconnu lève une 404
-// pendant la lecture, et une erreur n'est jamais gardée : aucune adresse
-// inventée par un visiteur ne peut faire grossir la mémoire.
+// thème » et les 11 thèmes, ADR-0008). Le service des lieux vérifie le
+// thème avant d'appeler la mémoire : un thème inventé lève sa 404 sans
+// jamais créer de clé (testé dans places-service.test.js).
 
 // Durée de la mémoire : 5 minutes. Une seule source, lue par les tests et
 // citée par la documentation (docs/architecture.md, ADR-0029). Un import
@@ -30,7 +31,7 @@ export const MEMO_TTL_MS = 5 * 60 * 1000;
 // Fabrique une mémoire vide. Reçoit, en option, { ttlMs, now } : la durée
 // de vie d'une réponse (MEMO_TTL_MS par défaut) et l'horloge (Date.now par
 // défaut ; les tests passent une fausse horloge pour ne pas attendre).
-// Renvoie { remember }.
+// Renvoie { remember, size }.
 export function createMemoCache({ ttlMs = MEMO_TTL_MS, now = Date.now } = {}) {
   // Les réponses gardées : clé → { value, expiresAt }.
   const entries = new Map();
@@ -66,12 +67,27 @@ export function createMemoCache({ ttlMs = MEMO_TTL_MS, now = Date.now } = {}) {
     return loading;
   }
 
-  return { remember };
+  // Le nombre de réponses gardées (expirées comprises tant qu'on ne les a
+  // pas redemandées). Sert aux tests qui vérifient la borne de la mémoire.
+  function size() {
+    return entries.size;
+  }
+
+  return { remember, size };
 }
+
+// Une « mémoire » qui ne garde rien : chaque demande relit. C'est la valeur
+// par défaut des services, appelés sans mémoire par les tests et les
+// commandes (import) ; seule l'API leur passe la vraie mémoire.
+export const NO_MEMO_CACHE = { remember: (key, load) => startLoad(load), size: () => 0 };
 
 // Lance la lecture tout de suite et renvoie toujours une promesse. Reçoit
 // load ; renvoie sa promesse, ou une promesse rejetée si load lève une
-// erreur sans promesse (un thème inconnu, vérifié avant toute lecture).
+// erreur avant d'avoir renvoyé sa promesse. Les services passent des
+// fonctions async, dont les erreurs sont déjà des promesses rejetées ; le
+// try/catch protège seulement contre une fonction de lecture ordinaire
+// (non async) qui lèverait tout de suite : remember rejette alors, au lieu
+// de lever, comme toujours.
 function startLoad(load) {
   try {
     return Promise.resolve(load());

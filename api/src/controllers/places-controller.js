@@ -1,18 +1,10 @@
 // Rôle : couche « contrôleurs » des lieux (F1). Fait le lien entre HTTP et
 // places-service.js : lit les données validées (req.validated) et le pool,
 // appelle le service, écrit la réponse JSON. Aucune règle métier ici.
-// Seule la liste des lieux passe par la mémoire courte (ELS-119) ; le
-// tableau du direct et le tirage restent lus à chaque demande (titres
-// frais, jamais de faux titre).
+// La mémoire courte de l'application (ELS-119) est passée au service avec
+// le pool ; c'est le service qui décide ce qu'il y garde.
+import { PUBLIC_LIST_CACHE_CONTROL } from '../config/cache-control.js';
 import { drawRandomStation, getPlaceBoard, listPlaces } from '../services/places-service.js';
-
-// Ce que le navigateur peut garder des listes publiques (ELS-119,
-// ADR-0029) : une minute, partagée par tous (public), car la réponse ne
-// dépend ni du compte ni d'un cookie. Le thème est dans l'adresse
-// (?theme=), et le navigateur range chaque adresse à part : la liste d'un
-// thème ne remplace jamais celle d'un autre. Posé seulement sur une
-// réponse réussie : une erreur n'est jamais gardée.
-export const PUBLIC_LIST_CACHE_CONTROL = 'public, max-age=60';
 
 // Le slug du filtre par thème (?theme=, ELS-86), ou null sans filtre.
 // Reçoit la requête, déjà validée.
@@ -21,16 +13,13 @@ function themeOf(req) {
 }
 
 // GET /api/places. Répond 200 avec { places }, les lieux qui ont au moins
-// une station active (du thème demandé, s'il y en a un).
-// La liste passe par la mémoire courte du serveur (ELS-119, ADR-0029) : une
-// clé par thème, « places: » sans thème. Un thème inconnu lève sa 404 dans
-// listPlaces, et une erreur n'est jamais gardée : la réponse reste la même
-// qu'avant la mémoire.
+// une station active (du thème demandé, s'il y en a un), avec un cache
+// d'une minute dans le navigateur (ELS-119, ADR-0029).
 export async function getPlaces(req, res) {
-  const themeSlug = themeOf(req);
-  const places = await req.app.locals.memoCache.remember(`places:${themeSlug ?? ''}`, () =>
-    listPlaces(req.app.locals.db, { themeSlug }),
-  );
+  const places = await listPlaces(req.app.locals.db, {
+    themeSlug: themeOf(req),
+    memo: req.app.locals.memoCache,
+  });
   res.set('Cache-Control', PUBLIC_LIST_CACHE_CONTROL);
   res.json({ places });
 }

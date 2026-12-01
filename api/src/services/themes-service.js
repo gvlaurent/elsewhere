@@ -16,13 +16,20 @@ import {
 } from '../repositories/themes-repository.js';
 import { findNeighborWithStations } from './theme-rules.js';
 import { freshTitle } from './fresh-title.js';
+import { NO_MEMO_CACHE } from './memo-cache.js';
 
 // Liste les thèmes avec leur nombre de stations actives.
-// Reçoit db. Renvoie [{ slug, name, stationCount }], les 11 thèmes dans
-// l'ordre de la liste fermée, y compris les thèmes vides (0).
-export async function listThemes(db) {
-  const counts = await countActiveStationsByTheme(db);
-  return THEMES.map((theme) => toThemeSummary(theme, counts));
+// Reçoit db et, en option, { memo } : la mémoire courte de l'application
+// (ELS-119, ADR-0029), qui garde la liste sous la clé « themes » ; sans
+// elle (NO_MEMO_CACHE), chaque appel relit la base. Renvoie [{ slug, name,
+// stationCount }], les 11 thèmes dans l'ordre de la liste fermée, y compris
+// les thèmes vides (0). Les stations d'un thème (getThemeWithStations) ne
+// passent jamais par la mémoire : titres frais.
+export async function listThemes(db, { memo = NO_MEMO_CACHE } = {}) {
+  return memo.remember('themes', async () => {
+    const counts = await countActiveStationsByTheme(db);
+    return THEMES.map((theme) => toThemeSummary(theme, counts));
+  });
 }
 
 // Donne un thème et ses stations, et un voisin si le thème est vide.

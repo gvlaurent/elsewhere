@@ -12,6 +12,11 @@
 // ou un tirage sans radio, que la gestion d'erreurs centrale traduit en
 // réponse.
 //
+// Mémoire courte (ELS-119, ADR-0029) : seule listPlaces passe par la
+// mémoire qu'on lui fournit (memo, la mémoire de l'application) ; c'est ici
+// que se décident ce qui est gardé et la forme des clés. Le tableau du
+// direct et le tirage n'y passent jamais : titres frais, jamais de faux titre.
+//
 // Chaque fonction reçoit en dernier { repositories } (et, pour le tirage,
 // random) : les vraies fonctions d'accès aux données par défaut, des
 // fonctions simulées dans les tests, qui vérifient ainsi la règle sans base.
@@ -20,6 +25,7 @@ import { findThemeBySlugInList } from '../config/themes.js';
 import { freshTitle } from './fresh-title.js';
 import { findPlaceById, findPlacesWithActiveStations } from '../repositories/places-repository.js';
 import { findActiveStationsByPlace } from '../repositories/stations-repository.js';
+import { NO_MEMO_CACHE } from './memo-cache.js';
 
 const DEFAULT_REPOSITORIES = { findPlacesWithActiveStations, findPlaceById, findActiveStationsByPlace };
 
@@ -48,13 +54,23 @@ function checkTheme(themeSlug) {
 // l'interface à chaque affichage.
 // L'heure locale n'est pas calculée ici : le navigateur la calcule avec le
 // fuseau, et la tient à jour chaque minute (ADR-0007).
-export async function listPlaces(db, { themeSlug = null, repositories = DEFAULT_REPOSITORIES } = {}) {
+// Reçoit aussi, en option, memo : la mémoire courte de l'application
+// (ELS-119) ; sans elle (NO_MEMO_CACHE), chaque appel relit la base. La
+// liste est gardée sous la clé « places:<thème> » (« places: » sans thème).
+// Le thème est vérifié avant la mémoire : un thème inventé lève sa 404 sans
+// jamais créer de clé, et la mémoire ne peut pas grossir.
+export async function listPlaces(
+  db,
+  { themeSlug = null, repositories = DEFAULT_REPOSITORIES, memo = NO_MEMO_CACHE } = {},
+) {
   checkTheme(themeSlug);
-  const places = await repositories.findPlacesWithActiveStations(db, { themeSlug });
-  // toSorted : une copie triée, la liste reçue reste telle quelle.
-  return places.toSorted(
-    (a, b) => FRENCH_ORDER.compare(a.countryName, b.countryName) || FRENCH_ORDER.compare(a.name, b.name),
-  );
+  return memo.remember(`places:${themeSlug ?? ''}`, async () => {
+    const places = await repositories.findPlacesWithActiveStations(db, { themeSlug });
+    // toSorted : une copie triée, la liste reçue reste telle quelle.
+    return places.toSorted(
+      (a, b) => FRENCH_ORDER.compare(a.countryName, b.countryName) || FRENCH_ORDER.compare(a.name, b.name),
+    );
+  });
 }
 
 // Tire un élément d'une liste. Reçoit la liste et random, une fonction qui

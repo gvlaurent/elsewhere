@@ -4,7 +4,8 @@
 // ici, on vérifie qu'aucune requête inutile n'est envoyée.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getThemeWithStations } from './themes-service.js';
+import { getThemeWithStations, listThemes } from './themes-service.js';
+import { createMemoCache } from './memo-cache.js';
 
 // Fausse base. Reçoit les lignes à renvoyer pour la liste des stations d'un
 // thème et pour le compte par thème. Renvoie { db, queries } : queries
@@ -44,5 +45,24 @@ test('un thème vide compte les stations par thème pour choisir son voisin', as
   const result = await getThemeWithStations(db, 'fado');
 
   assert.deepEqual(result.neighbor, { slug: 'arabesk', name: 'Arabesk', stationCount: 2 });
+  assert.equal(queries.length, 2);
+});
+
+test('listThemes avec une mémoire (ELS-119) : deux demandes, une seule requête, une seule clé', async () => {
+  const { db, queries } = fakeDb({ counts: [{ slug: 'jazz', stationCount: 2 }] });
+  const memo = createMemoCache();
+
+  const first = await listThemes(db, { memo });
+  const second = await listThemes(db, { memo });
+
+  assert.deepEqual(second, first);
+  assert.equal(queries.length, 1);
+  assert.equal(memo.size(), 1);
+});
+
+test('listThemes sans mémoire relit la base à chaque appel', async () => {
+  const { db, queries } = fakeDb({ counts: [] });
+  await listThemes(db);
+  await listThemes(db);
   assert.equal(queries.length, 2);
 });

@@ -617,6 +617,7 @@ api/src/
 │   ├── normalize-text.js     comparer deux textes sans accents ni majuscules ; module neutre, partagé par services/, config/ et scripts/ (ELS-70)
 │   └── normalize-text.test.js
 ├── config/
+│   ├── cache-control.js      PUBLIC_LIST_CACHE_CONTROL (public, max-age=60), lu par les contrôleurs des lieux et des thèmes (ELS-119)
 │   ├── zod.js                Zod réglé en français ; tout schéma importe z d'ici ; pathId, l'identifiant d'une adresse (lieux, stations)
 │   ├── user-agent.js         nom envoyé aux services extérieurs (Radio Browser, serveurs de flux)
 │   ├── session.js            durée de la session, nom et options du cookie
@@ -632,9 +633,9 @@ api/src/
 ├── controllers/
 │   ├── health-controller.js
 │   ├── auth-controller.js    pose et efface le cookie de session
-│   ├── places-controller.js  lieux (mémoire courte par thème et Cache-Control public, max-age=60, ELS-119), tirage « Surprends-moi » (no-store) et tableau du direct ; filtre ?theme= transmis au service (ELS-86)
+│   ├── places-controller.js  lieux (mémoire de l'application passée au service, Cache-Control public, max-age=60, ELS-119), tirage « Surprends-moi » (no-store) et tableau du direct ; filtre ?theme= transmis au service (ELS-86)
 │   ├── moments-controller.js lit req.user, répond 201, 200 ou 204
-│   ├── themes-controller.js  liste des thèmes (mémoire courte et cache d'une minute, ELS-119) et stations d'un thème (ELS-24)
+│   ├── themes-controller.js  liste des thèmes (mémoire passée au service, cache d'une minute, ELS-119) et stations d'un thème (ELS-24)
 │   ├── passport-controller.js   lit req.user, répond 200 (ELS-20)
 │   ├── stations-controller.js   titre en cours d'une station (ELS-71)
 │   └── docs-controller.js    renvoie le document OpenAPI en JSON (ELS-29)
@@ -652,7 +653,7 @@ api/src/
 │   ├── station-selection.test.js   sur des stations simulées, sans base ni réseau
 │   ├── fresh-title.js        règle « jamais de faux titre » : titre de moins de 5 min, sinon null
 │   ├── fresh-title.test.js
-│   ├── places-service.js     lieux triés par pays en français, tableau du direct filtré par freshTitle (ELS-23), tirage d'un lieu puis d'une radio (ELS-70), filtre par thème et 404 thème inconnu (ELS-86)
+│   ├── places-service.js     lieux triés par pays en français, tableau du direct filtré par freshTitle (ELS-23), tirage d'un lieu puis d'une radio (ELS-70), filtre par thème et 404 thème inconnu (ELS-86) ; liste des lieux gardée 5 min sous « places:<thème> » dans la mémoire fournie (ELS-119)
 │   ├── places-service.test.js   repositories simulés : titre récent, vieux titre, lieu inconnu, tri, tirage
 │   ├── stations-import-service.js   annuaire (3 pays à la fois, ELS-70) → tri → base, en une transaction
 │   ├── stations-import-service.test.js   annuaire simulé : en erreur, trop lent, 2e importation
@@ -662,7 +663,7 @@ api/src/
 │   ├── moments-service.test.js   sur des repositories simulés, sans base
 │   ├── theme-rules.js        étiquettes → thèmes, voisin d'un thème vide (module pur)
 │   ├── theme-rules.test.js
-│   ├── themes-service.js     liste, stations actives, titres frais, voisin (ELS-24)
+│   ├── themes-service.js     liste (gardée 5 min sous « themes » dans la mémoire fournie, ELS-119), stations actives, titres frais, voisin (ELS-24)
 │   ├── themes-service.test.js   base simulée : le compte par thème n'est lu que pour un thème vide
 │   ├── passport-service.js   passeport du membre, moments d'un pays ; 404 si aucun (ELS-20)
 │   ├── passport-service.test.js   sur des repositories simulés, sans base
@@ -1013,15 +1014,17 @@ Les lieux et les thèmes changent presque jamais (un import de temps en temps, u
 
 ```mermaid
 flowchart LR
-    N["Navigateur"] -- "GET /api/places?theme=jazz" --> C["Contrôleur lieux"]
-    C -- "remember('places:jazz')" --> M{"Mémoire<br/>(memo-cache.js)"}
-    M -- "gardée depuis moins de 5 min" --> C
-    M -- "vide ou expirée :<br/>une seule lecture,<br/>partagée" --> S["listPlaces"] --> B[("PostgreSQL")]
+    N["Navigateur"] -- "GET /api/places?theme=jazz" --> C["Contrôleur lieux<br/>(pose Cache-Control)"]
+    C -- "listPlaces(db, { themeSlug, memo })" --> S["Service lieux :<br/>vérifie le thème,<br/>choisit la clé"]
+    S -- "remember('places:jazz')" --> M{"Mémoire<br/>(memo-cache.js)"}
+    M -- "gardée depuis moins de 5 min" --> S
+    M -- "vide ou expirée :<br/>une seule lecture,<br/>partagée" --> D["Repository lieux"] --> B[("PostgreSQL")]
 ```
 
+- **Qui décide** : la couche service. `createApp` range la mémoire dans `app.locals.memoCache`, comme le pool ; le contrôleur la passe au service avec `db`, puis pose l'en-tête et répond. `listPlaces` et `listThemes` décident ce qui est gardé et la forme des clés (`places:<thème>`, `places:` sans thème, `themes`) ; sans mémoire fournie (tests, commandes), ils relisent la base à chaque appel (`NO_MEMO_CACHE`).
 - **Ce qui est gardé** : `GET /api/places` (une clé par thème, « sans thème » compris) et `GET /api/themes`, pendant `MEMO_TTL_MS` (5 minutes, une seule source dans `services/memo-cache.js`). Un import ou une station masquée se voient donc au plus 5 minutes plus tard.
 - **Ce qui ne l'est jamais** : le tableau du direct, les stations d'un thème, le tirage, le titre en cours, les moments, le passeport et tout ce qui dépend du membre. Les titres restent frais : jamais de faux titre.
-- **Une erreur n'est jamais gardée** : la demande suivante relit la base. Un thème inconnu lève sa 404 avant toute lecture, la réponse est la même qu'avant ; comme les clés viennent de la liste fermée des thèmes, la mémoire ne peut pas grossir.
+- **Une erreur n'est jamais gardée** : la demande suivante relit la base. Un thème inconnu lève sa 404 dans le service avant d'atteindre la mémoire, la réponse est la même qu'avant ; comme les clés viennent de la liste fermée des thèmes, la mémoire a au plus 12 clés (« sans thème » et les 11 thèmes, testé).
 - **Deux demandes en même temps, mémoire vide** : une seule lecture de la base, dont la promesse est partagée.
 - **Une seule instance de l'API** chez Render : une mémoire dans le processus suffit, sans Redis. Elle repart vide à chaque redémarrage ou réveil.
 - **Cache du navigateur** : ces deux réponses portent `Cache-Control: public, max-age=60`. Elles ne dépendent ni du compte ni d'un cookie, et le thème est dans l'adresse : le navigateur garde chaque thème à part. Une erreur ne porte pas cet en-tête.

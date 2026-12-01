@@ -4,7 +4,7 @@
 // main.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MEMO_TTL_MS, createMemoCache } from './memo-cache.js';
+import { MEMO_TTL_MS, NO_MEMO_CACHE, createMemoCache } from './memo-cache.js';
 
 // Fabrique une fausse horloge. Ne reçoit rien ; renvoie { now, advance } :
 // now() donne l'instant simulé en millisecondes, advance(ms) le fait avancer.
@@ -120,10 +120,27 @@ test('chaque clé a sa propre mémoire (un thème ne reçoit jamais les lieux d�
   assert.equal(jazz.calls, 1);
 });
 
-test('une lecture qui lève tout de suite (sans promesse) est traitée comme une erreur, sans être gardée', async () => {
+test('une lecture ordinaire (non async) qui lève tout de suite : remember rejette, sans rien garder', async () => {
   const memo = createMemoCache({ now: fakeClock().now });
-  const throwsNow = () => { throw new Error('thème introuvable'); };
+  const throwsNow = () => { throw new Error('lecture impossible'); };
 
-  await assert.rejects(memo.remember('places:inconnu', throwsNow), /thème introuvable/);
-  assert.equal(await memo.remember('places:inconnu', async () => 'lieux'), 'lieux');
+  await assert.rejects(memo.remember('places:', throwsNow), /lecture impossible/);
+  assert.equal(await memo.remember('places:', async () => 'lieux'), 'lieux');
+});
+
+test('size() donne le nombre de réponses gardées ; une erreur n’en ajoute aucune', async () => {
+  const memo = createMemoCache({ now: fakeClock().now });
+  assert.equal(memo.size(), 0);
+
+  await memo.remember('places:', async () => 'tous');
+  await assert.rejects(memo.remember('places:polka', async () => { throw new Error('inconnu'); }));
+
+  assert.equal(memo.size(), 1);
+});
+
+test('NO_MEMO_CACHE lit à chaque fois, sans rien garder (services appelés sans mémoire)', async () => {
+  const load = countedLoad();
+  await NO_MEMO_CACHE.remember('places:', load);
+  await NO_MEMO_CACHE.remember('places:', load);
+  assert.equal(load.calls, 2);
 });

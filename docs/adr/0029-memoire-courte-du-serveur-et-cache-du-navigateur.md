@@ -25,11 +25,12 @@ Mesure locale avant ce ticket (base PostgreSQL jetable sur la machine, 196 lieux
 
 ### 1. Une mémoire courte dans le serveur (`api/src/services/memo-cache.js`)
 
+- **La couche service décide** (règle des couches, `docs/architecture.md` : le contrôleur ne décide aucune règle). La mémoire est créée une fois par application et rangée dans `app.locals.memoCache`, comme le pool `db` ; le contrôleur la passe au service. `listPlaces` et `listThemes` décident ce qui est gardé et la forme des clés (`places:<thème>`, `places:` sans thème, `themes`). Sans mémoire fournie (tests des services, commandes), ils relisent la base à chaque appel. Le contrôleur ne fait que poser l'en-tête et répondre ; la valeur de l'en-tête vit dans `api/src/config/cache-control.js`.
 - `GET /api/places` (une clé par thème, « sans thème » compris) et `GET /api/themes` sont gardés **5 minutes** (`MEMO_TTL_MS`, une seule source). Un import ou une station masquée se voient au plus 5 minutes plus tard : c'est acceptable pour des listes qui changent quelques fois par mois.
-- **Une erreur n'est jamais gardée** : la demande suivante réessaie. Un thème inconnu lève sa 404 avant toute lecture, la réponse reste la même.
+- **Une erreur n'est jamais gardée** : la demande suivante réessaie. Un thème inconnu lève sa 404 dans le service avant d'atteindre la mémoire, la réponse reste la même.
 - **Deux demandes simultanées, mémoire vide, ne font qu'une lecture** : la seconde attend la promesse de la première (au réveil, plusieurs visiteurs arrivent souvent ensemble).
 - **Ce qui reste lu à chaque demande** : le tableau du direct, les stations d'un thème, le tirage au hasard, le titre en cours, les moments, le passeport, tout ce qui dépend du membre. Les titres doivent être frais : jamais de faux titre.
-- **Pas de limite de taille** : les clés viennent de la liste fermée des thèmes (12 clés au plus) ; une adresse inventée ne peut pas faire grossir la mémoire, puisqu'elle finit en erreur, jamais gardée.
+- **Pas de limite de taille** : les clés viennent de la liste fermée des thèmes (12 clés au plus) ; un thème inventé est refusé (404) avant d'atteindre la mémoire et n'y crée aucune clé. Un test le vérifie : après « sans thème », les 11 thèmes et trois thèmes inventés, la mémoire a exactement 12 clés.
 - **Une seule instance suffit** : Render ne fait tourner qu'un processus de l'API. Une mémoire dans le processus est donc partagée par tous les visiteurs. Avec plusieurs instances, chacune aurait sa mémoire, et deux visiteurs pourraient voir pendant 5 minutes deux versions différentes ; il faudrait alors un cache partagé (Redis), que rien ne justifie aujourd'hui.
 - **Pas de librairie** : le module fait une quarantaine de lignes, testé avec une horloge simulée. `lru-cache` ou Redis apporteraient une limite de taille et un partage entre instances dont on n'a pas besoin.
 
