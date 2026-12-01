@@ -9,8 +9,8 @@
 // Le consentement : la case n'est jamais pré-cochée, et l'inscription est
 // bloquée tant que le membre ne l'a pas cochée lui-même. L'API le vérifie
 // aussi (consent: true exigé) et enregistre la date, prise sur le serveur.
-// Sur ordinateur (ELS-79), l'écran garde une colonne centrée d'environ
-// 480 px (page-narrow, index.css) : les champs ne s'étirent pas.
+// Sur ordinateur, l'écran s'affiche dans la colonne passeport (ELS-97),
+// assez étroite pour que les champs ne s'étirent pas.
 import { useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
@@ -81,7 +81,7 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="page-narrow">
+    <div>
       <header className="screen-header">
         <BackLink />
         <h1>Créer un compte</h1>

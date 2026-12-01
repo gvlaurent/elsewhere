@@ -199,7 +199,8 @@ describe("Écran d'entrée", () => {
     stubApi(PLACES)
     renderApp(path)
 
-    expect(await screen.findByRole('navigation', { name: 'Navigation principale' })).toBeInTheDocument()
+    // La coquille de l'ordinateur : la colonne passeport (ELS-97).
+    expect(await screen.findByRole('region', { name: 'Passeport' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /antenne pour commencer/ })).not.toBeInTheDocument()
   })
 
@@ -214,7 +215,8 @@ describe("Écran d'entrée", () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByRole('navigation', { name: 'Navigation principale' })).toBeInTheDocument()
+    // La coquille de l'ordinateur : la colonne passeport (ELS-97).
+    expect(await screen.findByRole('region', { name: 'Passeport' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /antenne pour commencer/ })).not.toBeInTheDocument()
   })
 

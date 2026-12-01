@@ -2,9 +2,8 @@
 // ELS-26) et ses suites : confirmation annoncée, ou proposition de créer
 // un compte (maquette 08), ou erreur. La logique est dans
 // player/use-keep-moment.js ; ce composant ne fait qu'afficher. Partagé par
-// l'écran Lecteur du téléphone et le bandeau de lecture de l'ordinateur
-// (ELS-86, ADR-0021), où l'invitation et l'erreur s'ouvrent en bulle.
-import { useRef } from 'react'
+// l'écran Lecteur du téléphone et la vue Écoute de la colonne passeport de
+// l'ordinateur (ListenView.jsx, ELS-97).
 import { Link } from 'react-router'
 import { describeMoment } from '../player/pending-moment.js'
 import { Icon } from './Icon.jsx'
@@ -12,26 +11,14 @@ import { Icon } from './Icon.jsx'
 // Reçoit keeping (ce que renvoie useKeepMoment), onKeep, la fonction à
 // appeler au toucher du bouton, ou null quand aucune radio n'est en cours
 // (le bouton est alors absent, mais la confirmation d'un moment en attente
-// reste affichée), et canDismiss : true ajoute « Fermer » à l'invitation et
-// à l'erreur (bulle du bandeau de lecture, qui couvre une partie de la
-// page). Renvoie le bloc.
-export function KeepMomentPanel({ keeping, onKeep, canDismiss = false }) {
+// reste affichée). Renvoie le bloc.
+export function KeepMomentPanel({ keeping, onKeep }) {
   const isSending = keeping.status === 'sending'
-  const keepButtonRef = useRef(null)
-
-  // « Fermer » (avec canDismiss seulement) : le message s'en va, et le
-  // focus revient au bouton « Garder ce moment » au lieu de se perdre avec
-  // le bouton disparu.
-  function dismiss() {
-    keeping.dismiss()
-    keepButtonRef.current?.focus()
-  }
 
   return (
     <div className="keep-moment">
       {onKeep && (
         <button
-          ref={keepButtonRef}
           type="button"
           className="button-primary"
           aria-disabled={isSending}
@@ -49,7 +36,7 @@ export function KeepMomentPanel({ keeping, onKeep, canDismiss = false }) {
         {statusText(keeping)}
       </p>
 
-      {keeping.status === 'needs-account' && <AccountProposal keeping={keeping} canDismiss={canDismiss} onDismiss={dismiss} />}
+      {keeping.status === 'needs-account' && <AccountProposal keeping={keeping} />}
 
       {keeping.status === 'error' && (
         <div role="alert" className="form-alert">
@@ -59,7 +46,6 @@ export function KeepMomentPanel({ keeping, onKeep, canDismiss = false }) {
               Réessayer
             </button>
           )}
-          {canDismiss && <DismissButton onClick={dismiss} />}
         </div>
       )}
     </div>
@@ -75,9 +61,8 @@ function statusText({ status, moment }) {
 
 // Sans compte (maquette 08) : on propose de créer un compte ou de se
 // connecter ; le moment attend, et sera gardé sans ressaisie. Reçoit
-// keeping, canDismiss (proposer « Fermer » ?) et onDismiss, la fonction de
-// « Fermer ».
-function AccountProposal({ keeping, canDismiss, onDismiss }) {
+// keeping.
+function AccountProposal({ keeping }) {
   return (
     <section className="empty-card" aria-labelledby="keep-account-title">
       <Icon name="info" size={24} />
@@ -100,17 +85,6 @@ function AccountProposal({ keeping, canDismiss, onDismiss }) {
       <p className="form-link keep-moment__login">
         <Link to="/connexion">J’ai déjà un compte</Link>
       </p>
-      {canDismiss && <DismissButton onClick={onDismiss} />}
     </section>
-  )
-}
-
-// Le bouton « Fermer » d'une bulle du bandeau de lecture. Reçoit la
-// fonction à appeler au clic ; renvoie le bouton.
-function DismissButton({ onClick }) {
-  return (
-    <button type="button" className="keep-moment__dismiss" onClick={onClick}>
-      Fermer
-    </button>
   )
 }

@@ -18,9 +18,7 @@ import { clearPendingMoment, readPendingMoment, savePendingMoment } from './pend
 // - message, retryable : le message d'erreur, et si « Réessayer » a un sens ;
 // - stored : false si le navigateur a refusé de retenir le moment en attente ;
 // - keep({ station, entry, title }) : à appeler au toucher du bouton ;
-// - retry() : renvoie le même moment après une erreur ;
-// - dismiss() : retire le message affiché (invitation ou erreur), sans
-//   oublier le moment en attente (bulle du bandeau de lecture, ELS-86).
+// - retry() : renvoie le même moment après une erreur.
 export function useKeepMoment() {
   const { user, isLoading } = useAuth()
   const [state, setState] = useState({ status: 'idle' })
@@ -92,11 +90,7 @@ export function useKeepMoment() {
     send(state.moment)
   }, [state.moment, send])
 
-  // Revient à l'état de départ. Le moment en attente reste dans
-  // sessionStorage : il sera gardé si le visiteur se connecte plus tard.
-  const dismiss = useCallback(() => setState({ status: 'idle' }), [])
-
-  return { ...state, keep, retry, dismiss }
+  return { ...state, keep, retry }
 }
 
 // Décide quoi faire d'un envoi refusé. Reçoit le moment et l'erreur (une

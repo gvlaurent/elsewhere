@@ -1,0 +1,88 @@
+// Rôle : la colonne passeport, à droite de la carte, sur ordinateur
+// (ELS-97, refonte Atlas). De haut en bas :
+//
+//   Passeport                         (J)   ← en-tête : titre et bouton rond
+//   ┌──────────────────────────────────┐
+//   │ la vue de l'adresse (<Outlet />) │   ← Écoute, Passeport, Mes moments,
+//   └──────────────────────────────────┘     Compte ou Connexion
+//   (⏸) Lagos · 22 h 58 — Cool FM           ← mini-lecteur, hors vue Écoute
+//
+// La vue affichée est celle de l'adresse (passport/passport-views.js) :
+// changer de vue, c'est naviguer, sans recharger la page ni couper le son,
+// et le bouton retour du navigateur revient à la vue précédente. Pour
+// l'instant, les vues reprennent les écrans existants (PassportPage,
+// MomentsPage, AccountPage, LoginPage, RegisterPage) ; leur nouveau rendu
+// viendra avec ELS-100, 103, 104, 105 et 106.
+//
+// « Garder ce moment » (useKeepMoment) est appelé ici, une seule fois, et
+// passé à la vue Écoute par le contexte de l'Outlet (useOutletContext).
+// Pourquoi ici : la colonne est toujours montée sur ordinateur, quelle que
+// soit la vue. Un moment en attente (retour de l'inscription ou de la
+// connexion, ADR-0011) part donc une seule fois, même si l'on arrive sur
+// une autre vue que l'Écoute ; l'appeler dans la vue Écoute le ferait
+// dépendre de la vue ouverte.
+//
+// Le titre dit « Passeport » pour tous : l'API ne connaît pas de prénom
+// (un membre, c'est un e-mail), et on n'en invente pas. Le bouton rond
+// montre l'initiale de l'e-mail quand on est connecté.
+import { Link, Outlet, useLocation } from 'react-router'
+import { useAuth } from '../auth/auth-context.js'
+import { viewForPath } from '../passport/passport-views.js'
+import { useKeepMoment } from '../player/use-keep-moment.js'
+import { Icon } from './Icon.jsx'
+import { PassportMiniPlayer } from './PassportMiniPlayer.jsx'
+
+// Reçoit mainRef, la référence de la zone de la vue (le lien d'évitement
+// de Layout.jsx lui donne le focus). Renvoie la colonne.
+export function PassportColumn({ mainRef }) {
+  const { pathname } = useLocation()
+  const { user, loadError } = useAuth()
+  // Si l'API n'a pas pu dire qui est connecté (ELS-69), on mène au compte,
+  // qui affiche le message et « Réessayer » : on ne renvoie pas un membre
+  // vers la connexion (même règle que la barre d'onglets du téléphone).
+  const isSignedIn = Boolean(user || loadError)
+  const view = viewForPath(pathname, { isSignedIn })
+  const keeping = useKeepMoment()
+  const isListening = view === 'listen'
+
+  return (
+    <section className="passport-column" aria-label="Passeport">
+      <header className="passport-column__header">
+        <p className="passport-column__title">Passeport</p>
+        <AccountButton user={user} isSignedIn={isSignedIn} />
+      </header>
+      {/* tabIndex -1 : la vue peut recevoir le focus par le lien
+          d'évitement, sans devenir une étape de la touche Tab. */}
+      <main id="contenu" ref={mainRef} tabIndex={-1} className="passport-column__view">
+        {!isListening && (
+          <Link className="back-link passport-column__back" to="/lieux">
+            <Icon name="back" />
+            Retour à l’écoute
+          </Link>
+        )}
+        <Outlet context={{ keeping }} />
+      </main>
+      {/* Dans la vue Écoute, le lecteur est déjà là en grand : un seul
+          bouton lecture visible à la fois. */}
+      {!isListening && <PassportMiniPlayer />}
+    </section>
+  )
+}
+
+// Le bouton rond de l'en-tête. C'est un lien (il change d'adresse), dessiné
+// comme un bouton. Reçoit le membre connecté (ou null) et isSignedIn.
+// Renvoie le lien : vers le compte avec l'initiale de l'e-mail si l'on est
+// connecté, vers la connexion avec une silhouette sinon.
+function AccountButton({ user, isSignedIn }) {
+  const initial = user?.email?.charAt(0).toUpperCase()
+  return (
+    <Link
+      to={isSignedIn ? '/compte' : '/connexion'}
+      className="passport-column__account"
+      aria-label={isSignedIn ? 'Mon compte' : 'Me connecter'}
+    >
+      {/* L'initiale est décorative : le nom du lien est dans aria-label. */}
+      {initial ? <span aria-hidden="true">{initial}</span> : <Icon name="user" size={22} />}
+    </Link>
+  )
+}

@@ -37,7 +37,7 @@ function App() {
             /themes/:slug (ELS-87). */}
         <Route path="themes" element={<ThemesRoute />} />
         <Route path="themes/:slug" element={<ThemeRoute />} />
-        {/* Sur ordinateur, ramène à /lieux : le bandeau porte le lecteur. */}
+        {/* Sur ordinateur, ramène à /lieux : la vue Écoute porte le lecteur. */}
         <Route path="lecteur" element={<PlayerRoute />} />
         {/* Écrans privés de l'historique (F6, ELS-20) : sans compte, ils
             invitent à se connecter (MembersOnly). */}

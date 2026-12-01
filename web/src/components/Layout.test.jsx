@@ -41,21 +41,18 @@ describe('Mise en page commune', () => {
     expect(await screen.findByRole('heading', { name: 'Page introuvable' })).toBeInTheDocument()
   })
 
-  it('une seule navigation, un seul jeu de liens, avec le nom Elsewhere, lue avant le contenu (ELS-79)', async () => {
+  it('sur téléphone, une seule navigation, un seul jeu de liens, lue avant le contenu (ELS-79)', async () => {
     stubApi()
     renderApp('/themes')
 
     await screen.findByRole('heading', { name: 'Thèmes' })
-    // Pas deux navigations lues par un lecteur d'écran : la barre d'onglets
-    // du téléphone et le menu latéral de l'ordinateur sont le même élément.
+    // Une seule navigation lue par un lecteur d'écran.
     const navigations = screen.getAllByRole('navigation')
     expect(navigations).toHaveLength(1)
     const links = within(navigations[0]).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual(['Lieux', 'Thèmes', 'Passeport', 'Compte'])
     // L'entrée courante est annoncée « page actuelle », et elle seule.
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page')).toEqual([links[1]])
-    // Le logo et le nom, en tête du menu latéral (cachés sur téléphone).
-    expect(within(navigations[0]).getByText('Elsewhere')).toBeInTheDocument()
 
     // Ordre de lecture : menu, puis contenu.
     const main = screen.getByRole('main')

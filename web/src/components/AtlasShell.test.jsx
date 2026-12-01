@@ -1,0 +1,228 @@
+// Tests de la coquille d'ordinateur de la refonte Atlas (ELS-97) : la carte
+// à gauche, la colonne passeport à droite avec son en-tête, ses cinq vues
+// (une seule à la fois, choisie par l'adresse) et son mini-lecteur. Le son
+// continue d'une vue à l'autre et d'une largeur de fenêtre à l'autre : le
+// même élément audio, sans nouveau play(). Sur téléphone, rien ne change
+// (voir Layout.test.jsx et MiniPlayer.test.jsx, inchangés).
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  MEMBER, renderApp, renderAppInBrowser, stubApi, stubAudio, stubMedia, theAudio,
+} from '../test-utils.jsx'
+
+const LAGOS = {
+  id: 2, name: 'Lagos', countryCode: 'NG', countryName: 'Nigeria', timezone: 'Africa/Lagos',
+  latitude: 6.45, longitude: 3.39, stationCount: 2,
+}
+const LAGOS_PLACE = { id: 2, name: 'Lagos', countryCode: 'NG', countryName: 'Nigeria', timezone: 'Africa/Lagos' }
+const COOL_FM = { id: 21, name: 'Cool FM', streamUrl: 'https://flux.example/cool', homepageUrl: null, title: null }
+const BEAT_FM = { id: 22, name: 'Beat FM', streamUrl: 'https://flux.example/beat', homepageUrl: null, title: null }
+
+const API = {
+  'GET /themes': { status: 200, body: { themes: [] } },
+  'GET /places': { status: 200, body: { places: [LAGOS] } },
+  'GET /places/2/stations': { status: 200, body: { place: LAGOS_PLACE, stations: [COOL_FM, BEAT_FM] } },
+  'GET /places/random': { status: 200, body: { place: LAGOS_PLACE, stations: [COOL_FM, BEAT_FM], stationId: 22 } },
+  'GET /stations/21/now-playing': { status: 200, body: { stationId: 21, title: null, readAt: null } },
+  'GET /stations/22/now-playing': { status: 200, body: { stationId: 22, title: null, readAt: null } },
+  'GET /passport': { status: 200, body: { countries: [] } },
+  'GET /moments': { status: 200, body: { moments: [] } },
+}
+const CONNECTED = { 'GET /auth/me': { status: 200, body: { user: MEMBER } } }
+
+// Ouvre une adresse en version ordinateur. Reçoit l'adresse et les
+// réponses de l'API à changer.
+function openDesktop(path, overrides = {}) {
+  stubMedia({ desktop: true, finePointer: true })
+  stubApi({ ...API, ...overrides })
+  renderApp(path)
+}
+
+const column = () => screen.getByRole('region', { name: 'Passeport' })
+const map = () => screen.getByRole('region', { name: 'Carte des lieux' })
+
+// Choisit Lagos et lance Cool FM avec « Écouter », puis le son arrive.
+async function listenToCoolFm(user) {
+  await user.selectOptions(await screen.findByRole('combobox', { name: 'Lieu' }), 'Nigeria — Lagos')
+  await within(screen.getByRole('combobox', { name: 'Radio' })).findByRole('option', { name: 'Cool FM' })
+  await user.click(screen.getByRole('button', { name: 'Écouter' }))
+  fireEvent(theAudio(), new Event('playing'))
+}
+
+// Les boutons lecture/pause de la radio en cours visibles dans la page :
+// celui de la vue Écoute ou celui du mini-lecteur, jamais les deux.
+function playToggles() {
+  return screen.queryAllByRole('button', { name: /^(Écouter|Mettre en pause) Cool FM$/ })
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+  sessionStorage.clear()
+})
+
+describe('Ordinateur : la carte à gauche, une colonne passeport à droite', () => {
+  it('ni menu à gauche ni barre de lecture en bas : la carte, puis la colonne', async () => {
+    openDesktop('/lieux')
+
+    expect(await within(map()).findByRole('button', { name: /^Choisir Lagos/ })).toBeInTheDocument()
+    expect(within(column()).getByRole('region', { name: 'En écoute' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Bandeau de lecture' })).not.toBeInTheDocument()
+    // Ordre de lecture : la carte, puis la colonne.
+    expect(map().compareDocumentPosition(column()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('chaque adresse ouvre sa vue dans la colonne, une seule à la fois', async () => {
+    const cases = [
+      ['/lieux', null, () => within(column()).getByRole('region', { name: 'En écoute' })],
+      ['/passeport', CONNECTED, () => within(column()).getByRole('heading', { level: 1, name: 'Passeport' })],
+      ['/moments', CONNECTED, () => within(column()).getByRole('heading', { level: 1, name: 'Mes moments' })],
+      ['/compte', CONNECTED, () => within(column()).getByRole('heading', { level: 1, name: 'Mon compte' })],
+      ['/compte', null, () => within(column()).getByRole('heading', { level: 1, name: 'Se connecter' })],
+    ]
+    for (const [path, overrides, view] of cases) {
+      openDesktop(path, overrides ?? {})
+      await vi.waitFor(() => expect(view()).toBeInTheDocument())
+      // La carte reste là, quelle que soit la vue.
+      expect(await within(map()).findByRole('combobox', { name: 'Lieu' })).toBeInTheDocument()
+      if (path !== '/lieux') {
+        expect(within(column()).queryByRole('region', { name: 'En écoute' })).not.toBeInTheDocument()
+      }
+      cleanup()
+    }
+  })
+
+  it('sans radio, la vue Écoute invite à choisir une ville sur la carte', async () => {
+    openDesktop('/lieux')
+    const listen = await within(column()).findByRole('region', { name: 'En écoute' })
+    expect(within(listen).getByText('Choisis une ville sur la carte pour l’écouter.')).toBeInTheDocument()
+  })
+})
+
+describe('Ordinateur : l’en-tête de la colonne', () => {
+  it('sans compte : « Passeport » et un bouton rond avec la silhouette, qui mène à la connexion', async () => {
+    openDesktop('/lieux')
+    const link = await within(column()).findByRole('link', { name: 'Me connecter' })
+    expect(within(column()).getByText('Passeport', { selector: '.passport-column__title' })).toBeInTheDocument()
+    expect(link).toHaveAttribute('href', '/connexion')
+    expect(link.querySelector('svg')).not.toBeNull()
+  })
+
+  it('connecté : l’initiale de l’e-mail en majuscule, qui mène au compte ; pas de prénom inventé', async () => {
+    openDesktop('/lieux', CONNECTED)
+    const link = await within(column()).findByRole('link', { name: 'Mon compte' })
+    expect(link).toHaveAttribute('href', '/compte')
+    expect(link).toHaveTextContent(/^J$/)
+    // L'API ne connaît pas de prénom : le titre reste « Passeport ».
+    expect(within(column()).getByText('Passeport', { selector: '.passport-column__title' })).toBeInTheDocument()
+  })
+
+  it('le bouton rond ouvre la vue Compte, puis « Retour à l’écoute » ramène à la vue Écoute', async () => {
+    const user = userEvent.setup()
+    openDesktop('/lieux', CONNECTED)
+    await user.click(await within(column()).findByRole('link', { name: 'Mon compte' }))
+    expect(await within(column()).findByRole('heading', { level: 1, name: 'Mon compte' })).toBeInTheDocument()
+
+    await user.click(within(column()).getByRole('link', { name: 'Retour à l’écoute' }))
+    expect(within(column()).getByRole('region', { name: 'En écoute' })).toBeInTheDocument()
+  })
+})
+
+describe('Ordinateur : la lecture ne s’arrête jamais', () => {
+  it('le son continue en changeant de vue : même élément audio, aucun nouveau play()', async () => {
+    const { play, pause } = stubAudio()
+    const user = userEvent.setup()
+    openDesktop('/lieux', CONNECTED)
+    await listenToCoolFm(user)
+    const audio = theAudio()
+    expect(play).toHaveBeenCalledTimes(1)
+
+    await user.click(within(column()).getByRole('link', { name: 'Tout le passeport' }))
+    await within(column()).findByRole('heading', { level: 1, name: 'Passeport' })
+    await user.click(within(column()).getByRole('link', { name: 'Mon compte' }))
+    await within(column()).findByRole('heading', { level: 1, name: 'Mon compte' })
+
+    expect(theAudio()).toBe(audio)
+    expect(audio).toHaveAttribute('src', 'https://flux.example/cool')
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(pause).not.toHaveBeenCalled()
+  })
+
+  it('hors de la vue Écoute, le mini-lecteur montre la ville, l’heure locale et la radio, et met en pause', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-11-28T21:58:00Z') })
+    const { pause } = stubAudio()
+    const user = userEvent.setup()
+    openDesktop('/lieux', CONNECTED)
+    await listenToCoolFm(user)
+    // Dans la vue Écoute, pas de mini-lecteur : un seul bouton lecture.
+    expect(within(column()).queryByRole('region', { name: 'Mini-lecteur' })).not.toBeInTheDocument()
+    expect(playToggles()).toHaveLength(1)
+
+    await user.click(within(column()).getByRole('link', { name: 'Tout le passeport' }))
+    const mini = await within(column()).findByRole('region', { name: 'Mini-lecteur' })
+    expect(within(mini).getByText('Lagos · 22 h 58')).toBeInTheDocument()
+    expect(within(mini).getByText('Cool FM')).toBeInTheDocument()
+    expect(playToggles()).toHaveLength(1)
+
+    await user.click(within(mini).getByRole('button', { name: 'Mettre en pause Cool FM' }))
+    expect(pause).toHaveBeenCalled()
+    expect(within(mini).getByRole('button', { name: 'Écouter Cool FM' })).toBeInTheDocument()
+  })
+
+  it('le son continue quand la fenêtre passe d’ordinateur à téléphone et revient', async () => {
+    const { play, pause } = stubAudio()
+    const setMedia = stubMedia({ desktop: true, finePointer: true })
+    stubApi(API)
+    renderApp('/lieux')
+    const user = userEvent.setup()
+    await listenToCoolFm(user)
+    const audio = theAudio()
+
+    act(() => setMedia({ desktop: false }))
+    expect(await screen.findByRole('region', { name: 'Mini-lecteur' })).toBeInTheDocument()
+    expect(theAudio()).toBe(audio)
+
+    act(() => setMedia({ desktop: true }))
+    expect(await within(column()).findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
+    expect(theAudio()).toBe(audio)
+    expect(audio).toHaveAttribute('src', 'https://flux.example/cool')
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(pause).not.toHaveBeenCalled()
+  })
+
+  it('le bouton retour du navigateur revient à la vue précédente, sans couper le son', async () => {
+    const { play } = stubAudio()
+    stubMedia({ desktop: true, finePointer: true })
+    stubApi({ ...API, ...CONNECTED })
+    renderAppInBrowser('/lieux')
+    const user = userEvent.setup()
+    await listenToCoolFm(user)
+
+    await user.click(within(column()).getByRole('link', { name: 'Tout le passeport' }))
+    await within(column()).findByRole('heading', { level: 1, name: 'Passeport' })
+    expect(window.location.pathname).toBe('/passeport')
+
+    // Le vrai bouton retour : l'historique du navigateur (popstate).
+    await act(async () => {
+      window.history.back()
+      await new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }))
+    })
+    expect(window.location.pathname).toBe('/lieux')
+    expect(await within(column()).findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
+    expect(play).toHaveBeenCalledTimes(1)
+  })
+
+  it('« Écouter » depuis une autre vue lance la radio et ouvre la vue Écoute', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    openDesktop('/moments', CONNECTED)
+    await within(column()).findByRole('heading', { level: 1, name: 'Mes moments' })
+
+    await listenToCoolFm(user)
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(await within(column()).findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
+    expect(playToggles()).toHaveLength(1)
+  })
+})

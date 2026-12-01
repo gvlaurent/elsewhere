@@ -37,7 +37,8 @@ const API = {
 
 const themeMenu = () => screen.getByRole('combobox', { name: 'Thème' })
 const placeMenu = () => screen.getByRole('combobox', { name: 'Lieu' })
-const bar = () => screen.getByRole('region', { name: 'Bandeau de lecture' })
+// La vue Écoute de la colonne passeport (ELS-97).
+const bar = () => screen.getByRole('region', { name: 'En écoute' })
 const navLinks = () =>
   within(screen.getByRole('navigation', { name: 'Navigation principale' }))
     .getAllByRole('link')
@@ -78,10 +79,10 @@ afterEach(() => {
 })
 
 describe('Ordinateur : plus de page Thèmes (ELS-87)', () => {
-  it('le menu de gauche n’a plus l’onglet Thèmes sur ordinateur, mais le garde sur téléphone', async () => {
+  it('plus d’onglet Thèmes sur ordinateur (plus d’onglets du tout, ELS-97), mais le téléphone le garde', async () => {
     openDesktop('/lieux')
     await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })
-    expect(navLinks()).toEqual(['Lieux', 'Passeport', 'Compte'])
+    expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).not.toBeInTheDocument()
     cleanup()
 
     stubMedia({ desktop: false })
