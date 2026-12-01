@@ -81,7 +81,7 @@ export function RegisterPage() {
   }
 
   return (
-    <div>
+    <>
       <header className="screen-header">
         <BackLink />
         <h1>Créer un compte</h1>
@@ -153,6 +153,6 @@ export function RegisterPage() {
           <Link to="/connexion">J'ai déjà un compte</Link>
         </p>
       </form>
-    </div>
+    </>
   )
 }

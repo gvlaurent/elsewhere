@@ -1,6 +1,7 @@
 // Rôle : la vue Écoute de la colonne passeport, sur ordinateur (ELS-97,
-// refonte Atlas), aux adresses / et /lieux. Elle porte tout le lecteur,
-// que portait avant le bandeau de lecture du bas (ELS-86, ADR-0021) :
+// refonte Atlas), à l'adresse /lieux (« / » garde l'écran d'entrée
+// jusqu'à ELS-101). Elle porte tout le lecteur, que portait avant le
+// bandeau de lecture du bas (ELS-86, ADR-0021) :
 //
 //   [drapeau] Lagos                ← la ville en grand
 //             Nigeria, 22 h 58     ← le pays et l'heure locale
@@ -41,6 +42,10 @@ export function ListenView() {
 
   return (
     <section className="listen-view" aria-label="En écoute">
+      {/* Le titre de la vue, lu par le lecteur d'écran mais pas dessiné :
+          la ville en grand (h2) le montre déjà. Chaque vue a ainsi un seul
+          <h1>, comme les autres écrans. */}
+      <h1 className="visually-hidden">En écoute</h1>
       {player.station ? (
         <NowListening player={player} keeping={keeping} now={now} />
       ) : (

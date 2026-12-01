@@ -50,7 +50,7 @@ export function LoginPage() {
   }
 
   return (
-    <div>
+    <>
       <header className="screen-header">
         <BackLink />
         <h1>Se connecter</h1>
@@ -99,6 +99,6 @@ export function LoginPage() {
         <Icon name="info" size={16} />
         Pas besoin de compte pour écouter : il ne sert qu'à garder des moments.
       </p>
-    </div>
+    </>
   )
 }

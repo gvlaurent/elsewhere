@@ -61,8 +61,13 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
     // 1280 px moins la colonne passeport (ELS-97) et les marges.
     expect(map.width).toBeGreaterThan(800);
-    // Sa largeur est celle de la barre de choix, posée dessous.
-    expect(Math.abs(map.width - picker.width)).toBeLessThanOrEqual(1);
+    // Sa largeur est celle de la barre de choix, posée dessous. On mesure
+    // après la fin du zoom d'arrivée, qui laisse des fractions de pixel.
+    await expect.poll(async () => {
+      const mapBox = await boxOf(page.locator('.places-map'));
+      const pickerBox = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
+      return Math.abs(mapBox.width - pickerBox.width);
+    }).toBeLessThanOrEqual(1);
     expect(picker.y).toBeGreaterThanOrEqual(map.y + map.height);
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(0);

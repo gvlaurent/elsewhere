@@ -1,7 +1,9 @@
 /* Styles communs à toute l'interface d'Elsewhere, chargés une fois par main.jsx.
    Mobile d'abord : une colonne de la largeur d'un téléphone. Au-delà de
-   1024 px, le bloc « Version ordinateur », en fin de fichier, change la
-   forme des mêmes composants (ELS-79, ADR-0016). Habillage du prototype
+   1024 px, l'ordinateur a d'autres composants (la carte et la colonne
+   passeport de la refonte Atlas, ELS-97, ADR-0026), stylés par les blocs
+   « Page des lieux sur ordinateur » et « Coquille Atlas », en fin de
+   fichier, avec les jetons d'atlas-tokens.css (ELS-96). Habillage du prototype
    en pixel art de Gabriel (ELS-78, ADR-0015) : fond crème, bleus du
    prototype, cartes blanches arrondies, boutons en pilule, lueurs. Les
    contrastes de chaque couleur sont dans
@@ -1571,17 +1573,17 @@ html:has(.entry--leaving) {
    Coquille Atlas de l'ordinateur (ELS-97, refonte Atlas)
    La carte à gauche, la colonne passeport à droite (AtlasShell.jsx,
    PassportColumn.jsx). Ces éléments n'existent qu'au-delà de 64rem de large
-   (useDesktop, Layout.jsx) : pas besoin de requête média. Couleurs : les
-   jetons d'ELS-96 (--papier, --encre…), avec une valeur de secours tant
-   qu'ELS-96 n'est pas fusionné.
+   (useDesktop, Layout.jsx) : pas besoin de requête média. Couleurs et
+   polices : seulement les jetons d'ELS-96 (atlas-tokens.css).
    ========================================================================== */
 
 /* Deux zones côte à côte, sur toute la hauteur de la fenêtre. */
 .atlas {
   display: flex;
   min-height: 100dvh;
-  background: var(--papier, #eef2f4);
-  color: var(--encre, #10343f);
+  background: var(--papier);
+  color: var(--encre);
+  font-family: var(--police-texte);
 }
 
 /* La carte prend toute la place que la colonne laisse. */
@@ -1593,6 +1595,7 @@ html:has(.entry--leaving) {
 
 .places-desktop__brand {
   margin: 0;
+  font-family: var(--police-titre);
   font-size: 30px;
   font-weight: 800;
   line-height: 1.2;
@@ -1608,16 +1611,16 @@ html:has(.entry--leaving) {
   flex: 0 0 clamp(320px, 28vw, 420px);
   flex-direction: column;
   height: 100dvh;
-  background: var(--encre, #10343f);
-  color: var(--page-passeport, #f2f6f7);
+  background: var(--encre);
+  color: var(--page-passeport);
 }
 
-/* Sur le fond encre, le contour du focus est bleu ciel : le bleu foncé
-   commun ne se verrait pas assez (contraste d'au moins 3:1). */
-.passport-column__header :focus-visible,
-.passport-mini :focus-visible {
-  outline: 2px solid var(--tampon-ciel, #9fd0dc);
-  outline-offset: 2px;
+/* Sur le fond encre, le contour du focus (règle commune, ELS-96) est bleu
+   ciel : le bleu foncé commun ne se verrait pas assez (contraste d'au
+   moins 3:1). */
+.passport-column__header,
+.passport-mini {
+  --focus-couleur: var(--tampon-ciel);
 }
 
 .passport-column__header {
@@ -1630,6 +1633,7 @@ html:has(.entry--leaving) {
 
 .passport-column__title {
   margin: 0;
+  font-family: var(--police-titre);
   font-size: 20px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -1642,9 +1646,9 @@ html:has(.entry--leaving) {
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--bordure-colonne, #2d5764);
+  border: 1px solid var(--bordure-colonne);
   border-radius: 50%;
-  color: var(--page-passeport, #f2f6f7);
+  color: var(--page-passeport);
   font-weight: 600;
   text-decoration: none;
 }
@@ -1660,8 +1664,8 @@ html:has(.entry--leaving) {
   padding: 20px;
   overflow-y: auto;
   border-radius: 16px;
-  background: var(--page-passeport, #f2f6f7);
-  color: var(--encre, #10343f);
+  background: var(--page-passeport);
+  color: var(--encre);
 }
 
 /* La vue reçoit le focus du lien d'évitement par le code (tabIndex -1) :
@@ -1702,7 +1706,8 @@ html:has(.entry--leaving) {
 
 .listen-view__city {
   margin: 0;
-  font-size: 40px;
+  font-family: var(--police-titre);
+  font-size: 44px;
   font-weight: 800;
   line-height: 1;
   overflow-wrap: anywhere;
@@ -1710,7 +1715,7 @@ html:has(.entry--leaving) {
 
 .listen-view__country {
   margin: 4px 0 0;
-  color: var(--encre-claire, #4e6a73);
+  color: var(--encre-claire);
   font-size: 14px;
 }
 
@@ -1734,8 +1739,8 @@ html:has(.entry--leaving) {
   height: 52px;
   border: 0;
   border-radius: 50%;
-  background: var(--encre, #10343f);
-  color: var(--page-passeport, #f2f6f7);
+  background: var(--encre);
+  color: var(--page-passeport);
   cursor: pointer;
 }
 
@@ -1745,16 +1750,16 @@ html:has(.entry--leaving) {
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--trait, #c9d5da);
+  border: 1px solid var(--trait);
   border-radius: 50%;
   background: none;
-  color: var(--encre, #10343f);
+  color: var(--encre);
   cursor: pointer;
 }
 
 .listen-view__state {
   margin: 0;
-  color: var(--encre-claire, #4e6a73);
+  color: var(--encre-claire);
   font-size: 14px;
 }
 
@@ -1768,7 +1773,7 @@ html:has(.entry--leaving) {
   align-items: center;
   gap: 12px;
   padding: 12px 26px 18px;
-  border-top: 1px solid var(--bordure-colonne, #2d5764);
+  border-top: 1px solid var(--bordure-colonne);
 }
 
 .passport-mini__toggle {
@@ -1779,8 +1784,8 @@ html:has(.entry--leaving) {
   height: 44px;
   border: 0;
   border-radius: 50%;
-  background: var(--tampon-rose, #ff8fb3);
-  color: var(--encre, #10343f);
+  background: var(--tampon-rose);
+  color: var(--encre);
   cursor: pointer;
 }
 
@@ -1801,7 +1806,7 @@ html:has(.entry--leaving) {
 
 .passport-mini__station {
   overflow: hidden;
-  color: var(--texte-colonne-2, #bfd3d9);
+  color: var(--texte-colonne-2);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;

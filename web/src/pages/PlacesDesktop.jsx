@@ -364,8 +364,10 @@ export function PlacesDesktop({ status, places, error, retry }) {
   return (
     <div className="places-desktop">
       {/* Le nom d'Elsewhere, en haut à gauche de la carte, comme sur la
-          maquette Atlas : il n'y a plus de menu latéral pour le porter. */}
-      <h1 className="places-desktop__brand">Elsewhere</h1>
+          maquette Atlas. Une marque, pas un titre : le seul <h1> de la page
+          est celui de la vue de la colonne passeport, que le lien
+          d'évitement met au focus et que le lecteur d'écran annonce. */}
+      <p className="places-desktop__brand">Elsewhere</p>
       <PlacesMap places={loadedPlaces} selectedId={place?.id ?? null} onChoose={chooseFromMap} />
       <section className="place-picker" aria-labelledby="places-title">
         <h2 id="places-title">Lieux en direct</h2>

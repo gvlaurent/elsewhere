@@ -15,12 +15,13 @@
 // Fonction pure (sans React ni navigateur) : testée seule
 // (passport-views.test.js).
 
-// Les cinq vues, dans l'ordre du ticket.
-export const PASSPORT_VIEWS = ['listen', 'passport', 'moments', 'account', 'login']
-
 // Le premier segment de l'adresse → la vue. « /compte » dépend de la
 // connexion : voir viewForPath.
 const VIEW_BY_SEGMENT = {
+  // « / » : pour l'instant sans effet, car la route index (l'écran
+  // d'entrée, EntryRoute) est hors de Layout et donc de la colonne. Rangé
+  // dans Écoute d'avance : quand ELS-101 remplacera l'écran d'entrée, « / »
+  // ouvrira l'Écoute, comme le veut le ticket.
   '': 'listen',
   lieux: 'listen',
   lecteur: 'listen',

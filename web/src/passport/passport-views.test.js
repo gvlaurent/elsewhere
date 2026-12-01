@@ -1,13 +1,9 @@
 // Tests de la règle « adresse → vue du passeport » (ELS-97) : chaque
 // adresse existante ouvre une seule des cinq vues de la colonne.
 import { describe, expect, it } from 'vitest'
-import { PASSPORT_VIEWS, viewForPath } from './passport-views.js'
+import { viewForPath } from './passport-views.js'
 
 describe('Vues du passeport : quelle vue pour quelle adresse', () => {
-  it('a cinq vues, dans l’ordre du ticket', () => {
-    expect(PASSPORT_VIEWS).toEqual(['listen', 'passport', 'moments', 'account', 'login'])
-  })
-
   it('/ et /lieux ouvrent la vue Écoute, comme les anciennes adresses qui y ramènent', () => {
     for (const path of ['/', '/lieux', '/lieux/', '/lieux/2', '/lecteur', '/themes', '/themes/jazz']) {
       expect(viewForPath(path, { isSignedIn: false })).toBe('listen')

@@ -93,6 +93,42 @@ describe('Ordinateur : la carte à gauche, une colonne passeport à droite', () 
     }
   })
 
+  it('un seul titre de niveau 1 dans la page : celui de la vue ; « Elsewhere » est une marque', async () => {
+    openDesktop('/passeport', CONNECTED)
+    const title = await within(column()).findByRole('heading', { level: 1, name: 'Passeport' })
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([title])
+    expect(within(map()).getByText('Elsewhere')).toBeInTheDocument()
+  })
+
+  it('la vue Écoute a aussi son titre de niveau 1, lu par le lecteur d’écran : « En écoute »', async () => {
+    openDesktop('/lieux')
+    const title = await within(column()).findByRole('heading', { level: 1, name: 'En écoute' })
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([title])
+  })
+
+  it('une adresse sans vue : la page introuvable dans la colonne, avec « Retour à l’écoute » et le mini-lecteur', async () => {
+    stubAudio()
+    stubMedia({ desktop: true, finePointer: true })
+    stubApi(API)
+    renderAppInBrowser('/lieux')
+    const user = userEvent.setup()
+    await listenToCoolFm(user)
+
+    // Une adresse inconnue, ouverte sans recharger : le son continue.
+    act(() => {
+      window.history.pushState({}, '', '/nulle-part')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+
+    expect(await within(column()).findByRole('heading', { level: 1, name: 'Page introuvable' })).toBeInTheDocument()
+    expect(within(column()).getByRole('link', { name: 'Retour à l’écoute' })).toHaveAttribute('href', '/lieux')
+    expect(within(column()).queryByRole('region', { name: 'En écoute' })).not.toBeInTheDocument()
+    const mini = within(column()).getByRole('region', { name: 'Mini-lecteur' })
+    expect(within(mini).getByRole('button', { name: 'Mettre en pause Cool FM' })).toBeInTheDocument()
+    // La carte reste là.
+    expect(within(map()).getByRole('combobox', { name: 'Lieu' })).toBeInTheDocument()
+  })
+
   it('sans radio, la vue Écoute invite à choisir une ville sur la carte', async () => {
     openDesktop('/lieux')
     const listen = await within(column()).findByRole('region', { name: 'En écoute' })

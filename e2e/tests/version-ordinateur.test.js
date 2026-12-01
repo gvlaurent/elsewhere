@@ -43,7 +43,10 @@ test('en grand écran : la carte à gauche, la colonne passeport à droite, de l
     await passEntryScreen(page);
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Bandeau de lecture' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 1, name: 'Elsewhere' })).toBeVisible();
+    // « Elsewhere » est une marque au-dessus de la carte, pas un titre : le
+    // seul <h1> est celui de la vue de la colonne.
+    await expect(page.getByRole('region', { name: 'Carte des lieux' }).getByText('Elsewhere', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(['En écoute']);
     await expect(listen).toContainText('Choisis une ville sur la carte pour l’écouter.');
   });
 

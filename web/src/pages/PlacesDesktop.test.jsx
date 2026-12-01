@@ -106,8 +106,10 @@ describe('Page des lieux sur ordinateur : la carte et ses points', () => {
     // La liste en cartes du téléphone n'est pas là.
     expect(screen.queryByRole('link', { name: /Dakar, Sénégal/ })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
-    // Le titre de la page reste « Elsewhere » pour un lecteur d'écran.
-    expect(screen.getByRole('heading', { level: 1, name: 'Elsewhere' })).toBeInTheDocument()
+    // « Elsewhere » est une marque, pas un titre : le seul <h1> de la page
+    // est celui de la vue de la colonne passeport (ELS-97).
+    expect(screen.getByText('Elsewhere')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Elsewhere' })).not.toBeInTheDocument()
   })
 
   it('les points sortent de l’ordre de tabulation : au clavier, le menu « Lieu » offre le même choix', async () => {

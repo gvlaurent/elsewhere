@@ -25,11 +25,7 @@ export function AccountPage() {
   // connecté serait renvoyé vers la connexion pendant une fraction de seconde.
   if (isLoading) return <p role="status">Chargement…</p>
   if (loadError) {
-    return (
-      <div>
-        <SessionLoadError title="Mon compte" />
-      </div>
-    )
+    return <SessionLoadError title="Mon compte" />
   }
   if (!user) return <Navigate to="/connexion" replace />
 
@@ -49,7 +45,7 @@ export function AccountPage() {
   }
 
   return (
-    <div>
+    <>
       <header className="screen-header">
         <h1>Mon compte</h1>
         <p className="lead">{user.email}</p>
@@ -71,6 +67,6 @@ export function AccountPage() {
           Se déconnecter
         </button>
       </section>
-    </div>
+    </>
   )
 }
