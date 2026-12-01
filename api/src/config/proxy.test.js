@@ -25,6 +25,14 @@ test('TRUST_PROXY_HOPS : un nombre de relais entre 0 et le plafond est lu en nom
   );
 });
 
+test('TRUST_PROXY_HOPS : plafond à 10, assez pour les 6 relais mesurés en ligne (ELS-102)', () => {
+  // Mesure du 1er décembre 2026 : 6 relais par le site statique (ADR-0025).
+  assert.equal(MAX_TRUST_PROXY_HOPS, 10);
+  assert.equal(readProxyConfig({ TRUST_PROXY_HOPS: '6' }).trustProxyHops, 6);
+  assert.equal(readProxyConfig({ TRUST_PROXY_HOPS: '10' }).trustProxyHops, 10);
+  assert.throws(() => readProxyConfig({ TRUST_PROXY_HOPS: '11' }), /TRUST_PROXY_HOPS : un nombre entier de relais, de 0 à 10/);
+});
+
 test('TRUST_PROXY_HOPS invalide : refusé avec un message qui nomme la variable', () => {
   // « true » est refusé exprès : c'est le réglage qui croit le client.
   for (const value of ['true', 'abc', '-1', '1.5', ' 1', '1e1', '0x1', String(MAX_TRUST_PROXY_HOPS + 1)]) {

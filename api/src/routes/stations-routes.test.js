@@ -241,17 +241,38 @@ test('le client ne peut pas contourner la limite en changeant de fausse adresse'
   assert.equal(calls.count, NOW_PLAYING_MAX_PER_MINUTE);
 });
 
-test('deux relais crus : l\'adresse est l\'avant-dernière entrée, écrite par le premier relais', async (t) => {
-  const { url } = await startRateLimitedApi(t, { TRUST_PROXY_HOPS: '2' });
+// Écrit l'en-tête X-Forwarded-For tel qu'il arrive à l'API derrière
+// `hops` relais : d'abord ce que le client a inventé, puis une entrée par
+// relais (le premier écrit l'adresse du visiteur, les suivants celle du
+// relais d'avant). Le dernier relais est la connexion elle-même (ici, le
+// client des tests). Reçoit les fausses entrées, l'adresse du visiteur,
+// le nombre de relais et un chiffre pour varier les adresses internes.
+// Renvoie le texte de l'en-tête.
+function chainThroughRelays(forged, visitor, hops, variant = 0) {
+  const relays = Array.from({ length: hops - 1 }, (_, i) => `10.0.${variant}.${i + 1}`);
+  return [...forged, visitor, ...relays].join(', ');
+}
 
-  // « client, relais 1 » : le relais 2 (ici, le client des tests) est la
-  // connexion elle-même.
-  const first = await askFrom(url, '198.51.100.1, 203.0.113.7, 10.0.0.5');
-  const second = await askFrom(url, '198.51.100.2, 203.0.113.7, 10.0.0.6');
-  const other = await askFrom(url, '203.0.113.8, 10.0.0.5');
+// 2 relais : le cas d'école d'ELS-93 ; 6 : le nombre mesuré en ligne, par
+// le site statique, le 1er décembre 2026 (ELS-102, ADR-0025).
+for (const hops of [2, 6]) {
+  test(`${hops} relais crus : l'adresse est celle écrite par le premier relais, les entrées du client sont ignorées`, async (t) => {
+    const { url } = await startRateLimitedApi(t, { TRUST_PROXY_HOPS: String(hops) });
 
-  assert.deepEqual([remaining(first), remaining(second), remaining(other)], [299, 298, 299]);
-});
+    // Le visiteur 203.0.113.7 écrit lui-même des entrées au début de
+    // l'en-tête, différentes à chaque demande, et en nombre variable.
+    const first = await askFrom(url, chainThroughRelays(['198.51.100.1'], '203.0.113.7', hops, 1));
+    const second = await askFrom(url, chainThroughRelays(['198.51.100.2', '198.51.100.3', '198.51.100.4'], '203.0.113.7', hops, 2));
+    const third = await askFrom(url, chainThroughRelays([], '203.0.113.7', hops, 3));
+    const other = await askFrom(url, chainThroughRelays([], '203.0.113.8', hops, 1));
+
+    // Un seul compteur pour 203.0.113.7, un autre pour 203.0.113.8.
+    assert.deepEqual(
+      [remaining(first), remaining(second), remaining(third), remaining(other)],
+      [299, 298, 297, 299],
+    );
+  });
+}
 
 test('par défaut, aucun relais n\'est cru : X-Forwarded-For est ignoré', async (t) => {
   // Valeur par défaut sûre : l'adresse est celle de la connexion, et deux
