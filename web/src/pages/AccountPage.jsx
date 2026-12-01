@@ -46,8 +46,9 @@ export function AccountPage() {
     if (isSending && !hasLoggedOut) return null
     // Sur ordinateur, juste après la déconnexion : la vue Écoute. Le
     // bouton cliqué disparaît : la colonne donne alors le focus à la zone
-    // de la vue (PassportColumn.jsx, règle commune à tout changement de vue). Sinon (téléphone, ou arrivée sans compte) :
-    // la connexion. state.from (ELS-106) : sur ordinateur, la vue
+    // de la vue (PassportColumn.jsx, règle commune à tout changement de
+    // vue, ELS-107). Sinon (téléphone, ou arrivée sans compte) : la
+    // connexion. state.from (ELS-106) : sur ordinateur, la vue
     // Connexion ramène ici après le succès ; le téléphone l'ignore.
     if (hasLoggedOut && isDesktop) return <Navigate to="/lieux" replace />
     return <Navigate to="/connexion" replace state={{ from: '/compte' }} />

@@ -3103,8 +3103,8 @@ html:has(.entry--leaving) {
    douze se voyaient, et la molette ne faisait pas défiler la rangée). La
    ligne du haut se replie : si les puces ne tiennent pas à côté de la
    recherche, elles prennent toute la largeur dessous, et y passent à la
-   ligne (deux rangées à 1024 et 1280 px, avec les thèmes actuels). À
-   1920 px, tout tient sur une ligne, comme avant. */
+   ligne : avec les douze puces actuelles, deux rangées à 1024, 1280 et
+   1440 px, une seule à 1920 px. */
 .places-desktop__bar {
   flex-wrap: wrap;
   row-gap: 8px;
