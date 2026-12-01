@@ -1,34 +1,35 @@
 // Rôle : vérifie l'outil des schémas jetables (start-database-for-tests.js)
-// sur ce qui compte pour la limite de 15 connexions de Supabase (ELS-94,
-// ADR-0024) : nombre de connexions borné et connu, pool toujours fermé, et
-// message clair quand la limite est atteinte malgré tout.
+// sur ce qui compte pour la limite de connexions de Supabase (ELS-94,
+// ADR-0024) : nombre de connexions borné et connu, chaque connexion dirigée
+// vers le schéma jetable ou refusée, pool toujours fermé, et message clair
+// quand la limite est atteinte malgré tout.
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   TEST_POOL_SIZE,
-  explainConnectionErrors,
   explainConnectionLimit,
+  prepareConnections,
   requiresDatabase,
   startTestDatabase,
 } from './start-database-for-tests.js';
-
-// Budget de connexions des tests de l'API pour une CI (calcul dans
-// l'ADR-0024) : 3 fichiers en parallèle × 1 connexion.
-const API_TESTS_CONNECTION_BUDGET = 3;
 
 // Une erreur du relais de Supabase, telle que pg la reçoit.
 const LIMIT_REACHED =
   '(EMAXCONNSESSION) max clients reached in session mode - max clients are limited to pool_size: 15';
 
-test('les tests de l’API ouvrent au plus 3 connexions à la fois', async () => {
+test('deux CI tiennent ensemble sous la limite de Supabase', async () => {
   const packageJson = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
-  // Sans --test-concurrency, node --test lance autant de fichiers que de
-  // cœurs moins un : 7 sur un ordinateur à 8 cœurs, d'où le réglage fixe.
+  // Seule source du nombre de fichiers lancés à la fois. Sans ce réglage,
+  // node --test en lance autant que de cœurs moins un : 7 sur 8 cœurs.
   const concurrency = Number(packageJson.scripts.test.match(/--test-concurrency=(\d+)/)?.[1]);
+  assert.ok(Number.isInteger(concurrency), 'npm test doit fixer --test-concurrency');
 
-  assert.equal(TEST_POOL_SIZE, 1);
-  assert.ok(concurrency * TEST_POOL_SIZE <= API_TESTS_CONNECTION_BUDGET, `${concurrency} fichiers × ${TEST_POOL_SIZE}`);
+  // Une CI : les fichiers de l'API × TEST_POOL_SIZE, plus 1 schéma jetable
+  // pour le bout en bout. Deux CI doivent rester sous les 15 connexions du
+  // relais de Supabase en mode session (fait extérieur, ADR-0024).
+  const oneCi = concurrency * TEST_POOL_SIZE + TEST_POOL_SIZE;
+  assert.ok(2 * oneCi < 15, `2 CI × ${oneCi} connexions`);
 });
 
 test('EMAXCONNSESSION devient une phrase qui accuse la limite de Supabase, pas le code', () => {
@@ -57,22 +58,75 @@ test('le pool d’un schéma jetable a une seule connexion, gardée jusqu’à l
   assert.equal(db.options.idleTimeoutMillis, 0);
 });
 
+// Fabrique un faux pool, pour tester prepareConnections sans base. Reçoit
+// ce que doit faire connect() (une fonction qui renvoie une promesse) ;
+// renvoie le faux pool, au format de pg (connect sans rappel = promesse).
+function fakePool(connect) {
+  return { connect };
+}
 
-test('une reconnexion refusée en plein test donne aussi le message clair', async () => {
-  // Faux pool : connect échoue comme le relais quand la limite est atteinte,
-  // dans ses deux formes (rappel, utilisé par pool.query ; promesse).
-  const fakePool = {
-    connect(callback) {
-      const error = new Error(LIMIT_REACHED);
-      if (callback) return callback(error);
-      return Promise.reject(error);
+// Fabrique une fausse connexion. Reçoit ce que doit faire query(sql) ;
+// renvoie la connexion, qui note ses requêtes et l'erreur reçue par release.
+function fakeClient(query = async () => {}) {
+  const client = {
+    queries: [],
+    releasedWith: 'pas rendue',
+    async query(sql) {
+      client.queries.push(sql);
+      return query(sql);
+    },
+    release(error) {
+      client.releasedWith = error;
     },
   };
-  const pool = explainConnectionErrors(fakePool);
+  return client;
+}
 
-  const viaCallback = await new Promise((resolve) => pool.connect((error) => resolve(error)));
-  assert.match(viaCallback.message, /limite de 15 connexions de Supabase/);
+// Appelle pool.connect comme le fait pool.query (avec un rappel). Reçoit le
+// pool ; renvoie une promesse de { error, client }.
+function connectWithCallback(pool) {
+  return new Promise((resolve) => pool.connect((error, client) => resolve({ error, client })));
+}
+
+test('une reconnexion refusée en plein test donne aussi le message clair', async () => {
+  // Le relais refuse la connexion, comme quand la limite est atteinte.
+  const pool = prepareConnections(
+    fakePool(() => Promise.reject(new Error(LIMIT_REACHED))),
+    'test_abc',
+  );
+
+  const { error } = await connectWithCallback(pool);
+  assert.match(error.message, /limite de 15 connexions de Supabase/);
   await assert.rejects(pool.connect(), /limite de 15 connexions de Supabase/);
+});
+
+test('chaque nouvelle connexion vise le schéma jetable, une seule fois', async () => {
+  const client = fakeClient();
+  const pool = prepareConnections(fakePool(async () => client), 'test_abc');
+
+  const first = await connectWithCallback(pool);
+  // La même connexion, reprise par la requête suivante : pas de second SET.
+  await pool.connect();
+
+  assert.equal(first.client, client);
+  assert.deepEqual(client.queries, ['SET search_path TO test_abc, public']);
+});
+
+test('si le schéma jetable ne peut être réglé, la connexion est refusée et détruite', async () => {
+  const setFailed = new Error('connexion coupée');
+  const client = fakeClient(() => Promise.reject(setFailed));
+  const pool = prepareConnections(fakePool(async () => client), 'test_abc');
+
+  // Par pool.query (rappel) : le test reçoit l'erreur, et aucune requête
+  // ne part sans schéma jetable, donc jamais vers les vraies tables.
+  const { error, client: given } = await connectWithCallback(pool);
+  assert.match(error.message, /schéma jetable test_abc/);
+  assert.equal(error.cause, setFailed);
+  assert.equal(given, undefined);
+  // release(erreur) : pg détruit la connexion au lieu de la rendre au pool.
+  assert.equal(client.releasedWith, setFailed);
+
+  await assert.rejects(pool.connect(), /schéma jetable test_abc/);
 });
 
 test('le pool est fermé même si l’effacement du schéma échoue', requiresDatabase, async () => {

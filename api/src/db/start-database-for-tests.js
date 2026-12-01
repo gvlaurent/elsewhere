@@ -1,5 +1,5 @@
 // Rôle : outil partagé par les tests qui touchent la base. N'est jamais
-// chargé par l'application. Chaque fichier de test obtient son propre
+// chargé par l'application. Chaque test obtient son propre
 // schéma PostgreSQL jetable (un espace de noms séparé, comme un dossier) :
 // les migrations y créent les 9 tables, le test y écrit ce qu'il veut, puis
 // le schéma est effacé. Les vraies tables de Supabase ne sont jamais touchées.
@@ -7,8 +7,9 @@
 //
 // Le relais de Supabase n'accepte que 15 connexions à la fois, partagées
 // entre les CI, l'API en ligne et les commandes à la main (ELS-94). Chaque
-// schéma jetable n'utilise donc qu'une connexion, et npm test ne lance que
-// 3 fichiers à la fois : 3 connexions au plus (calcul dans l'ADR-0024).
+// schéma jetable n'utilise donc qu'une connexion, et npm test borne le
+// nombre de fichiers lancés à la fois (--test-concurrency dans
+// package.json) : autant de connexions au plus (calcul dans l'ADR-0024).
 import { randomBytes } from 'node:crypto';
 import { createPool } from './pool.js';
 import { runMigrations } from './migrate.js';
@@ -45,18 +46,56 @@ export function explainConnectionLimit(error) {
   );
 }
 
-// Fait passer par explainConnectionLimit toute erreur d'ouverture de
-// connexion du pool. Reçoit le pool ; le modifie sur place et le renvoie.
-// Pourquoi toutes : pg ferme la connexion après chaque requête en erreur
-// (et les tests en provoquent exprès), puis en rouvre une à la requête
-// suivante. La limite peut donc frapper en plein test, pas seulement au début.
-// pool.query passe par pool.connect(callback) ; un test qui emprunte une
-// connexion lui-même (withTransaction) l'appelle sans callback (promesse).
-export function explainConnectionErrors(pool) {
+// Remplace pool.connect pour que chaque connexion soit sûre avant de
+// servir. Reçoit le pool et le nom du schéma jetable ; modifie le pool sur
+// place et le renvoie. Deux garanties :
+// - toute nouvelle connexion reçoit SET search_path vers le schéma jetable
+//   avant sa première requête ; si ce SET échoue, la connexion est détruite
+//   et l'erreur remonte au test, au lieu de laisser partir une requête qui
+//   viserait le schéma public, celui des vraies tables ;
+// - une connexion refusée par Supabase passe par explainConnectionLimit.
+// Pourquoi à chaque connexion et pas une fois : pg ferme la connexion après
+// chaque requête en erreur (et les tests en provoquent exprès), puis en
+// rouvre une à la requête suivante, en plein test.
+// Contournement : pg n'offre pas de crochet « préparer une connexion » qui
+// puisse la refuser (l'événement 'connect' ne peut rien bloquer). On
+// remplace donc pool.connect, par lequel passent pool.query (avec un rappel)
+// et withTransaction (sans rappel, promesse).
+export function prepareConnections(pool, schema) {
   const connect = pool.connect.bind(pool);
+  // WeakSet : les connexions déjà réglées, oubliées avec elles.
+  const ready = new WeakSet();
+
+  async function connectToSchema() {
+    let client;
+    try {
+      client = await connect();
+    } catch (error) {
+      throw explainConnectionLimit(error);
+    }
+    if (ready.has(client)) return client;
+    try {
+      // Le nom vient de startTestDatabase (lettres et chiffres) : le coller
+      // dans le SQL est sans danger.
+      await client.query(`SET search_path TO ${schema}, public`);
+    } catch (error) {
+      // release(error) : pg détruit la connexion au lieu de la rendre.
+      client.release(error);
+      throw new Error(`Connexion refusée : impossible de diriger les requêtes vers le schéma jetable ${schema}.`, {
+        cause: error,
+      });
+    }
+    ready.add(client);
+    return client;
+  }
+
   pool.connect = (callback) => {
-    if (!callback) return connect().catch((error) => Promise.reject(explainConnectionLimit(error)));
-    return connect((error, ...rest) => callback(error && explainConnectionLimit(error), ...rest));
+    if (!callback) return connectToSchema();
+    // Format de rappel de pg : (erreur, connexion, fonction pour la rendre).
+    connectToSchema().then(
+      (client) => callback(undefined, client, client.release),
+      (error) => callback(error),
+    );
   };
   return pool;
 }
@@ -72,15 +111,10 @@ export async function startTestDatabase(t) {
 
   // idleTimeoutMillis 0 : une connexion inactive n'est jamais refermée en
   // cours de test, donc jamais rouverte pour rien.
-  const pool = explainConnectionErrors(createPool({ max: TEST_POOL_SIZE, idleTimeoutMillis: 0 }));
-  // À chaque nouvelle connexion du pool, on règle le chemin de recherche :
+  // Chaque connexion règle son chemin de recherche (prepareConnections) :
   // une table écrite sans préfixe (« users ») sera cherchée et créée dans
   // le schéma jetable. 'public' reste derrière pour les fonctions communes.
-  // Asynchrone sans await : pg met les requêtes d'une connexion en file, donc
-  // ce SET passe forcément avant la première requête du test.
-  pool.on('connect', (client) => {
-    client.query(`SET search_path TO ${schema}, public`);
-  });
+  const pool = prepareConnections(createPool({ max: TEST_POOL_SIZE, idleTimeoutMillis: 0 }), schema);
 
   await pool.query(`CREATE SCHEMA ${schema}`);
 

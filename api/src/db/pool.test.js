@@ -34,6 +34,8 @@ test('une base distante est vérifiée avec le certificat fourni', () => {
 
 // Remplace DATABASE_URL par une base locale le temps d'un test (aucune
 // connexion n'est ouverte : pg ne se connecte qu'à la première requête).
+// Reçoit le contexte du test (t), où elle programme le retour de l'ancienne
+// valeur à la fin du test ; ne renvoie rien.
 function withLocalDatabaseUrl(t) {
   const previous = process.env.DATABASE_URL;
   process.env.DATABASE_URL = 'postgres://dev@localhost:5432/elsewhere';
