@@ -42,11 +42,12 @@ function openDesktop(path, overrides = {}) {
 const column = () => screen.getByRole('region', { name: 'Passeport' })
 const map = () => screen.getByRole('region', { name: 'Carte des lieux' })
 
-// Choisit Lagos et lance Cool FM avec « Écouter », puis le son arrive.
+// Lance Cool FM depuis la recherche au-dessus de la carte (ELS-99) : le nom
+// de la ville fait lire ses radios d'avance, puis le clic sur la radio la
+// lance pendant le geste. Puis le son arrive.
 async function listenToCoolFm(user) {
-  await user.selectOptions(await screen.findByRole('combobox', { name: 'Lieu' }), 'Nigeria — Lagos')
-  await within(screen.getByRole('combobox', { name: 'Radio' })).findByRole('option', { name: 'Cool FM' })
-  await user.click(screen.getByRole('button', { name: 'Écouter' }))
+  await user.type(await screen.findByRole('combobox', { name: 'Chercher une ville ou une radio' }), 'lagos')
+  await user.click(await screen.findByRole('option', { name: 'Cool FM — Lagos, Nigeria' }))
   fireEvent(theAudio(), new Event('playing'))
 }
 
@@ -85,7 +86,7 @@ describe('Ordinateur : la carte à gauche, une colonne passeport à droite', () 
       openDesktop(path, overrides ?? {})
       await vi.waitFor(() => expect(view()).toBeInTheDocument())
       // La carte reste là, quelle que soit la vue.
-      expect(await within(map()).findByRole('combobox', { name: 'Lieu' })).toBeInTheDocument()
+      expect(await within(map()).findByRole('combobox', { name: 'Chercher une ville ou une radio' })).toBeInTheDocument()
       if (path !== '/lieux') {
         expect(within(column()).queryByRole('region', { name: 'En écoute' })).not.toBeInTheDocument()
       }
@@ -132,7 +133,7 @@ describe('Ordinateur : la carte à gauche, une colonne passeport à droite', () 
     const mini = within(column()).getByRole('region', { name: 'Mini-lecteur' })
     expect(within(mini).getByRole('button', { name: 'Mettre en pause Cool FM' })).toBeInTheDocument()
     // La carte reste là.
-    expect(within(map()).getByRole('combobox', { name: 'Lieu' })).toBeInTheDocument()
+    expect(within(map()).getByRole('combobox', { name: 'Chercher une ville ou une radio' })).toBeInTheDocument()
   })
 
   it('sans radio, la vue Écoute invite à choisir une ville sur la carte', async () => {
@@ -256,7 +257,7 @@ describe('Ordinateur : la lecture ne s’arrête jamais', () => {
     expect(play).toHaveBeenCalledTimes(1)
   })
 
-  it('« Écouter » depuis une autre vue lance la radio et ouvre la vue Écoute', async () => {
+  it('une radio choisie dans la recherche depuis une autre vue la lance et ouvre la vue Écoute', async () => {
     const { play } = stubAudio()
     const user = userEvent.setup()
     openDesktop('/moments', CONNECTED)

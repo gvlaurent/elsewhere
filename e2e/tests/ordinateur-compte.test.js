@@ -37,13 +37,13 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
     await test.step('écouter une radio de Lagos dans la vue Écoute', async () => {
       await page.goto('/');
       await passEntryScreen(page);
-      // Lagos par le menu « Lieu », qui ne lance aucun son : depuis ELS-98,
-      // un clic sur la ville de la carte lancerait déjà une de ses radios.
-      await page.getByRole('combobox', { name: 'Lieu' }).selectOption({ label: 'Nigeria — Lagos' });
-      const radioMenu = page.getByRole('combobox', { name: 'Radio' });
-      const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
-      await radioMenu.selectOption(await groove.getAttribute('value'));
-      await page.getByRole('button', { name: 'Écouter' }).click();
+      // Lagos Groove par la recherche au-dessus de la carte (ELS-99), qui
+      // remplace les menus « Lieu », « Radio » et « Écouter » : « lagos »
+      // lit d'avance ses radios pendant la frappe, puis on choisit la radio
+      // dans les suggestions (le son part dans le clic).
+      await page.getByRole('combobox', { name: 'Chercher une ville ou une radio' }).fill('lagos');
+      await page.getByRole('listbox', { name: 'Suggestions' })
+        .getByRole('option', { name: 'Lagos Groove — Lagos, Nigeria' }).click();
       await expect(column.getByRole('region', { name: 'En écoute' })).toContainText('Lagos Groove');
     });
 

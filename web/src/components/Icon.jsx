@@ -23,6 +23,13 @@ const ICONS = {
     </>
   ),
   logout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4m-4-4h10" />,
+  // Une loupe (recherche au-dessus de la carte, ELS-99).
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5" />
+    </>
+  ),
   chevron: <path d="m9 6 6 6-6 6" />,
   // Une croix : vider le champ de recherche des lieux (ELS-92).
   close: <path d="M6 6l12 12M18 6 6 18" />,

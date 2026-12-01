@@ -12,6 +12,10 @@ import { savePendingMoment } from '../player/pending-moment.js'
 import { stampStyle } from '../passport/stamp-style.js'
 import { MEMBER, callsTo, flagOf, renderApp, stubApi, stubAudio, stubMedia } from '../test-utils.jsx'
 
+// Le point de Dakar sur la carte Atlas (ELS-98) : aria-pressed dit s'il
+// est la ville choisie.
+const dakarPoint = () => screen.getByRole('button', { name: 'Dakar, Sénégal, 1 radio' })
+
 const DAY = 24 * 60 * 60 * 1000
 const CONNECTED = { 'GET /auth/me': { status: 200, body: { user: MEMBER } } }
 
@@ -146,7 +150,8 @@ describe('Vue Passeport (ordinateur) : membre', () => {
     await user.click(await within(column()).findByRole('button', { name: 'Dakar, 30 nov., 22 h 05 : choisir sur la carte' }))
 
     expect(await within(column()).findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Lieu' })).toHaveDisplayValue('Sénégal — Dakar')
+    // La ville est choisie sur la carte (ELS-99 : plus de menu « Lieu »).
+    expect(dakarPoint()).toHaveAttribute('aria-pressed', 'true')
     expect(play).not.toHaveBeenCalled()
   })
 
@@ -235,7 +240,8 @@ describe('Vue Passeport (ordinateur) : visiteur sans compte', () => {
 
     await user.click(stamp)
     expect(await within(column()).findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Lieu' })).toHaveDisplayValue('Sénégal — Dakar')
+    // La ville est choisie sur la carte (ELS-99 : plus de menu « Lieu »).
+    expect(dakarPoint()).toHaveAttribute('aria-pressed', 'true')
     expect(play).not.toHaveBeenCalled()
   })
 })

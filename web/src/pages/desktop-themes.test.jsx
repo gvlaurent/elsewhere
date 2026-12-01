@@ -1,9 +1,9 @@
 // Tests d'ELS-87 (complément d'ELS-86, ADR-0021) : sur ordinateur, plus
 // de page Thèmes. L'onglet disparaît du menu de gauche, /themes et
-// /themes/:slug ramènent à /lieux (avec le thème choisi dans le filtre),
-// et un moment gardé avec un thème choisi enregistre ce thème. Sur
-// téléphone, rien ne change (ThemesPage.test.jsx et ThemePage.test.jsx
-// restent tels quels).
+// /themes/:slug ramènent à /lieux (avec le thème choisi dans le filtre :
+// depuis ELS-99, les puces de thèmes au-dessus de la carte), et un moment
+// gardé avec un thème choisi enregistre ce thème. Sur téléphone, rien ne
+// change (ThemesPage.test.jsx et ThemePage.test.jsx restent tels quels).
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -35,8 +35,12 @@ const API = {
   'GET /stations/22/now-playing': { status: 200, body: { stationId: 22, title: null, readAt: null } },
 }
 
-const themeMenu = () => screen.getByRole('combobox', { name: 'Thème' })
-const placeMenu = () => screen.getByRole('combobox', { name: 'Lieu' })
+// Les puces de thèmes au-dessus de la carte (ELS-99), et la puce active.
+const themeChips = () => screen.getByRole('group', { name: 'Thèmes' })
+const themeChip = (name) => within(themeChips()).getByRole('button', { name })
+const activeTheme = () => within(themeChips()).getByRole('button', { pressed: true }).textContent
+// Le champ de recherche, présent dès que la carte est là.
+const findSearch = () => screen.findByRole('combobox', { name: 'Chercher une ville ou une radio' })
 // La vue Écoute de la colonne passeport (ELS-97).
 const bar = () => screen.getByRole('region', { name: 'En écoute' })
 const navLinks = () =>
@@ -58,19 +62,22 @@ function sentMoment(fetchMock) {
   return JSON.parse(callsTo(fetchMock, 'POST', '/moments')[0][1].body)
 }
 
-// Choisit un thème (ou « Tous les thèmes ») dans le filtre, une fois la
-// liste des thèmes lue. Reçoit l'utilisateur simulé et le libellé.
-async function chooseTheme(user, label) {
-  await within(await screen.findByRole('combobox', { name: 'Thème' })).findByRole('option', { name: 'Jazz' })
-  await user.selectOptions(themeMenu(), label)
+// Choisit un thème (ou « Tout ») avec sa puce, une fois la liste des
+// thèmes lue. Reçoit l'utilisateur simulé et le nom de la puce.
+async function chooseTheme(user, name) {
+  await within(await screen.findByRole('group', { name: 'Thèmes' })).findByRole('button', { name: 'Jazz' })
+  await user.click(themeChip(name))
 }
 
-// Choisit Lagos puis lance la première radio du menu avec « Écouter ».
-async function listenInLagos(user) {
-  await vi.waitFor(() => expect(within(placeMenu()).getByRole('option', { name: 'Nigeria — Lagos' })).toBeInTheDocument())
-  await user.selectOptions(placeMenu(), 'Nigeria — Lagos')
-  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Écouter' })).toBeEnabled())
-  await user.click(screen.getByRole('button', { name: 'Écouter' }))
+// Lance la première radio de Lagos par un clic sur sa ville : le survol lit
+// ses radios d'avance (dans le thème choisi), puis le clic joue. Reçoit
+// l'utilisateur simulé, le faux fetch et le chemin du tableau attendu.
+async function listenInLagos(user, fetchMock, boardPath = '/places/2/stations') {
+  const lagos = await screen.findByRole('button', { name: /^Lagos, Nigeria/ })
+  await user.hover(lagos)
+  await vi.waitFor(() => expect(callsTo(fetchMock, 'GET', boardPath)).toHaveLength(1))
+  await act(async () => {})
+  fireEvent.click(lagos)
   fireEvent(theAudio(), new Event('playing'))
 }
 
@@ -81,7 +88,7 @@ afterEach(() => {
 describe('Ordinateur : plus de page Thèmes (ELS-87)', () => {
   it('plus d’onglet Thèmes sur ordinateur (plus d’onglets du tout, ELS-97), mais le téléphone le garde', async () => {
     openDesktop('/lieux')
-    await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })
+    await findSearch()
     expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).not.toBeInTheDocument()
     cleanup()
 
@@ -92,32 +99,32 @@ describe('Ordinateur : plus de page Thèmes (ELS-87)', () => {
     expect(navLinks()).toEqual(['Lieux', 'Thèmes', 'Passeport', 'Compte'])
   })
 
-  it('/themes ramène à la page Lieux, filtre sur « Tous les thèmes »', async () => {
+  it('/themes ramène à la page Lieux, filtre sur « Tout »', async () => {
     openDesktop('/themes')
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
-    await within(themeMenu()).findByRole('option', { name: 'Jazz' })
-    expect(themeMenu()).toHaveDisplayValue('Tous les thèmes')
+    expect(await findSearch()).toBeInTheDocument()
+    await within(themeChips()).findByRole('button', { name: 'Jazz' })
+    expect(activeTheme()).toBe('Tout')
     expect(document.querySelectorAll('a[href^="/themes"]')).toHaveLength(0)
   })
 
   it('/themes/jazz ramène à la page Lieux avec Jazz choisi dans le filtre', async () => {
     const fetchMock = openDesktop('/themes/jazz')
 
-    await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })
-    await vi.waitFor(() => expect(themeMenu()).toHaveDisplayValue('Jazz'))
+    await findSearch()
+    await vi.waitFor(() => expect(activeTheme()).toBe('Jazz'))
     await vi.waitFor(() => expect(callsTo(fetchMock, 'GET', '/places?theme=jazz')).toHaveLength(1))
     // La page du thème n'est jamais lue.
     expect(callsTo(fetchMock, 'GET', '/themes/jazz/stations')).toHaveLength(0)
   })
 
-  it('/themes/:slug d’un thème inconnu, mal formé ou trop long : « Tous les thèmes », sans page blanche', async () => {
+  it('/themes/:slug d’un thème inconnu, mal formé ou trop long : « Tout », sans page blanche', async () => {
     // 65 caractères : un de plus que la limite de themeSlugSchema (API).
     for (const path of ['/themes/polka', '/themes/..%2Fauth', `/themes/${'a'.repeat(65)}`]) {
       const fetchMock = openDesktop(path)
-      await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })
-      await within(themeMenu()).findByRole('option', { name: 'Jazz' })
-      expect(themeMenu()).toHaveDisplayValue('Tous les thèmes')
+      await findSearch()
+      await within(themeChips()).findByRole('button', { name: 'Jazz' })
+      expect(activeTheme()).toBe('Tout')
       expect(fetchMock.mock.calls.map(([url]) => url).filter((url) => url.includes('theme='))).toEqual([])
       cleanup()
     }
@@ -137,8 +144,8 @@ describe('Ordinateur : plus de page Thèmes (ELS-87)', () => {
 
     act(() => setMedia({ desktop: true }))
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
-    await vi.waitFor(() => expect(themeMenu()).toHaveDisplayValue('Jazz'))
+    expect(await findSearch()).toBeInTheDocument()
+    await vi.waitFor(() => expect(activeTheme()).toBe('Jazz'))
   })
 })
 
@@ -153,7 +160,7 @@ describe('Ordinateur : le moment gardé enregistre le thème du filtre (ELS-87)'
     const user = userEvent.setup()
     const fetchMock = openDesktop('/lieux', MEMBER_ROUTES)
     await chooseTheme(user, 'Jazz')
-    await listenInLagos(user)
+    await listenInLagos(user, fetchMock, '/places/2/stations?theme=jazz')
 
     await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
@@ -165,7 +172,7 @@ describe('Ordinateur : le moment gardé enregistre le thème du filtre (ELS-87)'
     stubAudio()
     const user = userEvent.setup()
     const fetchMock = openDesktop('/lieux', MEMBER_ROUTES)
-    await listenInLagos(user)
+    await listenInLagos(user, fetchMock)
 
     await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
@@ -178,30 +185,31 @@ describe('Ordinateur : le moment gardé enregistre le thème du filtre (ELS-87)'
     const user = userEvent.setup()
     const fetchMock = openDesktop('/lieux', MEMBER_ROUTES)
     await chooseTheme(user, 'Jazz')
-    await listenInLagos(user)
+    await listenInLagos(user, fetchMock, '/places/2/stations?theme=jazz')
 
     // Le filtre change après le lancement : la radio qui joue vient de Jazz.
-    await user.selectOptions(themeMenu(), 'Rock')
+    await user.click(themeChip('Rock'))
     await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
     await within(bar()).findByText('Moment tamponné : Cool FM, Lagos.')
     expect(sentMoment(fetchMock).themeSlug).toBe('jazz')
   })
 
-  it('« Surprends-moi » avec un thème : le moment garde aussi ce thème', async () => {
+  it('une radio choisie dans la recherche avec un thème : le moment garde aussi ce thème (ELS-99)', async () => {
     stubAudio()
     const user = userEvent.setup()
     const fetchMock = openDesktop('/lieux', MEMBER_ROUTES)
     await chooseTheme(user, 'Jazz')
-    const surprise = screen.getByRole('button', { name: 'Surprends-moi' })
-    await vi.waitFor(() => expect(callsTo(fetchMock, 'GET', '/places/random?theme=jazz')).toHaveLength(1))
-    await vi.waitFor(() => expect(surprise).not.toHaveAttribute('aria-disabled'))
+    // Le nom de la ville fait lire ses radios du thème d'avance.
+    await user.type(await findSearch(), 'lagos')
+    const cool = await screen.findByRole('option', { name: 'Cool FM — Lagos, Nigeria' })
 
-    fireEvent.click(surprise)
+    fireEvent.click(cool)
     fireEvent(theAudio(), new Event('playing'))
     await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
     await within(bar()).findByText('Moment tamponné : Cool FM, Lagos.')
     expect(sentMoment(fetchMock).themeSlug).toBe('jazz')
+    expect(callsTo(fetchMock, 'GET', '/places/2/stations?theme=jazz')).toHaveLength(1)
   })
 })

@@ -31,8 +31,8 @@ export const CLUSTER_DISTANCE_PX = 12
 // - x, y : la place du point, en fraction de la largeur et de la hauteur
 //   (la ville elle-même, ou le milieu des villes d'un groupe) ;
 // - places : les villes du point, dans l'ordre reçu.
-// Une ville sans position, ou hors de la carte, n'a pas de point (elle reste
-// dans le menu « Lieu »).
+// Une ville sans position, ou hors de la carte, n'a pas de point (la
+// recherche au-dessus de la carte la trouve quand même, ELS-99).
 export function clusterPlaces(places, { width, height }) {
   const located = []
   for (const place of places) {

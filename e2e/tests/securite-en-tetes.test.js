@@ -127,16 +127,14 @@ const SCREENS = [
 // Lance Lagos Groove depuis la page des lieux et affiche le lecteur.
 // Reçoit la page et desktop : sur téléphone, par la liste des lieux, le
 // tableau du direct, puis le mini-lecteur qui mène à l'écran Lecteur ; sur
-// ordinateur (ELS-86), par le point de la carte, dont la place est posée
-// par le code (element.style), le menu « Radio » et « Écouter » : la vue
+// ordinateur, par la recherche au-dessus de la carte (ELS-99), dont la
+// carte pose la place des points par le code (element.style) : la vue
 // Écoute de la colonne passeport est le lecteur (ELS-97). Ne renvoie rien.
 async function listenToLagosGroove(page, desktop) {
   if (desktop) {
-    await page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' }).click();
-    const radioMenu = page.getByRole('combobox', { name: 'Radio' });
-    const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
-    await radioMenu.selectOption(await groove.getAttribute('value'));
-    await page.getByRole('button', { name: 'Écouter' }).click();
+    await page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' }).waitFor();
+    await page.getByRole('combobox', { name: 'Chercher une ville ou une radio' }).fill('lagos');
+    await page.getByRole('option', { name: 'Lagos Groove — Lagos, Nigeria' }).click();
   } else {
     await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
     await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
@@ -161,15 +159,14 @@ for (const screen of SCREENS) {
       await listenToLagosGroove(page, screen.desktop);
       // Le vrai son est arrivé : l'élément audio a envoyé « playing ».
       await expect(page.getByText('En direct', { exact: true })).toBeVisible();
-      // exact : sur ordinateur, le menu « Radio » écrit aussi le titre après
-      // le nom de la radio (« Lagos Groove — Burna Boy – Last Last »).
+      // exact : le titre seul, tel que le lecteur l'écrit.
       await expect(page.getByText('Burna Boy – Last Last', { exact: true })).toBeVisible();
       await page.goto('/themes');
       if (screen.desktop) {
-        // Sur ordinateur, /themes ramène à la page Lieux, où le filtre
-        // « Thème » remplace la liste (ELS-87).
+        // Sur ordinateur, /themes ramène à la page Lieux, où les puces de
+        // thèmes remplacent la liste (ELS-87, ELS-99).
         await expect(page).toHaveURL(/\/lieux$/);
-        await expect(page.getByRole('combobox', { name: 'Thème' }).locator('option', { hasText: 'Jazz' })).toHaveCount(1);
+        await expect(page.getByRole('group', { name: 'Thèmes' }).getByRole('button', { name: 'Jazz', exact: true })).toHaveCount(1);
       } else {
         await expect(page.getByRole('link', { name: 'Jazz · 2' })).toBeVisible();
       }
@@ -204,14 +201,9 @@ for (const screen of SCREENS) {
       await expect(antenna).toBeVisible();
       await expect.poll(() => antenna.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
       await passEntryScreen(page);
-      // Sur ordinateur, le dé de « Surprends-moi » est bien chargé lui aussi
-      // (ELS-80). La carte n'a plus d'image de mât depuis ELS-83 : ses points
-      // et leurs ondes sont dessinés en CSS.
-      if (screen.desktop) {
-        const dice = page.locator('img.pixel-dice');
-        await expect(dice).toHaveCount(1);
-        await expect.poll(() => dice.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
-      }
+      // Sur ordinateur, plus d'image propre à la carte : ses points sont
+      // dessinés en CSS (ELS-83), et le dé de « Surprends-moi » est parti
+      // avec le bouton (ELS-99).
 
       await listenToLagosGroove(page, screen.desktop);
       await expect(page.getByText('En direct', { exact: true })).toBeVisible();

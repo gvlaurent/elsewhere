@@ -203,11 +203,11 @@ describe('Écran des lieux : chercher un lieu (ELS-92)', () => {
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   })
 
-  it('sur ordinateur, rien ne change : pas de champ de recherche', async () => {
+  it('sur ordinateur, pas ce champ : la recherche au-dessus de la carte le remplace (ELS-99)', async () => {
     stubMedia({ desktop: true })
     stubApi({ 'GET /places': { status: 200, body: { places: ALL } } })
     renderApp('/lieux')
-    expect(await screen.findByRole('combobox', { name: 'Lieu' })).toBeInTheDocument()
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(await screen.findByRole('combobox', { name: 'Chercher une ville ou une radio' })).toBeInTheDocument()
+    expect(screen.queryByRole('searchbox', { name: 'Chercher un lieu' })).not.toBeInTheDocument()
   })
 })

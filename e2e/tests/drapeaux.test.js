@@ -8,8 +8,9 @@
 //   de son pays, chargé depuis /flags/<code>.svg, et jamais l'antenne ;
 // - le navigateur ne demande que les drapeaux proches de l'écran, pas les
 //   196 d'un coup ;
-// - sur ordinateur (1280 × 800), le drapeau du lieu choisi est devant le
-//   menu « Lieu », et la bulle d'un point montre le drapeau de son lieu ;
+// - sur ordinateur (1280 × 800), chaque suggestion de la recherche
+//   au-dessus de la carte (ELS-99) montre le drapeau de son pays, et la
+//   bulle d'un point montre le drapeau de son lieu ;
 // - un code sans drapeau garde l'antenne, sans image cassée.
 // Les captures d'écran sont jointes au rapport (docs/images/els-85-*).
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
@@ -92,24 +93,23 @@ test.describe('sur téléphone', () => {
 test.describe('sur ordinateur, en 1280 × 800', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-  test('le drapeau du lieu choisi est devant le menu « Lieu », et la bulle d’un point montre celui de son lieu', async ({ page }, testInfo) => {
+  test('chaque suggestion de la recherche montre son drapeau, et la bulle d’un point celui de son lieu', async ({ page }, testInfo) => {
     await stubAllPlaces(page);
     await page.goto('/');
     await passEntryScreen(page);
 
-    const placeMenu = page.getByRole('combobox', { name: 'Lieu' });
-    const menuFlag = page.locator('.place-picker__place img');
-    // Rien de choisi : la petite antenne.
-    await expect(menuFlag).toHaveClass(/pixel-antenna/);
-
-    await placeMenu.selectOption({ label: 'Japon — Tokyo' });
-    await expect(menuFlag).toHaveAttribute('src', '/flags/jp.svg');
-    await expectLoaded(menuFlag);
-    await placeMenu.selectOption({ label: 'Brésil — Brasilia' });
-    await expect(menuFlag).toHaveAttribute('src', '/flags/br.svg');
-    await expectLoaded(menuFlag);
-    // Le menu reste en texte : un <select> ne peut pas montrer d'image.
-    await expect(placeMenu.locator('img')).toHaveCount(0);
+    const search = page.getByRole('combobox', { name: 'Chercher une ville ou une radio' });
+    const suggestions = page.getByRole('listbox', { name: 'Suggestions' });
+    await search.fill('tokyo');
+    const tokyoFlag = suggestions.getByRole('option', { name: 'Tokyo, Japon' }).locator('img');
+    await expect(tokyoFlag).toHaveAttribute('src', '/flags/jp.svg');
+    await expectLoaded(tokyoFlag);
+    await search.fill('brasilia');
+    const brasiliaFlag = suggestions.getByRole('option', { name: 'Brasilia, Brésil' }).locator('img');
+    await expect(brasiliaFlag).toHaveAttribute('src', '/flags/br.svg');
+    await expectLoaded(brasiliaFlag);
+    await search.press('Escape');
+    await expect(suggestions).toHaveCount(0);
 
     // Survol d'un point d'Europe (Paris, seule ou dans un point groupé,
     // ELS-98) : un petit drapeau devant son nom.

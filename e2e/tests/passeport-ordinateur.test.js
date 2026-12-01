@@ -68,7 +68,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
       await test.step('un clic sur le tampon de Lagos : /lieux, Lagos choisi sur la carte, aucun son lancé', async () => {
         await column.getByRole('button', { name: /^Lagos, .* : choisir sur la carte$/ }).click();
         await expect(page).toHaveURL(/\/lieux$/);
-        await expect(page.getByRole('combobox', { name: 'Lieu' }).locator('option:checked')).toHaveText('Nigeria — Lagos');
+        // Lagos est la ville choisie sur la carte (ELS-99 : plus de menu « Lieu »).
+        await expect(page.getByRole('list', { name: 'Villes en direct sur la carte' })
+          .getByRole('button', { name: /^Lagos, Nigeria, / })).toHaveAttribute('aria-pressed', 'true');
         await expect(column.getByRole('region', { name: 'En écoute' })).toBeVisible();
         expect(await playedSources(page)).toEqual([]);
       });
@@ -93,8 +95,12 @@ test.describe('visiteur, en 1440 × 900', () => {
   test('sans compte, avec un moment en attente : son tampon, avec la date et l’heure sur place', async ({ page }, testInfo) => {
     const column = page.getByRole('region', { name: 'Passeport' });
     await page.goto('/lieux');
-    await page.getByRole('combobox', { name: 'Lieu' }).selectOption({ label: 'Nigeria — Lagos' });
-    await page.getByRole('button', { name: 'Écouter' }).click();
+    // Une radio de Lagos par la recherche au-dessus de la carte (ELS-99),
+    // qui remplace les menus « Lieu », « Radio » et « Écouter » : Eko
+    // Highlife, la première du tableau de Lagos, comme le menu « Radio ».
+    await page.getByRole('combobox', { name: 'Chercher une ville ou une radio' }).fill('lagos');
+    await page.getByRole('listbox', { name: 'Suggestions' })
+      .getByRole('option', { name: 'Eko Highlife — Lagos, Nigeria' }).click();
     await column.getByRole('button', { name: 'Tamponner ce moment' }).click();
     await column.getByRole('link', { name: 'Tout le passeport' }).click();
 

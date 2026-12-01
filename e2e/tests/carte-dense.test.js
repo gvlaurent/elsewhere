@@ -9,8 +9,8 @@
 //   l'autre : les villes plus proches forment un point groupé (ELS-98,
 //   ADR-0027) ;
 // - la page ne défile pas ;
-// - le menu « Lieu » liste tous les lieux, triés par pays ;
-// - choisir un lieu dans le menu le montre choisi sur la carte.
+// - choisir un lieu dans la recherche au-dessus de la carte (ELS-99) le
+//   montre choisi sur la carte.
 // Les captures d'écran sont jointes au rapport (docs/images/els-70-*).
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
 import { STARTING_PLACES } from '../../api/src/config/starting-places.js';
@@ -46,6 +46,12 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
         const station = { id: 1, name: 'Radio de test', streamUrl: 'https://flux.e2e.invalid/test', homepageUrl: null, title: null };
         return route.fulfill({ json: { place, stations: [station] } });
       });
+      // Choisir une ville dans la recherche lance sa radio simulée (ELS-99).
+      // Elle porte le numéro 1, celui d'une vraie radio de la base de test
+      // (Lagos Groove) : sans cette coupure, le lecteur demanderait son
+      // titre, l'API le relèverait, et parcours-principal.test.js, qui
+      // attend « Titre non transmis par la radio », échouerait.
+      await page.route('**/api/stations/*/now-playing', (route) => route.abort());
       await page.goto('/');
       await passEntryScreen(page);
 
@@ -77,18 +83,12 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
       const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
       expect(overflow).toBeLessThanOrEqual(0);
 
-      // Le menu liste tous les lieux, le pays d'abord, dans l'ordre de l'API.
-      const placeMenu = page.getByRole('combobox', { name: 'Lieu' });
-      const options = await placeMenu.locator('option').allTextContents();
-      expect(options).toHaveLength(ALL_PLACES.length + 1);
-      expect(options.slice(1, 3)).toEqual(ALL_PLACES.slice(0, 2).map((place) => `${place.countryName} — ${place.name}`));
-
-      // Choisir Abuja dans le menu : elle est choisie sur la carte, avec
-      // son étiquette.
-      await placeMenu.selectOption({ label: 'Nigeria — Abuja' });
+      // Choisir Abuja dans la recherche au-dessus de la carte (ELS-99) :
+      // elle est choisie sur la carte, avec son étiquette, comme un clic.
+      await page.getByRole('combobox', { name: 'Chercher une ville ou une radio' }).fill('abuja');
+      await page.getByRole('option', { name: 'Abuja, Nigeria' }).click();
       await expect(page.locator('.map-point--selected .map-point__button')).toHaveAttribute('aria-label', /Abuja/);
       await expect(page.locator('.map-label')).toContainText('Abuja');
-      await expect(page.getByRole('combobox', { name: 'Radio' })).toHaveValue('1');
 
       // Survol d'un point d'Europe (Paris, seule ou dans un groupe) : son
       // info-bulle.

@@ -1,6 +1,6 @@
-// Rôle : le tirage au hasard lu d'avance, partagé par « Surprends-moi »
-// (sous la carte, PlacesDesktop.jsx, jusqu'à ELS-99) et « Ailleurs » (vue
-// Écoute, ListenView.jsx, ELS-100). Sorti de PlacesDesktop.jsx par ELS-100
+// Rôle : le tirage au hasard lu d'avance de « Ailleurs » (vue Écoute,
+// ListenView.jsx, ELS-100), qui remplace « Surprends-moi » (retiré de sous
+// la carte par ELS-99). Sorti de PlacesDesktop.jsx par ELS-100
 // pour ne pas être recopié.
 //
 // Pourquoi « d'avance » (règle Safari, ELS-65) : Safari, sur Mac comme sur

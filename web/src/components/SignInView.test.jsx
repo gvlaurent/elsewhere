@@ -53,11 +53,12 @@ const map = () => screen.getByRole('region', { name: 'Carte des lieux' })
 const tabs = () => within(column()).getByRole('navigation', { name: 'Se connecter ou créer mon passeport' })
 const title = () => within(column()).findByRole('heading', { level: 1, name: 'Fais tamponner ton passeport' })
 
-// Choisit Lagos et lance Cool FM avec « Écouter », puis le son arrive.
+// Lance Cool FM depuis la recherche au-dessus de la carte (ELS-99), qui
+// remplace les menus « Lieu », « Radio » et « Écouter » : taper « lagos »,
+// puis choisir la radio dans les suggestions ; puis le son arrive.
 async function listenToCoolFm(user) {
-  await user.selectOptions(await screen.findByRole('combobox', { name: 'Lieu' }), 'Nigeria — Lagos')
-  await within(screen.getByRole('combobox', { name: 'Radio' })).findByRole('option', { name: 'Cool FM' })
-  await user.click(screen.getByRole('button', { name: 'Écouter' }))
+  await user.type(await screen.findByRole('combobox', { name: 'Chercher une ville ou une radio' }), 'lagos')
+  await user.click(await screen.findByRole('option', { name: 'Cool FM — Lagos, Nigeria' }))
   fireEvent(theAudio(), new Event('playing'))
 }
 
@@ -103,7 +104,7 @@ describe('Ordinateur : la vue Connexion dans la colonne, sans quitter la carte',
     expect(backLinks).toHaveLength(1)
     expect(backLinks[0]).toHaveAttribute('href', '/lieux')
     // Plus de page séparée : la carte reste à gauche, un seul titre de niveau 1.
-    expect(await within(map()).findByRole('combobox', { name: 'Lieu' })).toBeInTheDocument()
+    expect(await within(map()).findByRole('combobox', { name: 'Chercher une ville ou une radio' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 

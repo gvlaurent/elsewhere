@@ -5,7 +5,6 @@
 // - antenna.svg : la petite antenne et ses ondes, vignette neutre de la
 //   carte de la station (elle ne représente aucun lieu réel) ;
 // - wave-logo.svg : le logo en forme d'onde, à côté du nom Elsewhere ;
-// - dice.svg : le dé du bouton « Surprends-moi » (ELS-80) ;
 // - web/public/favicon.svg : l'icône de l'onglet du navigateur, le
 //   logo en onde sur un carré bleu nuit (ELS-84) ;
 // - ../atlas/land-dots.svg : le fond en pointillé de la carte Atlas de
@@ -90,26 +89,6 @@ const ANTENNA_LEFT_HALF = [
   '............',
   '..rrrrrrrrrr',
 ]
-
-// Le dé du bouton « Surprends-moi » (ELS-80), 12 × 12 pixels : contour et
-// points bleus (la face « 3 »), face blanche. Sa palette est la sienne.
-const DICE = {
-  palette: { B: '#126cc5', W: '#ffffff' },
-  rows: [
-    '.BBBBBBBBBB.',
-    'BWWWWWWWWWWB',
-    'BWBBWWWWWWWB',
-    'BWBBWWWWWWWB',
-    'BWWWWWWWWWWB',
-    'BWWWWBBWWWWB',
-    'BWWWWBBWWWWB',
-    'BWWWWWWWWWWB',
-    'BWWWWWWWBBWB',
-    'BWWWWWWWBBWB',
-    'BWWWWWWWWWWB',
-    '.BBBBBBBBBB.',
-  ],
-}
 
 // Hauteur, en pixels, de chaque barre du logo en forme d'onde (13 barres,
 // centrées verticalement sur 11 pixels de haut ; une hauteur impaire
@@ -400,7 +379,6 @@ async function main() {
   await writeFile(new URL('land-dots.svg', ATLAS_DIR), buildLandDots(polygons))
   await writeFile(new URL('antenna.svg', OUTPUT_DIR), buildSprite(mirrorRows(ANTENNA_LEFT_HALF)))
   await writeFile(new URL('wave-logo.svg', OUTPUT_DIR), buildWaveLogo())
-  await writeFile(new URL('dice.svg', OUTPUT_DIR), buildSprite(DICE.rows, DICE.palette))
   // L'icône de l'onglet va dans web/public/ : Vite la sert telle quelle à
   // l'adresse /favicon.svg, que déclare index.html.
   await writeFile(new URL('../../../public/favicon.svg', OUTPUT_DIR), buildFavicon())
