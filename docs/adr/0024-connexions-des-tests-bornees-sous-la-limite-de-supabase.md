@@ -1,6 +1,6 @@
 # ADR-0024 : les tests ouvrent au plus une connexion par fichier, trois fichiers à la fois
 
-Date : 1er décembre 2026 (ELS-94). Statut : accepté. Complète l'[ADR-0002](0002-tests-de-base-dans-un-schema-jetable.md) (tests dans un schéma jetable).
+Date : 1er décembre 2026 (ELS-94). Statut : accepté. Complète l'[ADR-0002](0002-tests-de-base-dans-un-schema-jetable.md) (tests dans un schéma jetable). Complété par l'[ADR-0028](0028-tests-de-l-api-un-a-la-fois-en-ci-et-ports-de-bout-en-bout-reglables.md) (ELS-117) : en CI, les travaux « API » passent désormais un à la fois, dans une file qui n'annule aucun run.
 
 ## Contexte
 
@@ -108,7 +108,7 @@ Le test `deux CI tiennent ensemble sous la limite de Supabase` (`api/src/db/star
 ## Options écartées
 
 - **Le relais en mode « transaction » (port 6543).** Il partage chaque connexion entre plusieurs clients, transaction par transaction : on pourrait ouvrir bien plus de connexions sans atteindre la limite. Mais il ne garde pas l'état d'une session : le `SET search_path` qui dirige chaque requête vers le schéma jetable ([ADR-0002](0002-tests-de-base-dans-un-schema-jetable.md)) peut ne plus valoir à la requête suivante, qui écrirait alors dans le schéma `public`, celui des vraies tables. Les requêtes préparées nommées n'y sont pas garanties non plus. Pour s'en servir, il faudrait préfixer chaque table par le schéma dans tout le SQL, ou ouvrir une transaction par test : un gros changement, un risque sur les vraies données, et des tests qui ne passeraient plus par le même mode que l'API en ligne. Une connexion par fichier suffit à tenir le budget : on l'écarte.
-- **Une seule CI à la fois** (`concurrency` commun à toutes les branches dans `ci.yml`). GitHub ne garde qu'une exécution en attente par groupe : une troisième annulerait la deuxième, qui peut être celle de `main`, et la mise en ligne ne partirait pas. Écarté.
+- **Une seule CI à la fois** (`concurrency` commun à toutes les branches dans `ci.yml`). GitHub ne garde qu'une exécution en attente par groupe : une troisième annulerait la deuxième, qui peut être celle de `main`, et la mise en ligne ne partirait pas. Écarté. (Repris par l'[ADR-0028](0028-tests-de-l-api-un-a-la-fois-en-ci-et-ports-de-bout-en-bout-reglables.md) sous une autre forme : la file porte sur le seul travail « API », avec l'option `queue: max` qui garde jusqu'à 100 travaux en attente sans en annuler.)
 - **Relancer automatiquement un test refusé.** Cela cacherait le problème au lieu de le borner. Écarté ; le bout en bout garde sa seule relance, pour la lenteur du réseau (ADR-0013).
 - **PostgreSQL dans la CI** (conteneur de service de GitHub Actions). Il supprimerait la limite pour les tests, mais l'[ADR-0002](0002-tests-de-base-dans-un-schema-jetable.md) a choisi une seule base, celle de Supabase, pour ne pas maintenir deux versions de PostgreSQL. À reconsidérer si le budget redevient trop juste.
 - **Deux connexions par fichier.** Inutile aujourd'hui (aucun test n'en a besoin), et cela doublerait le budget d'une CI (6 + 2 = 8, plus de la moitié de 15).
