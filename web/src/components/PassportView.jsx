@@ -30,7 +30,8 @@
 // pas d'historique des écoutes sans compte : le seul tampon possible est le
 // moment en attente (ELS-26, sessionStorage), avec l'heure sur place notée
 // au toucher si on la connaît, puis l'invitation « Crée ton passeport pour
-// les garder », vers la vue Connexion (/inscription). Le visiteur n'a ni
+// les garder », vers la vue Connexion (/inscription), qui ramène ici après
+// le succès (ELS-106). Le visiteur n'a ni
 // « Tout le passeport » ni compteurs : il n'a pas de passeport.
 //
 // Sur téléphone, /passeport garde son écran actuel (PassportPage.jsx) ;
@@ -280,7 +281,11 @@ function VisitorPassport({ places, placesReady, onSelect }) {
         )}
       </WeekStamps>
       <p className="passport-view__create">
-        <Link to="/inscription">Crée ton passeport pour les garder</Link>
+        {/* state.from (ELS-106) : après l'inscription, la vue Connexion
+            ramène ici, au Passeport, et non à l'Écoute par défaut. */}
+        <Link to="/inscription" state={{ from: '/passeport' }}>
+          Crée ton passeport pour les garder
+        </Link>
       </p>
     </>
   )

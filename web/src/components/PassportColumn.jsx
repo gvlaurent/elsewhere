@@ -11,9 +11,9 @@
 // changer de vue, c'est naviguer, sans recharger la page ni couper le son,
 // et le bouton retour du navigateur revient à la vue précédente. Pour
 // l'instant, les vues reprennent les écrans existants (PassportPage,
-// MomentsPage, AccountPage, LoginPage, RegisterPage) ; leur nouveau rendu
-// viendra avec ELS-103, 104 et 106 (la vue Écoute a le sien depuis
-// ELS-100, la vue Compte depuis ELS-105).
+// MomentsPage) ; leur nouveau rendu viendra avec ELS-103 et 104 (la vue
+// Écoute a le sien depuis ELS-100, la vue Compte depuis ELS-105, la vue
+// Connexion, SignInView, depuis ELS-106).
 //
 // « Garder ce moment » est fourni une seule fois, par KeepMomentProvider
 // (qui appelle useKeepMoment), et lu par la vue Écoute avec
@@ -35,7 +35,7 @@ import { PassportMiniPlayer } from './PassportMiniPlayer.jsx'
 // Reçoit mainRef, la référence de la zone de la vue (le lien d'évitement
 // de Layout.jsx lui donne le focus). Renvoie la colonne.
 export function PassportColumn({ mainRef }) {
-  const { pathname, state } = useLocation()
+  const { pathname, search, state } = useLocation()
   const { user, loadError } = useAuth()
   // Si l'API n'a pas pu dire qui est connecté (ELS-69), on mène au compte,
   // qui affiche le message et « Réessayer » : on ne renvoie pas un membre
@@ -43,6 +43,10 @@ export function PassportColumn({ mainRef }) {
   const isSignedIn = Boolean(user || loadError)
   const view = viewForPath(pathname, { isSignedIn })
   const isListening = view === 'listen'
+  // ELS-106 : la vue de départ, transmise à la connexion par le bouton
+  // rond pour y revenir après le succès. Déjà dans la vue Connexion, on
+  // garde celle d'avant (sinon on reviendrait à la connexion elle-même).
+  const from = view === 'login' ? state?.from : pathname + search
   // Les vues qui ont reçu leur rendu Atlas (passport-views.js) posent
   // elles-mêmes leurs pages claires sur le fond encre, avec leur propre
   // lien de retour : la colonne ne leur ajoute ni page claire ni « Retour
@@ -65,7 +69,7 @@ export function PassportColumn({ mainRef }) {
     <section className="passport-column" aria-label="Passeport">
       <header className="passport-column__header">
         <p className="passport-column__title">Passeport</p>
-        <AccountButton user={user} isSignedIn={isSignedIn} isCurrent={view === 'account'} />
+        <AccountButton user={user} isSignedIn={isSignedIn} isCurrent={view === 'account'} from={from} />
       </header>
       {/* tabIndex -1 : la vue peut recevoir le focus par le lien
           d'évitement, sans devenir une étape de la touche Tab. */}
@@ -76,6 +80,8 @@ export function PassportColumn({ mainRef }) {
         id="contenu"
         ref={mainRef}
         tabIndex={-1}
+        // Une classe par vue au rendu Atlas (--listen, --account, --login) :
+        // chaque vue y pose son rendu (ELS-100, ELS-105, ELS-106).
         className={isAtlasPage ? `passport-column__view passport-column__view--${view}` : 'passport-column__view'}
       >
         {!isAtlasPage && (
@@ -94,15 +100,17 @@ export function PassportColumn({ mainRef }) {
 }
 
 // Le bouton rond de l'en-tête. C'est un lien (il change d'adresse), dessiné
-// comme un bouton. Reçoit le membre connecté (ou null) et isSignedIn.
-// Reçoit aussi isCurrent : true quand la vue Compte est ouverte.
-// Renvoie le lien : vers le compte avec l'initiale de l'e-mail si l'on est
-// connecté, vers la connexion avec une silhouette sinon.
-function AccountButton({ user, isSignedIn, isCurrent }) {
+// comme un bouton. Reçoit le membre connecté (ou null) et isSignedIn ;
+// isCurrent : true quand la vue Compte est ouverte ; from : la vue de
+// départ (ELS-106). Renvoie le lien : vers le compte avec l'initiale de
+// l'e-mail si l'on est connecté, vers la connexion avec une silhouette
+// sinon, en lui disant d'où l'on vient.
+function AccountButton({ user, isSignedIn, isCurrent, from }) {
   const initial = user?.email?.charAt(0).toUpperCase()
   return (
     <Link
       to={isSignedIn ? '/compte' : '/connexion'}
+      state={isSignedIn ? undefined : { from }}
       className="passport-column__account"
       aria-label={isSignedIn ? 'Mon compte' : 'Me connecter'}
       // aria-current="page" dit au lecteur d'écran « page actuelle », et
