@@ -12,8 +12,9 @@ import { API_PORT, WEB_PORT, hasDatabase } from './support/environment.js';
 // réglés dans support/environment.js. Tout ce qui dépend des ports les lit
 // ici : l'adresse de base du navigateur, les deux serveurs et le relais /api
 // de Vite. L'API ne vérifie pas l'origine des requêtes (pas de CORS : même
-// adresse que l'interface, grâce au relais), rien d'autre à régler. Sans base, aucun
-// serveur n'est lancé, et chaque test se saute lui-même (support/fixtures.js).
+// adresse que l'interface, grâce au relais), rien d'autre à régler.
+// Sans base, aucun serveur n'est lancé, et chaque test se saute lui-même
+// (support/fixtures.js).
 
 export default defineConfig({
   testDir: './tests',
