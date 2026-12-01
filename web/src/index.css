@@ -3123,4 +3123,24 @@ html:has(.entry--leaving) {
   text-wrap: balance;
 }
 
+/* « Tout le passeport », en tête des tampons de la semaine : 18 px de haut
+   seulement dans la vue Passeport. Le rembourrage porte la zone cliquable
+   à 44 px, et la marge négative le compense : la mise en page ne bouge
+   pas. Sur une seule ligne (à 1024 px, il se coupait en deux). */
+.week-stamps__head a {
+  display: inline-block;
+  flex: none;
+  margin: -13px 0;
+  padding: 13px 0;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* Le champ de la recherche remplit toute la hauteur de sa pilule (44 px) :
+   un clic au-dessus ou au-dessous du texte y entre aussi. Fond
+   transparent : rien ne change à l'écran. */
+.atlas-search__input {
+  align-self: stretch;
+}
+
 /* --- fin ELS-107 */

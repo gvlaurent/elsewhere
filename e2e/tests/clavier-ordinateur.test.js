@@ -275,16 +275,15 @@ test.describe('ordinateur en 1280 × 800, au clavier seul', () => {
     });
 
     await test.step('une radio sans titre : « Titre non transmis par la radio » se lit dans la vue Écoute', async () => {
-      const lagos = page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' });
-      await lagos.focus();
-      await expect(async () => {
-        await page.keyboard.press('Enter');
-        expect(await playedSources(page)).not.toHaveLength(0);
-      }).toPass();
-      // Lagos : la radio choisie peut être l'une des trois ; on va sur Eko
-      // Highlife par la recherche, au clavier.
+      // Par la recherche, au clavier : « lagos » fait lire ses radios
+      // d'avance, puis « eko » propose Eko Highlife. Pas par la carte, qui
+      // tirerait une radio de Lagos au hasard, dont l'API garderait le titre
+      // (voir l'étape suivante).
       const search = page.getByRole('combobox', { name: 'Chercher une ville ou une radio' });
       await search.focus();
+      await page.keyboard.type('lagos');
+      await expect(page.getByRole('option', { name: 'Eko Highlife — Lagos, Nigeria' })).toBeVisible();
+      await search.fill('');
       await page.keyboard.type('eko');
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');
@@ -296,12 +295,19 @@ test.describe('ordinateur en 1280 × 800, au clavier seul', () => {
     });
 
     await test.step('un titre transmis se lit aussi', async () => {
+      // Lisboa Jazz, dont le titre se montre déjà dès l'ouverture (ELS-90) :
+      // l'API garde le titre relevé pendant l'écoute (ADR-0010), dans la
+      // base partagée par toute la série ; une autre radio fausserait
+      // parcours-principal.test.js, qui attend Lagos Groove sans titre.
       const search = page.getByRole('combobox', { name: 'Chercher une ville ou une radio' });
       await search.focus();
-      await page.keyboard.type('lagos groove');
+      await page.keyboard.type('lisbonne');
+      await expect(page.getByRole('option', { name: 'Lisboa Jazz — Lisbonne, Portugal' })).toBeVisible();
+      await search.fill('');
+      await page.keyboard.type('lisboa');
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');
-      await expect(listen).toContainText('Burna Boy – Last Last');
+      await expect(listen).toContainText('Miles Davis – So What');
     });
 
     await test.step('aucun bouton, lien ou champ sans nom, dans chaque vue', async () => {

@@ -21,6 +21,11 @@ test.describe('ordinateur en 1440 × 900 : chaque texte se lit', () => {
     test.setTimeout(120_000);
     const column = page.getByRole('region', { name: 'Passeport' });
     const measured = new Set();
+    // Aucun titre lu : l'API garde le titre relevé pendant l'écoute
+    // (ADR-0010) dans la base partagée par la série, et la radio jouée par
+    // la carte est tirée au hasard. Sans titre, la vue Écoute montre
+    // « Titre non transmis par la radio », mesurée aussi.
+    await page.route('**/api/stations/*/now-playing', (route) => route.abort());
     // Mesure une zone dans un état, et garde les couples pour le décompte.
     async function check(selector, label) {
       const pairs = await expectReadableText(page, selector, label);

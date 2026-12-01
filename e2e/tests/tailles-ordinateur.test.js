@@ -3,7 +3,8 @@
 // chacune : la page ne défile pas de côté, la carte et la colonne se
 // voient en entier, toutes les puces de thèmes se voient (depuis ELS-107,
 // elles passent à la ligne au lieu de défiler), le bouton de la couverture
-// n'est pas coupé, et le mini-lecteur reste visible hors de la vue Écoute.
+// n'est pas coupé, le mini-lecteur reste visible hors de la vue Écoute, et
+// chaque zone cliquable fait au moins 44 × 44 px.
 // Une capture par taille est jointe au rapport.
 import { test, expect } from '../support/fixtures.js';
 import { expectFullyInViewport, expectNoHorizontalScroll } from '../support/accessibilite.js';
@@ -68,6 +69,22 @@ for (const viewport of SIZES) {
         // La page elle-même ne défile pas : seule la colonne défile dedans.
         const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
         expect(overflow).toBeLessThanOrEqual(0);
+        // Zones cliquables d'au moins 44 × 44 px (règle de la refonte),
+        // sauf les points de la carte (24 px, exception « équivalent » de
+        // WCAG 2.5.8, ELS-98) et la case du consentement (son libellé est
+        // cliquable). Un champ compte avec sa pilule ou son cadre.
+        const small = await page.evaluate(() =>
+          [...document.querySelectorAll('.atlas a[href], .atlas button, .atlas input')]
+            .filter((element) => element.getClientRects().length > 0)
+            .filter((element) => !element.matches('.map-point__button, input[type="checkbox"]'))
+            .map((element) => {
+              const box = (element.closest('.atlas-search__field') ?? element).getBoundingClientRect();
+              const name = (element.getAttribute('aria-label') || element.textContent).trim();
+              return { name, width: Math.round(box.width), height: Math.round(box.height) };
+            })
+            .filter(({ width, height }) => width < 44 || height < 44),
+        );
+        expect(small, 'zones cliquables de moins de 44 px').toEqual([]);
         const capture = testInfo.outputPath(`els-107-mini-lecteur-${size}.png`);
         await page.screenshot({ path: capture });
         await testInfo.attach(`mini-lecteur ${size}`, { path: capture, contentType: 'image/png' });
