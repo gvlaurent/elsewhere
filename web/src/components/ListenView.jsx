@@ -99,8 +99,10 @@ export function ListenView() {
 // - rien tant que la session n'est pas connue (ou si l'API n'a pas pu la
 //   dire : la vue Compte montre ce message).
 function ListenWeekStamps() {
-  const { isLoading, loadError } = useAuth()
-  const { user, moments, status, error, retry, keptMoment } = useMemberMoments()
+  // Le membre vient de la session (useAuth) : la source de vérité sur
+  // « qui est connecté », même si la vue est montée ailleurs.
+  const { user, isLoading, loadError } = useAuth()
+  const { moments, status, error, retry, keptMoment } = useMemberMoments()
   const stampPlaces = useStampPlaces()
   const pending = usePendingMoment()
   // « Maintenant », lu une fois à l'ouverture de la vue, comme dans la vue

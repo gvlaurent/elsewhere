@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import { AuthProvider } from '../auth/AuthProvider.jsx'
+import { MemberMomentsProvider } from '../passport/MemberMomentsProvider.jsx'
 import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
 import { PlayerProvider } from '../player/PlayerProvider.jsx'
 import { useSharedKeepMoment } from '../player/keep-moment-context.js'
@@ -352,7 +353,9 @@ describe('Vue Écoute : prête pour un autre conteneur (tiroir d’ELS-110)', ()
         <AuthProvider>
           <PlayerProvider>
             <KeepMomentProvider>
-              <ListenView />
+              <MemberMomentsProvider>
+                <ListenView />
+              </MemberMomentsProvider>
             </KeepMomentProvider>
           </PlayerProvider>
         </AuthProvider>
@@ -518,9 +521,11 @@ describe('Vue Écoute (ELS-100) : « Moment tamponné », et le lieu tamponné p
         <AuthProvider>
           <PlayerProvider>
             <KeepMomentProvider>
-              <Start />
-              <ListenView />
-              <Probe />
+              <MemberMomentsProvider>
+                <Start />
+                <ListenView />
+                <Probe />
+              </MemberMomentsProvider>
             </KeepMomentProvider>
           </PlayerProvider>
         </AuthProvider>
@@ -605,6 +610,34 @@ describe('Vue Écoute (ELS-116) : les tampons de la semaine, membre', () => {
     // Cool FM joue toujours, dans la vue Écoute.
     expect(within(bar()).getByText('Cool FM')).toBeInTheDocument()
     expect(theAudio().src).toBe('https://flux.example/cool')
+  })
+
+  it('une grille longue (14 villes) : tous les tampons rendus, chacun un bouton nommé, sans mini-lecteur dans la vue Écoute', async () => {
+    // 14 villes, toutes sur la carte : chacune a un moment cette semaine.
+    const cities = Array.from({ length: 14 }, (_, index) => ({
+      id: 100 + index, name: `Ville ${index + 1}`, countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar',
+      latitude: 10 + index, longitude: -15 + index, stationCount: 1,
+    }))
+    stubAudio()
+    const user = userEvent.setup()
+    openDesktop('/lieux', {
+      ...MEMBER_STAMPS_API,
+      'GET /places': { status: 200, body: { places: [LAGOS, ...cities] } },
+      'GET /moments': {
+        status: 200,
+        body: { moments: cities.map((city, index) => keptMoment(index + 1, city, index * 0.4, '2026-11-30T10:00:00')) },
+      },
+    })
+    await listenToCoolFm(user)
+
+    expect(await within(bar()).findByRole('heading', { level: 2, name: 'Cette semaine, 14 villes' })).toBeInTheDocument()
+    const stamps = within(listenWeek()).getAllByRole('listitem')
+    expect(stamps).toHaveLength(14)
+    for (const [index, stamp] of stamps.entries()) {
+      expect(within(stamp).getByRole('button', { name: `Ville ${index + 1}, 30 nov., 10 h 00 : choisir sur la carte` })).toBeInTheDocument()
+    }
+    // Le lecteur est déjà en grand : pas de mini-lecteur qui couvrirait la grille.
+    expect(screen.queryByRole('region', { name: 'Mini-lecteur' })).not.toBeInTheDocument()
   })
 
   it('une ville qui n’est plus sur la carte : un tampon sans bouton, et aucune erreur', async () => {

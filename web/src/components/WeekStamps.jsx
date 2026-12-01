@@ -93,7 +93,7 @@ export function MemberWeekStamps({ stamps, allLink, places, placesReady, selectP
             return (
               <li key={stamp.key}>
                 <Stamp
-                  stampKey={stamp.key}
+                  styleKey={stamp.key}
                   name={stamp.placeName}
                   detail={formatMomentShortTime(stamp.localTime) ?? ''}
                   dateTime={stamp.localTime ?? undefined}
@@ -134,7 +134,7 @@ export function VisitorWeekStamps({ pending, withEmptyWeek, places, placesReady,
           <ul className="week-stamps__list">
             <li>
               <Stamp
-                stampKey={pendingStampKey(pending)}
+                styleKey={pendingStampKey(pending)}
                 name={pending.placeName ?? pending.stationName ?? 'Moment en attente'}
                 // La date et l'heure sur place au toucher, si on les connaît.
                 detail={time ?? undefined}

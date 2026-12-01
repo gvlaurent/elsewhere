@@ -4,23 +4,26 @@
 // pour servir aussi aux tampons de la semaine sous la vue Écoute : la
 // carte et la grille suivent ainsi le même mécanisme, écrit une fois.
 //
-// Une seule lecture pour les deux : MemberMomentsProvider.jsx appelle
-// useMemberMomentsReader une fois (il est posé dans KeepMomentProvider,
-// autour de la carte et de la colonne), et la carte comme la grille lisent
-// le résultat avec useMemberMoments. Sans cela, chaque tampon déclencherait
-// deux lectures identiques de GET /api/moments.
+// Une seule lecture pour tous : MemberMomentsProvider.jsx appelle
+// useMemberMomentsReader une fois (il est posé dans AtlasShell, sous
+// KeepMomentProvider, autour de la carte et de la colonne), et la carte, la
+// grille de la vue Écoute et la vue Passeport lisent le résultat
+// (useMemberMoments, useMemberMomentsData). Sans cela, chaque tampon, et
+// chaque ouverture de /passeport, déclencherait deux lectures identiques
+// de GET /api/moments.
 //
 // Le mécanisme : « Garder ce moment » est un état partagé par
 // KeepMomentProvider (posé dans AtlasShell, autour de la carte et de la
-// colonne). Quand il passe à « gardé » pour un nouveau moment, les moments
+// colonne), lu ici. Quand il passe à « gardé » pour un nouveau moment, les moments
 // sont relus, sans recharger la page. Pendant la relecture, la dernière
 // liste lue reste donnée : rien ne clignote. Pour l'affichage immédiat,
 // sans attendre la relecture, le crochet donne aussi le moment tout juste
 // gardé (keptMoment) ; la carte, elle, se sert de keptPlaceId.
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { getMoments } from '../api/moments-api.js'
 import { AuthContext } from '../auth/auth-context.js'
 import { useApiData } from '../hooks/use-api-data.js'
+import { useSessionExpired } from '../hooks/use-session-expired.js'
 import { KeepMomentContext } from '../player/keep-moment-context.js'
 
 // Lit les moments du membre, ou rien sans membre. Reçoit la clé de lecture
@@ -100,4 +103,41 @@ export function useMemberMomentsReader() {
     keptMoment: isKept ? keeping.moment : null,
     keptPlaceId: isKept ? (keeping.keptPlaceId ?? null) : null,
   }
+}
+
+// Les moments partagés pour un écran privé (la vue Passeport, sous la
+// garde MembersOnly), avec la même forme que useMemberData : { status,
+// data, error, retry }. Ne reçoit rien.
+// - status : 'success' dès qu'une liste est lue (même pendant une
+//   relecture : la dernière liste reste montrée), 'error' si la lecture a
+//   échoué sans liste, sinon 'loading' ;
+// - un 401 (session expirée) n'est pas montré comme une erreur : il est
+//   transmis à la garde MembersOnly, comme le fait useMemberData.
+// À l'ouverture de l'écran, si une liste est déjà là, elle est relue une
+// fois : un moment supprimé ou gardé ailleurs (détail d'un pays, autre
+// onglet) ne reste pas compté. Si la première lecture est en cours, on
+// l'attend : elle est déjà fraîche.
+export function useMemberMomentsData() {
+  const { moments, status, error, retry } = useMemberMoments()
+  const onSessionExpired = useSessionExpired()
+  // L'état à l'ouverture, lu une seule fois.
+  const [statusAtOpen] = useState(status)
+  const hasList = moments !== null
+  const isExpired = !hasList && status === 'error' && error?.status === 401
+
+  // Relire une fois à l'ouverture, après l'affichage (d'où l'effet) :
+  // relancer une lecture change un état du fournisseur.
+  useEffect(() => {
+    if (statusAtOpen === 'success') retry()
+  }, [statusAtOpen, retry])
+
+  // Prévenir la garde change son état : dans un effet, jamais pendant le
+  // calcul de l'écran (même règle que useMemberData).
+  useEffect(() => {
+    if (isExpired) onSessionExpired()
+  }, [isExpired, onSessionExpired])
+
+  if (hasList) return { status: 'success', data: moments, error: null, retry }
+  if (status === 'error' && !isExpired) return { status: 'error', data: null, error, retry }
+  return { status: 'loading', data: null, error: null, retry }
 }

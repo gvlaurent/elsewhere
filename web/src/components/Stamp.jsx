@@ -7,7 +7,7 @@
 //
 // Le dessin (cercle ou rectangle, trait plein ou pointillé, rose, ciel ou
 // ocre, penché de −5° à +5°) n'est jamais tiré au hasard : il est calculé
-// à partir de stampKey par stampStyle (passport/stamp-style.js). Une ville
+// à partir de styleKey par stampStyle (passport/stamp-style.js). Une ville
 // garde donc le même tampon d'une visite à l'autre.
 //
 // Couleurs et polices : seulement les jetons d'ELS-96, dans index.css
@@ -20,7 +20,7 @@ import { PixelFlag } from './PixelArt.jsx'
 const DEFAULT_ACTION = 'choisir'
 
 // Reçoit :
-// - stampKey : la clé stable du dessin (« SN:Dakar ») ;
+// - styleKey : la clé stable du dessin (« SN:Dakar ») ;
 // - name : le nom de la ville, écrit tel quel (le CSS le met en
 //   majuscules : le lecteur d'écran lit le vrai nom) ;
 // - detail : le texte en petit (« 30 nov., 22 h 05 », « En attente ») ;
@@ -37,8 +37,8 @@ const DEFAULT_ACTION = 'choisir'
 //   ajouté au nom du bouton pour le lecteur d'écran ; « choisir » par
 //   défaut, pour que le nom ne dise jamais « undefined ».
 // Renvoie le tampon.
-export function Stamp({ stampKey, name, detail, dateTime, countryCode, note, onSelect, actionLabel = DEFAULT_ACTION }) {
-  const { shape, line, color, angle } = stampStyle(stampKey)
+export function Stamp({ styleKey, name, detail, dateTime, countryCode, note, onSelect, actionLabel = DEFAULT_ACTION }) {
+  const { shape, line, color, angle } = stampStyle(styleKey)
   const className = `stamp stamp--${shape} stamp--${line} stamp--${color}`
   // Une variable CSS, lue par « transform: rotate(var(--stamp-angle)) ».
   const style = { '--stamp-angle': `${angle}deg` }

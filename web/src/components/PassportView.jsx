@@ -12,7 +12,8 @@
 //   3 pays traversés                3 moments gardés   ← pied
 //
 // D'où viennent les données (aucune nouvelle route ni table) :
-// - les tampons : GET /api/moments, réduits aux 7 derniers jours et à une
+// - les tampons : GET /api/moments, lu une seule fois pour la carte et la
+//   colonne (MemberMomentsProvider, ELS-116), réduits aux 7 derniers jours et à une
 //   ville chacun par weekStamps (passport/week-stamps.js) ;
 // - « Tout le passeport » et « N pays traversés » : GET /api/passport (le
 //   passeport par pays d'ELS-20) ;
@@ -35,11 +36,11 @@
 // ELS-113 posera les vues dans le tiroir.
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { getMoments } from '../api/moments-api.js'
 import { getPassport } from '../api/passport-api.js'
 import { useAuth } from '../auth/auth-context.js'
 import { useMemberData } from '../hooks/use-member-data.js'
 import { formatCountryCount, formatKeptCount, formatMomentCount } from '../pages/passport-text.js'
+import { useMemberMomentsData } from '../passport/use-member-moments.js'
 import { usePendingMoment, useStampPlaces } from '../passport/use-week-stamps.js'
 import { weekStamps } from '../passport/week-stamps.js'
 import { formatMomentLocalDate } from '../time/moment-time.js'
@@ -86,7 +87,9 @@ export function PassportView() {
 // useStampPlaces). Renvoie le titre, puis le chargement, l'erreur, ou les
 // tampons, tous les pays et les compteurs.
 function MemberPassport({ stampPlaces }) {
-  const moments = useMemberData(getMoments)
+  // Les moments partagés avec la carte et la vue Écoute (une seule lecture
+  // de GET /api/moments, ELS-116), relus à l'ouverture de la vue.
+  const moments = useMemberMomentsData()
   const passport = useMemberData(getPassport)
   // « Maintenant », lu une fois à l'ouverture de la vue : la semaine ne
   // glisse pas pendant qu'on la regarde.
