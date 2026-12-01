@@ -6,6 +6,7 @@
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { parse } from 'yaml';
 import {
   TEST_POOL_SIZE,
   explainConnectionLimit,
@@ -30,6 +31,26 @@ test('deux CI tiennent ensemble sous la limite de Supabase', async () => {
   // relais de Supabase en mode session (fait extérieur, ADR-0024).
   const oneCi = concurrency * TEST_POOL_SIZE + TEST_POOL_SIZE;
   assert.ok(2 * oneCi < 15, `2 CI × ${oneCi} connexions`);
+});
+
+test('les travaux API de toutes les CI passent un à la fois, sans en annuler aucun', async () => {
+  // Le fichier de la CI, à la racine du dépôt : seule source de ce réglage
+  // (ELS-117, ADR-0028).
+  const workflow = parse(await readFile(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8'));
+  const { api, web, e2e } = workflow.jobs;
+
+  // Un seul groupe pour tout le dépôt : un nom fixe, sans ${{ github.ref }},
+  // sinon chaque branche aurait sa propre file et deux CI se croiseraient.
+  assert.equal(typeof api.concurrency?.group, 'string');
+  assert.doesNotMatch(api.concurrency.group, /\$\{\{/);
+  // Le travail en cours n'est jamais annulé par celui qui arrive…
+  assert.equal(api.concurrency['cancel-in-progress'], false);
+  // … et la file garde jusqu'à 100 travaux en attente, au lieu d'un seul.
+  assert.equal(api.concurrency.queue, 'max');
+
+  // L'interface et le bout en bout restent en parallèle.
+  assert.equal(web.concurrency, undefined);
+  assert.equal(e2e.concurrency, undefined);
 });
 
 test('EMAXCONNSESSION devient une phrase qui accuse la limite de Supabase, pas le code', () => {

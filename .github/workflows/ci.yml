@@ -20,7 +20,8 @@ permissions:
   contents: read
 
 # Deux pushes rapprochés sur la même branche : le premier contrôle, devenu
-# inutile, est annulé.
+# inutile, est annulé, y compris son travail « API » s'il attendait encore
+# son tour (voir la file api-supabase plus bas).
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -29,6 +30,18 @@ jobs:
   api:
     name: API (lint et tests)
     runs-on: ubuntu-latest
+    # Un seul travail « API » à la fois dans tout le dépôt (ELS-117,
+    # ADR-0028) : ses tests prennent 3 des 15 connexions du relais de
+    # Supabase, et plusieurs en même temps les faisaient échouer
+    # (EMAXCONNSESSION) ou ramer. Nom fixe, sans la branche : toutes les CI
+    # partagent la même file. Les autres travaux restent en parallèle.
+    concurrency:
+      group: api-supabase
+      # Le travail en cours finit toujours ; celui qui arrive attend.
+      cancel-in-progress: false
+      # Jusqu'à 100 travaux en attente, servis dans l'ordre d'arrivée. Sans
+      # cette ligne, GitHub n'en garde qu'un et annule le plus ancien.
+      queue: max
     defaults:
       run:
         working-directory: api
