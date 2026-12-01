@@ -2,10 +2,12 @@
 // sur ce qui compte pour la limite de connexions de Supabase (ELS-94,
 // ADR-0024) : nombre de connexions borné et connu, chaque connexion dirigée
 // vers le schéma jetable ou refusée, pool toujours fermé, et message clair
-// quand la limite est atteinte malgré tout.
+// quand la limite est atteinte malgré tout. Vérifie aussi que la CI teste
+// sur sa propre base PostgreSQL, jamais sur Supabase (ELS-117, ADR-0028).
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { parse } from 'yaml';
 import {
   TEST_POOL_SIZE,
   explainConnectionLimit,
@@ -18,18 +20,45 @@ import {
 const LIMIT_REACHED =
   '(EMAXCONNSESSION) max clients reached in session mode - max clients are limited to pool_size: 15';
 
-test('deux CI tiennent ensemble sous la limite de Supabase', async () => {
+test('deux séries lancées à la main tiennent ensemble sous la limite de Supabase', async () => {
   const packageJson = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   // Seule source du nombre de fichiers lancés à la fois. Sans ce réglage,
   // node --test en lance autant que de cœurs moins un : 7 sur 8 cœurs.
   const concurrency = Number(packageJson.scripts.test.match(/--test-concurrency=(\d+)/)?.[1]);
   assert.ok(Number.isInteger(concurrency), 'npm test doit fixer --test-concurrency');
 
-  // Une CI : les fichiers de l'API × TEST_POOL_SIZE, plus 1 schéma jetable
-  // pour le bout en bout. Deux CI doivent rester sous les 15 connexions du
+  // Une série : les fichiers de l'API × TEST_POOL_SIZE, plus 1 schéma
+  // jetable pour le bout en bout. Deux séries lancées à la main (la CI a sa
+  // propre base depuis ELS-117) doivent rester sous les 15 connexions du
   // relais de Supabase en mode session (fait extérieur, ADR-0024).
-  const oneCi = concurrency * TEST_POOL_SIZE + TEST_POOL_SIZE;
-  assert.ok(2 * oneCi < 15, `2 CI × ${oneCi} connexions`);
+  const seriesConnections = concurrency * TEST_POOL_SIZE + TEST_POOL_SIZE;
+  assert.ok(2 * seriesConnections < 15, `2 séries lancées à la main × ${seriesConnections} connexions`);
+});
+
+test('en CI, les tests de base tournent sur un PostgreSQL de la CI, jamais sur Supabase', async () => {
+  // Le fichier de la CI, à la racine du dépôt : seule source de ce réglage
+  // (ELS-117, ADR-0028).
+  const source = await readFile(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const { api, e2e } = parse(source).jobs;
+
+  for (const [name, job] of Object.entries({ api, e2e })) {
+    // Chaque travail lance sa propre base, dans la même version majeure
+    // que Supabase, et n'avance qu'une fois qu'elle répond (pg_isready).
+    const postgres = job.services?.postgres;
+    assert.match(String(postgres?.image), /^postgres:17\b/, `${name} : image postgres:17`);
+    assert.match(String(postgres.options), /--health-cmd\s+"?pg_isready/, `${name} : contrôle de santé`);
+
+    // L'étape npm test vise cette base locale : adresse localhost.
+    const testStep = job.steps.find((step) => step.run === 'npm test');
+    const databaseUrl = testStep?.env?.DATABASE_URL;
+    assert.equal(new URL(String(databaseUrl)).hostname, 'localhost', `${name} : DATABASE_URL vers localhost`);
+    // Le certificat ne sert qu'à Supabase : pour localhost, pool.js n'en veut pas.
+    assert.equal(testStep.env.DATABASE_CA_CERT, undefined, `${name} : pas de certificat`);
+  }
+
+  // Aucune CI ne reçoit plus l'adresse de Supabase : ni par ce secret, ni
+  // ailleurs dans le fichier.
+  assert.doesNotMatch(source, /secrets\.DATABASE_URL/);
 });
 
 test('EMAXCONNSESSION devient une phrase qui accuse la limite de Supabase, pas le code', () => {

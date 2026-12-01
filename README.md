@@ -100,7 +100,7 @@ flowchart LR
     W --- L25a["Player (ELS-25): one audio element,<br/>stream read directly, next station<br/>from the entry list, outage detection,<br/>lock-screen controls, keep a moment<br/>even without an account"]:::code
     T71b -- "reads now-playing titles" --> RS
     RC -- "copies stations<br/>(nightly sync later)" --> RB
-    E28a["End-to-end tests (ELS-28): Playwright<br/>drives Chromium on a phone screen<br/>and a desktop screen, API on a<br/>throwaway schema, security tests,<br/>HTML report published by CI"]:::code
+    E28a["End-to-end tests (ELS-28): Playwright<br/>drives Chromium on a phone screen<br/>and a desktop screen, API on a<br/>throwaway schema, security tests,<br/>HTML report published by CI;<br/>ports set by E2E_API_PORT and<br/>E2E_WEB_PORT; in CI, its own<br/>PostgreSQL, not Supabase (ELS-117)"]:::code
     E28a -. "drives, like a listener" .-> W
     E30a["Online check (ELS-30): npm run<br/>verifier:en-ligne, read-only, run by hand<br/>after each deploy: API, data, docs,<br/>headers from render.yaml, deep links"]:::code
     E30a -. "reads the live version" .-> W
@@ -178,7 +178,7 @@ cd web && npm install && npm run dev
 
 API documentation: <http://localhost:5173/api/docs/> (or <http://localhost:3000/api/docs/> straight from the API).
 
-Run the end-to-end tests (they need `api/.env` with `DATABASE_URL`; without it they are skipped). Playwright starts the API on a throwaway database schema and the built interface by itself, on ports 3100 and 4173:
+Run the end-to-end tests (they need `api/.env` with `DATABASE_URL`; without it they are skipped). Playwright starts the API on a throwaway database schema and the built interface by itself, on ports 3100 and 4173 (set `E2E_API_PORT` and `E2E_WEB_PORT` to run two series at once, see [`e2e/README.md`](e2e/README.md)):
 
 ```bash
 cd api && npm install && cd ../web && npm install && cd ../e2e && npm install
