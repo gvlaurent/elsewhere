@@ -1,9 +1,9 @@
 // Rôle : ouvre la connexion entre l'API et PostgreSQL (hébergé chez Supabase).
-// createPool() est appelée par le script de migration et par l'outil des
-// tests (start-database-for-tests.js), puis le sera par le démarrage du
-// serveur. Le pool créé n'est ensuite utilisé que par la couche d'accès aux
-// données (src/repositories/) : les routes, contrôleurs et services ne
-// parlent jamais directement à la base.
+// createPool() est appelée au démarrage du serveur (server.js), par le
+// script de migration, par la commande d'import des stations et par l'outil
+// des tests (start-database-for-tests.js). Le pool créé n'est ensuite
+// utilisé que par la couche d'accès aux données (src/repositories/) : les
+// routes, contrôleurs et services ne parlent jamais directement à la base.
 //
 // Un « pool » est une réserve de connexions ouvertes à l'avance : chaque
 // requête en emprunte une puis la rend, au lieu d'ouvrir une connexion
@@ -37,9 +37,13 @@ export function buildSslConfig(databaseUrl, caCertPath) {
 }
 
 // Crée un pool de connexions à partir des variables d'environnement.
-// Ne reçoit rien ; renvoie un pg.Pool prêt à servir (il ne se connecte
+// Reçoit, en option, des réglages de taille ({ max, idleTimeoutMillis }) :
+// seuls les tests s'en servent, pour rester sous la limite de 15 connexions
+// de Supabase (ADR-0024). Sans option (API en ligne, migrations, import),
+// pg garde ses réglages : 10 connexions au plus, refermées après 10 s
+// d'inactivité. Renvoie un pg.Pool prêt à servir (il ne se connecte
 // vraiment qu'à la première requête). Lève une erreur si DATABASE_URL manque.
-export function createPool() {
+export function createPool({ max, idleTimeoutMillis } = {}) {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error('DATABASE_URL manquante (voir api/.env.example)');
@@ -54,6 +58,9 @@ export function createPool() {
   const pool = new pg.Pool({
     connectionString: connectionUrl.toString(),
     ssl: buildSslConfig(databaseUrl, process.env.DATABASE_CA_CERT),
+    // Non fournis (undefined), pg applique ses valeurs par défaut.
+    max,
+    idleTimeoutMillis,
   });
 
   // Une connexion inactive peut être coupée par le réseau ou par Supabase.

@@ -22,4 +22,5 @@ Sans `DATABASE_URL`, ces tests sont **sautés** avec un message, et les autres t
 - Les migrations sont rejouées de zéro à chaque lancement : une migration cassée fait échouer les tests avant d'atteindre la vraie base.
 - Les tests de base demandent Internet et sont plus lents (quelques secondes).
 - Il faut se connecter en mode « session » de Supabase (port 5432) : le mode « transaction » (port 6543) ne garde pas le réglage `search_path` qui dirige les requêtes vers le schéma jetable.
+- Le mode « session » n'accepte que 15 connexions à la fois, partagées avec l'API en ligne et les autres CI : depuis ELS-94, chaque schéma jetable n'en utilise qu'une, et `npm test` lance 3 fichiers à la fois ([ADR-0024](0024-connexions-des-tests-bornees-sous-la-limite-de-supabase.md)).
 - L'intégration continue (ELS-14) devra recevoir `DATABASE_URL` et le certificat en secrets, ou bien sautera ces tests : à trancher dans ce ticket.
