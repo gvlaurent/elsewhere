@@ -423,7 +423,7 @@ describe('Vue Écoute (ELS-100) : la carte claire, « Ailleurs » et l’heure l
     expect(theAudio()).toHaveAttribute('src', 'https://flux.example/cool')
   })
 
-  it('« Ailleurs » quand le tirage n’a pas pu être lu : le clic le relit, sans lancer de son', async () => {
+  it('« Ailleurs » quand le tirage n’a pas pu être lu : « Réessayer le tirage » le relit, sans lancer de son', async () => {
     const { play } = stubAudio()
     const user = userEvent.setup()
     let failing = true
@@ -432,15 +432,18 @@ describe('Vue Écoute (ELS-100) : la carte claire, « Ailleurs » et l’heure l
         failing ? { status: 500, body: { error: { message: 'Erreur du serveur', details: [] } } } : { status: 200, body: SEOUL_DRAW },
     })
     await listenToCoolFm(user)
-    const ailleurs = within(bar()).getByRole('button', { name: 'Ailleurs' })
-    expect(await within(bar()).findByText('Le tirage n’a pas pu être préparé.')).toBeInTheDocument()
+    // Comme « Surprends-moi » sous la carte : le bouton devient
+    // « Réessayer le tirage », et sa raison est lue avec lui.
+    const retry = await within(bar()).findByRole('button', { name: 'Réessayer le tirage' })
+    expect(retry).toHaveAccessibleDescription('Le tirage n’a pas pu être préparé.')
     const drawsBefore = callsTo(fetchMock, 'GET', '/places/random').length
 
     failing = false
-    await user.click(ailleurs)
+    await user.click(retry)
 
     expect(play).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(callsTo(fetchMock, 'GET', '/places/random').length).toBe(drawsBefore + 1))
+    const ailleurs = await within(bar()).findByRole('button', { name: 'Ailleurs' })
     await waitFor(() => expect(ailleurs).not.toHaveAttribute('aria-disabled'))
   })
 })
@@ -458,6 +461,11 @@ describe('Vue Écoute (ELS-100) : « Moment tamponné », et le lieu tamponné p
     await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
     const stamped = await within(bar()).findByRole('button', { name: 'Moment tamponné' })
+    // La confirmation reste annoncée (role="status"), mais n'est pas
+    // dessinée : le bouton dit déjà « Moment tamponné » à l'écran.
+    const confirmation = within(bar()).getByText('Moment tamponné : Cool FM, Lagos.')
+    expect(confirmation).toHaveAttribute('role', 'status')
+    expect(confirmation).toHaveClass('visually-hidden')
     // Déjà tamponné : un nouveau clic n'envoie rien de plus.
     expect(stamped).toHaveAttribute('aria-disabled', 'true')
     await user.click(stamped)

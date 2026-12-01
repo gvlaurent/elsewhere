@@ -14,7 +14,8 @@ const TOKENS_CSS = readFileSync(join(SRC_DIR, 'atlas-tokens.css'), 'utf8')
 const INDEX_CSS = readFileSync(join(SRC_DIR, 'index.css'), 'utf8')
 const MAIN_JSX = readFileSync(join(SRC_DIR, 'main.jsx'), 'utf8')
 
-// Les couleurs du ticket ELS-96, nom par nom.
+// Les couleurs du ticket ELS-96, nom par nom, plus le magenta foncé du
+// texte de « Tamponner ce moment » (maquette Atlas, ajouté par ELS-100).
 const ATLAS_COLORS = {
   '--papier': '#eef2f4',
   '--encre': '#10343f',
@@ -25,6 +26,7 @@ const ATLAS_COLORS = {
   '--texte-colonne-2': '#bfd3d9',
   '--bordure-colonne': '#2d5764',
   '--tampon-magenta': '#c2245e',
+  '--tampon-magenta-texte': '#a81e50',
   '--tampon-rose': '#ff8fb3',
   '--tampon-ciel': '#9fd0dc',
   '--tampon-ocre': '#f2c94c',
@@ -48,6 +50,7 @@ const TEXT_PAIRS = [
   ['--encre', '--tampon-rose', 'texte du bouton principal'],
   ['--page-passeport', '--bordure-colonne', 'texte sur un séparateur de la colonne'],
   ['--page-passeport', '--tampon-magenta', 'pastille « En direct » de la vue Écoute (ELS-100)'],
+  ['--tampon-magenta-texte', '--page-passeport', 'texte de « Tamponner ce moment » (ELS-100)'],
 ]
 
 /**

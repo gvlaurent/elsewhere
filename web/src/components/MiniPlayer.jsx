@@ -9,9 +9,8 @@
 // et Layout.jsx n'affiche pas celui-ci. Le tiroir du téléphone (ELS-110)
 // le remplacera. « Radio suivante » est sur l'écran Lecteur.
 import { Link, useLocation } from 'react-router'
-import { STATUS_TEXT, usePlayer } from '../player/player-context.js'
+import { MISSING_TITLE, STATUS_TEXT, usePlayer } from '../player/player-context.js'
 import { PixelFlag } from './PixelArt.jsx'
-import { MISSING_TITLE } from './NowPlayingTitle.jsx'
 import { PlayToggle } from './PlayToggle.jsx'
 
 // Le mini-lecteur du téléphone (maquette 04). Ne reçoit rien ; renvoie le

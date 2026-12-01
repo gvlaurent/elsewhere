@@ -50,7 +50,10 @@ export function KeepMomentPanel({ keeping, onKeep, stationId = null, wording = K
 
       {/* Zone toujours présente : un lecteur d'écran annonce ce qui y
           apparaît (role="status"), sans déplacer le focus. */}
-      <p role="status" className="keep-moment__status">
+      {/* Quand le bouton dit déjà « Moment tamponné » (vue Écoute), la
+          confirmation répéterait la même chose à l'écran : elle reste lue
+          par le lecteur d'écran, mais n'est pas dessinée. */}
+      <p role="status" className={isDone ? 'keep-moment__status visually-hidden' : 'keep-moment__status'}>
         {statusText(keeping, wording)}
       </p>
 

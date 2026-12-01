@@ -36,6 +36,14 @@ export const STATUS_TEXT = {
   blocked: 'Son bloqué',
 }
 
+// Le texte d'un titre absent, le même sur tous les écrans (ordinateur et
+// téléphone, ELS-100), lu par NowPlayingTitle, StationRow, MomentRow et le
+// mini-lecteur du téléphone. « Titre non transmis par la radio » plutôt
+// que l'ancien « Titre indisponible », qui ressemblait à une panne
+// d'Elsewhere : c'est la radio qui ne donne pas de titre lisible, et on
+// n'en invente pas.
+export const MISSING_TITLE = 'Titre non transmis par la radio'
+
 // Dit si le son est « en marche » : il joue, ou il est en train d'arriver.
 // Reçoit l'état du lecteur ; renvoie true pendant le chargement et la
 // lecture. Les boutons montrent alors « pause », et le téléphone aussi.

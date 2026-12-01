@@ -1727,11 +1727,16 @@ html:has(.entry--leaving) {
   gap: 12px;
 }
 
+.listen-view__city-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .listen-view__flag {
   display: grid;
   flex: none;
   place-items: center;
-  padding-top: 6px;
 }
 
 .listen-view__where {
@@ -1866,9 +1871,9 @@ html:has(.entry--leaving) {
   margin: 0;
 }
 
-/* « Tamponner ce moment » : pleine largeur, en pointillé magenta. Le
-   texte prend le magenta foncé de la maquette, qui n'est pas un jeton :
-   l'encre, plus foncée encore, garde le contraste. */
+/* « Tamponner ce moment » : pleine largeur, en pointillé magenta, le
+   texte en magenta foncé (--tampon-magenta-texte, 6,5:1 sur la page
+   claire). Une fois tamponné, la bordure passe en trait plein. */
 .listen-view .keep-moment__button {
   width: 100%;
   min-height: 44px;
@@ -1876,7 +1881,7 @@ html:has(.entry--leaving) {
   border-radius: 10px;
   background: none;
   box-shadow: none;
-  color: var(--encre);
+  color: var(--tampon-magenta-texte);
   font: 600 14px var(--police-texte);
 }
 

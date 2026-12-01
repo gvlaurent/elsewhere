@@ -69,7 +69,11 @@ describe('Garder ce moment', () => {
 
     await user.click(screen.getByRole('button', { name: 'Garder ce moment' }))
 
-    expect(await screen.findByText('Moment gardé : Joy FM, Accra.')).toHaveAttribute('role', 'status')
+    const confirmation = await screen.findByText('Moment gardé : Joy FM, Accra.')
+    expect(confirmation).toHaveAttribute('role', 'status')
+    // Sur le téléphone, la confirmation reste dessinée (ELS-100 ne la cache
+    // que dans la vue Écoute, où le bouton dit déjà « Moment tamponné »).
+    expect(confirmation).not.toHaveClass('visually-hidden')
     expect(sentMoment(fetchMock)).toEqual({ stationId: 9, themeSlug: 'highlife', seenTitle: IRON_BOY })
   })
 

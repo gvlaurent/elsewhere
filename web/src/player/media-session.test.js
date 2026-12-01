@@ -33,7 +33,7 @@ afterEach(() => {
 })
 
 describe('updateMediaSession', () => {
-  it('affiche le nom de la station et son lieu, sans titre quand il est indisponible', () => {
+  it('affiche le nom de la station et son lieu, sans titre quand la radio n’en transmet pas', () => {
     const session = fakeSession()
 
     updateMediaSession(session, FakeMediaMetadata, { station: STATION, title: null, status: 'playing', actions })

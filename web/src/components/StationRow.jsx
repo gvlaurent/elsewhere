@@ -1,11 +1,11 @@
 // Rôle : une ligne de station (composant « ligne de station » des
-// maquettes 02 et 04) : son nom, son titre en cours ou « Titre
-// non transmis par la radio », son lieu quand l'écran le demande, et son bouton de
-// lecture (ELS-25). Partagée par le tableau du direct (ELS-23) et les
-// thèmes (ELS-24).
+// maquettes 02 et 04) : son nom, son titre en cours ou « Titre non
+// transmis par la radio », son lieu quand l'écran le demande, et son
+// bouton de lecture (ELS-25). Partagée par le tableau du direct (ELS-23)
+// et les thèmes (ELS-24).
 import { formatPlace } from '../pages/place-text.js'
+import { MISSING_TITLE } from '../player/player-context.js'
 import { Icon } from './Icon.jsx'
-import { MISSING_TITLE } from './NowPlayingTitle.jsx'
 import { PixelFlag } from './PixelArt.jsx'
 import { PlayStationButton } from './PlayStationButton.jsx'
 

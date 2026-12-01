@@ -93,13 +93,16 @@ function NowListening({ player, keeping }) {
       {status === 'blocked' && <SoundBlocked player={player} />}
 
       <div className="listen-view__place">
-        {/* Le drapeau en pixels reste (ELS-85). Décoratif : le pays est
-            écrit juste à côté. */}
-        <span className="listen-view__flag">
-          <PixelFlag countryCode={station.countryCode} size={36} />
-        </span>
         <div className="listen-view__where">
-          <h2 className="listen-view__city">{station.placeName}</h2>
+          {/* Le drapeau en pixels reste (ELS-85), sur la ligne de la ville.
+              Décoratif : le pays est écrit juste dessous. « Pays, heure »
+              s'aligne à gauche sous ce bloc, comme sur la maquette. */}
+          <div className="listen-view__city-row">
+            <span className="listen-view__flag">
+              <PixelFlag countryCode={station.countryCode} size={36} />
+            </span>
+            <h2 className="listen-view__city">{station.placeName}</h2>
+          </div>
           <p className="listen-view__country">{withLocalTime(station.countryName, station.timezone, now)}</p>
         </div>
         {/* L'état écrit en toutes lettres et annoncé : le seul
@@ -158,7 +161,8 @@ function ElsewhereButton({ player }) {
   // Le clic. Ne reçoit rien, ne renvoie rien.
   function goElsewhere() {
     setNotice(null)
-    // Le tirage n'a pas pu être lu : le même bouton le relit, sans son.
+    // Le tirage n'a pas pu être lu : le même bouton, devenu « Réessayer le
+    // tirage », le relit, sans son.
     if (draw.status === 'error') {
       draw.renew()
       return
@@ -189,7 +193,9 @@ function ElsewhereButton({ player }) {
         aria-describedby={isReady ? undefined : 'elsewhere-wait'}
         onClick={goElsewhere}
       >
-        Ailleurs
+        {/* Comme « Surprends-moi » : après un échec, le bouton dit ce
+            qu'il fera, relire le tirage. */}
+        {draw.status === 'error' ? 'Réessayer le tirage' : 'Ailleurs'}
       </button>
       {!isReady && (
         <span id="elsewhere-wait" className="listen-view__wait">
