@@ -67,7 +67,7 @@ Passage visé : première quinzaine de mars 2027, sous réserve des sessions de 
 ## 4. Principes produit
 
 - On écoute **sans compte**. Le compte n'est demandé qu'au moment de garder quelque chose.
-- **Jamais de faux titre.** Si une station ne diffuse pas ses métadonnées, elle est affichée comme « titre indisponible ».
+- **Jamais de faux titre.** Si une station ne diffuse pas ses métadonnées, elle est affichée comme « Titre non transmis par la radio » (jamais « titre indisponible », qui ressemblait à une panne, ELS-100).
 - On ne demande jamais à l'utilisateur pourquoi il écoute ni d'où il vient.
 - Les données personnelles restent à l'utilisateur : export et suppression possibles.
 - **Mobile et desktop.** Elsewhere est une application web qui s'utilise aussi bien sur téléphone que sur ordinateur. La mise en page est pensée d'abord pour le petit écran, puis élargie.
@@ -80,7 +80,7 @@ Les identifiants J et A renvoient aux user stories de l'équipe (page Notion « 
 
 | # | Fonctionnalité | Stories liées | Critères d'acceptation principaux |
 | --- | --- | --- | --- |
-| F1 | Parcourir les lieux et ouvrir le tableau du direct | J1, A1 | Lieux listés avec heure locale et nombre de radios en direct. Sans compte. Titre en cours relevé il y a moins de 5 min, sinon « titre indisponible ». |
+| F1 | Parcourir les lieux et ouvrir le tableau du direct | J1, A1 | Lieux listés avec heure locale et nombre de radios en direct. Sans compte. Titre en cours relevé il y a moins de 5 min, sinon « Titre non transmis par la radio ». |
 | F2 | Entrer par un thème | J2 | Liste fermée de thèmes. Stations de plusieurs lieux. Thème vide : message honnête et thème voisin proposé. |
 | F3 | Écouter une station et passer à la suivante | J3, A2 | Son rapide. « Radio suivante » reste dans le thème ou le lieu d'entrée. Flux en panne : message clair et station suivante proposée. |
 | F4 | Créer un compte et se connecter | J6, A3 | Inscription par e-mail et mot de passe. Mot de passe haché. Sessions sécurisées. |
@@ -97,7 +97,7 @@ Les identifiants J et A renvoient aux user stories de l'équipe (page Notion « 
 | F10 | **Rôles et espace administrateur** | Les utilisateurs signalent une station morte ; l'admin masque ou réactive. L'API vérifie le rôle à chaque action. |
 | F11 | Raccourcis vers les lieux et thèmes déjà explorés | J7, A8 |
 | F12 | Lien « Chercher ce titre » vers YouTube ou Spotify | J5. Bouton absent si le titre est illisible. |
-| F13 | **Carte des lieux et « Surprends-moi »** (décidé par Gabriel le 29/11/2026, ELS-80 ; étendu au téléphone par la refonte Atlas le 01/12/2026, ELS-109, [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md)) | Chaque lieu est un point cliquable sur la carte du monde (position du lieu en base) ; on touche une ville pour l'écouter. « Surprends-moi » tire un lieu qui a des radios en direct, puis une radio, et lance l'écoute ; message clair s'il n'y a rien (sa place dans la refonte Atlas reste à décider : il n'est pas dans les maquettes). Sur ordinateur et sur téléphone : sur téléphone, une bascule « Carte / Liste » garde la liste des lieux. Jusqu'à la refonte (ELS-97, ELS-110), la version en ligne passe encore par les menus « Lieu » et « Radio » sur ordinateur, et par la liste sur téléphone. |
+| F13 | **Carte des lieux et « Ailleurs »** (décidé par Gabriel le 29/11/2026, ELS-80 ; étendu au téléphone par la refonte Atlas le 01/12/2026, ELS-109, [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md) ; « Ailleurs » remplace « Surprends-moi », décidé par Gabriel le 01/12/2026, ELS-100) | Chaque lieu est un point cliquable sur la carte du monde (position du lieu en base) ; on touche une ville pour l'écouter. « Ailleurs », dans la vue Écoute, tire au hasard dans le monde entier un lieu qui a des radios en direct, puis une radio, et lance l'écoute dans le clic ; message clair s'il n'y a rien. Il remplace « Surprends-moi », dont le bouton sous la carte disparaît avec les trois menus (ELS-99). Sur ordinateur et sur téléphone : sur téléphone, une bascule « Carte / Liste » garde la liste des lieux. Jusqu'à la refonte (ELS-97, ELS-110), la version en ligne passe encore par les menus « Lieu » et « Radio » sur ordinateur, et par la liste sur téléphone. |
 
 ### User stories complémentaires (version solo)
 

@@ -92,9 +92,12 @@ Le gel des fonctionnalités (ELS-30) courait jusqu'à la soutenance du 14 décem
 - **puis le téléphone** : ELS-110 (le tiroir), ELS-111, ELS-112, ELS-113, ELS-114, ELS-115. **Jusqu'à ELS-110, le téléphone garde sa navigation actuelle** (onglets, écrans séparés) ;
 - ELS-108 (connexion par lien e-mail) reste en attente : la vue Connexion garde l'e-mail et le mot de passe.
 
-### 6. Point ouvert
+### 6. « Surprends-moi » devient « Ailleurs » (point fermé le 1er décembre 2026)
 
-- **« Surprends-moi »** (F13, ADR-0017, ADR-0019) n'apparaît pas dans les maquettes Atlas, et aucun ticket de la refonte ne le retire. Il reste jusqu'à ce que Gabriel décide de sa place (dans la carte, dans la vue Écoute, ou retiré) ; la décision s'écrira dans le ticket concerné.
+- **Décidé par Gabriel le 1er décembre 2026, posé par ELS-100.** « Surprends-moi » (F13, ADR-0017, ADR-0019) n'apparaissait pas dans les maquettes Atlas. Il est **remplacé par le bouton « Ailleurs »** de la vue Écoute, à côté de « Radio suivante » : le même tirage au hasard **dans le monde entier** (`GET /api/places/random`, sans thème), et le son part dans le clic.
+- **Comment le son part dans le clic** : le tirage demande un appel réseau, et Safari refuse un son lancé après une attente. Comme « Surprends-moi », « Ailleurs » lit donc son tirage **d'avance**, dès qu'il s'affiche (`useRandomDraw`, `web/src/player/use-random-draw.js`, sorti de `PlacesDesktop.jsx` pour servir aux deux) : au clic, la radio est déjà connue, `play()` part pendant le clic sans aucun `await`, puis un nouveau tirage est lu pour le clic suivant. Tirage impossible : le même bouton le relit, sans son ; aucune radio en direct : un message annoncé.
+- **Le bouton « Surprends-moi » sous la carte reste jusqu'à ELS-99**, qui le retire avec les trois menus. Pendant ce court intervalle, la page lit deux tirages d'avance (un par bouton) : deux petites demandes, sans effet sur l'écoute.
+- **Les autres choix d'ELS-100**, dans le même esprit (seuls les mots et l'apparence changent) : dans la vue Écoute, l'action « Garder ce moment » s'appelle **« Tamponner ce moment »**, puis **« Moment tamponné »** une fois faite pour la radio en cours (mêmes appels à l'API, avec ou sans compte ; le téléphone garde « Garder ce moment »). Le contexte `KeepMomentProvider` expose aussi `keptPlaceId`, le lieu du moment qui vient d'être gardé, pour la ville en pointillé sur la carte (ELS-98) ; ce lieu n'est jamais envoyé à l'API. Un titre absent s'écrit partout **« Titre non transmis par la radio »** (jamais « Titre indisponible », qui ressemblait à une panne).
 
 ## Options écartées
 

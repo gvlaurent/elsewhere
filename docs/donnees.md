@@ -260,7 +260,7 @@ Cette table est remplie par `npm run stations:import` : chaque station gardée y
 | country_code | char(2) | oui | | Copie du code pays, pour ranger le passeport (F6) |
 | country_name | text | oui | | Copie du nom du pays |
 | theme_name | text | non | vide si l'auditeur est entré par un lieu ; obligatoire si theme_id est rempli | Copie du nom du thème |
-| track_title | text | non | vide = « titre indisponible » | Titre gardé : copie du titre en cours, seulement s'il était lisible et lu il y a moins de 5 minutes |
+| track_title | text | non | vide = « Titre non transmis par la radio » | Titre gardé : copie du titre en cours, seulement s'il était lisible et lu il y a moins de 5 minutes |
 | kept_at | timestamptz | oui | par défaut : maintenant | Instant exact, pour trier du plus récent au plus ancien |
 | local_time | timestamp | oui | | Heure affichée sur place à cet instant (21 h 30 à Lagos) |
 
