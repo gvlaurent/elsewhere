@@ -30,8 +30,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useElementSize } from '../hooks/use-element-size.js'
 import { nextPointIndex } from '../map/map-keyboard.js'
 import { clusterPlaces } from '../map/map-markers.js'
-import { cityCaption, cityName, groupName } from '../map/map-text.js'
+import { cityCaption, cityName, groupName, hintAnnouncement } from '../map/map-text.js'
 import { stampKey } from '../map/use-stamped-places.js'
+import { MAP_ASPECT_RATIO } from '../map/world-map-grid.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 import { PixelFlag } from './PixelArt.jsx'
 
@@ -41,22 +42,30 @@ const KEYBOARD_HELP =
   'Flèches pour passer d’une ville à l’autre, Début et Fin pour la première et la dernière, ' +
   'une lettre pour aller à une ville, Entrée pour écouter.'
 
-// Ce que dit la carte quand le clic n'a pas pu lancer le son tout de suite
-// (radios de la ville pas encore lues).
-export const SECOND_CLICK_HINT = 'Clique encore pour écouter.'
+// Le style du cadre de la carte : ses proportions, en variable CSS.
+const FRAME_STYLE = { '--map-ratio': MAP_ASPECT_RATIO }
+
+// Le délai avant de lire d'avance les radios d'une ville survolée à la
+// souris : une souris qui traverse l'Europe passe sur des dizaines de
+// villes en une seconde ; on ne demande que celles où elle s'arrête un
+// instant. Le focus du clavier, lui, demande tout de suite (ADR-0027).
+export const HOVER_PREFETCH_DELAY_MS = 120
 
 // Reçoit :
 // - places : les lieux de GET /api/places (avec latitude et longitude, ou
 //   null : un lieu sans position n'a pas de point) ;
 // - selectedId : l'identifiant de la ville choisie, ou null ;
 // - stamped : un Set des villes tamponnées (clés stampKey), vide sans compte ;
-// - hintPlaceId : la ville choisie dont le son n'a pas pu partir (il faut
-//   cliquer encore), ou null ;
+// - hint : l'indice de la ville choisie dont le son n'a pas pu partir,
+//   { placeId, text } (« Clique encore pour écouter. », « Aucune radio en
+//   direct ici pour l'instant. »), ou null ;
+// - isMember : un membre est-il connecté ? (la légende ne parle des villes
+//   tamponnées qu'à lui, comme les cercles) ;
 // - onChoose(id) : appelé au clic ou à Entrée sur une ville ;
 // - onPrefetch(id) : appelé au survol ou au focus d'une ville.
 // Renvoie la carte, ses points, l'étiquette de la ville choisie et la
 // légende.
-export function PlacesMap({ places, selectedId, stamped, hintPlaceId, onChoose, onPrefetch }) {
+export function PlacesMap({ places, selectedId, stamped, hint, isMember, onChoose, onPrefetch }) {
   const [frameRef, size] = useElementSize()
   // useMemo : les points ne sont recalculés que si la liste ou la taille
   // de la carte change, jamais au survol.
@@ -97,10 +106,11 @@ export function PlacesMap({ places, selectedId, stamped, hintPlaceId, onChoose, 
   }, [tipKey])
 
   // Les flèches, Début, Fin et les lettres, sur un point qui a le focus.
-  // Les autres touches (Tab, Entrée, Espace) font leur travail habituel.
+  // Les autres touches (Tab, Entrée, Espace), et toute touche avec Ctrl,
+  // Cmd ou Alt (raccourcis du navigateur), font leur travail habituel.
   function handleKeyDown(event) {
     if (!event.target.classList.contains('map-point__button')) return
-    const next = nextPointIndex(points, activeIndex, event.key, size)
+    const next = nextPointIndex(points, activeIndex, event.key, size, event)
     if (next === null) return
     // preventDefault : les flèches ne font pas défiler la page.
     event.preventDefault()
@@ -134,11 +144,14 @@ export function PlacesMap({ places, selectedId, stamped, hintPlaceId, onChoose, 
     if (returnFocus && key !== null) buttonsRef.current.get(key)?.focus()
   }, [])
 
-  const hintPlace = places.find((place) => place.id === hintPlaceId) ?? null
+  const hintPlace = hint ? (places.find((place) => place.id === hint.placeId) ?? null) : null
 
   return (
     <div className="places-map">
-      <div className="places-map__frame" ref={frameRef}>
+      {/* --map-ratio : les proportions de la carte, données au CSS depuis
+          la seule source (MAP_ASPECT_RATIO). React les pose par le code
+          (element.style), ce que la politique de contenu permet. */}
+      <div className="places-map__frame" ref={frameRef} style={FRAME_STYLE}>
         {/* Le fond : les terres en pointillé, dessinées par le CSS (masque
             land-dots.svg sur la couleur du jeton --pointille-carte).
             Décoratif : les villes sont les boutons ci-dessous. */}
@@ -171,18 +184,19 @@ export function PlacesMap({ places, selectedId, stamped, hintPlaceId, onChoose, 
           <SelectedLabel
             point={selectedPoint}
             place={selectedPoint.places.find((place) => place.id === selectedId)}
-            hint={hintPlace?.id === selectedId ? SECOND_CLICK_HINT : null}
+            hint={hintPlace?.id === selectedId ? hint.text : null}
           />
         )}
-        <MapLegend />
+        <MapLegend isMember={isMember} />
       </div>
       <p id="map-help" className="visually-hidden">
         {KEYBOARD_HELP}
       </p>
       {/* Toujours présent, pour que le lecteur d'écran annonce ce qui s'y
-          écrit : la ville choisie dont il faut cliquer encore le point. */}
+          écrit : l'indice de la ville choisie (cliquer encore, ou aucune
+          radio en direct). */}
       <p role="status" className="visually-hidden">
-        {hintPlace ? `${hintPlace.name} : ${SECOND_CLICK_HINT.toLowerCase()}` : ''}
+        {hintPlace ? hintAnnouncement(hintPlace.name, hint.text) : ''}
       </p>
     </div>
   )
@@ -228,12 +242,18 @@ const MapPoint = memo(function MapPoint({
     isSelected && 'map-point--selected',
   ]
 
-  // L'arrivée sur un point (souris ou clavier) : l'info-bulle, et la
-  // lecture d'avance des radios d'une ville seule (pour un groupe, celles
-  // de la ville survolée dans sa liste).
-  function arrive() {
+  const hoverPrefetch = useHoverPrefetch(onPrefetch)
+
+  // L'arrivée sur un point : l'info-bulle, et la lecture d'avance des radios
+  // d'une ville seule (pour un groupe, celles de la ville choisie dans sa
+  // liste) : tout de suite au clavier, après un court arrêt à la souris.
+  function arriveByKeyboard() {
     showTip(point.key)
     if (!isGroup) onPrefetch(city.id)
+  }
+  function arriveByMouse() {
+    showTip(point.key)
+    if (!isGroup) hoverPrefetch.start(city.id)
   }
 
   return (
@@ -242,8 +262,11 @@ const MapPoint = memo(function MapPoint({
     <li
       className={classes.filter(Boolean).join(' ')}
       style={positionOf(point)}
-      onMouseEnter={arrive}
-      onMouseLeave={() => hideTip(point.key)}
+      onMouseEnter={arriveByMouse}
+      onMouseLeave={() => {
+        hoverPrefetch.cancel()
+        hideTip(point.key)
+      }}
     >
       {/* tabIndex : 0 pour le seul point actif (l'arrêt de la touche Tab
           dans la carte), -1 pour les autres, que les flèches atteignent.
@@ -260,7 +283,7 @@ const MapPoint = memo(function MapPoint({
         aria-expanded={isGroup ? isGroupOpen : undefined}
         onFocus={() => {
           activate(point.key)
-          arrive()
+          arriveByKeyboard()
         }}
         onBlur={() => hideTip(point.key)}
         onClick={() => (isGroup ? toggleGroup(point.key) : onChoose(city.id))}
@@ -300,16 +323,50 @@ function PointTip({ places }) {
   return (
     <span role="tooltip" className="map-point__tip">
       {places.map((place) => (
-        <span key={place.id} className="map-point__tip-place">
-          <span className="map-point__tip-name">
-            <PixelFlag countryCode={place.countryCode} size={18} />
-            {place.name}, {place.countryName}
-          </span>
-          <span>{cityCaption(place, now)}</span>
-        </span>
+        <CityLine key={place.id} place={place} now={now} withCountry />
       ))}
     </span>
   )
+}
+
+// Une ville dans l'info-bulle ou dans la liste d'un point groupé : son
+// drapeau (décoratif, ELS-85), son nom (et son pays, dans l'info-bulle) et
+// sa légende « 17 h 24, 24 radios ». Écrite une fois pour les deux.
+// Reçoit le lieu, l'instant présent et withCountry ; renvoie la ligne.
+function CityLine({ place, now, withCountry = false }) {
+  return (
+    <span className="map-city">
+      <PixelFlag countryCode={place.countryCode} size={18} />
+      <span className="map-city__name">{withCountry ? `${place.name}, ${place.countryName}` : place.name}</span>
+      <span className="map-city__caption">{cityCaption(place, now)}</span>
+    </span>
+  )
+}
+
+// La lecture d'avance au survol de la souris, après HOVER_PREFETCH_DELAY_MS.
+// Reçoit onPrefetch(id). Renvoie { start(id), cancel() } : start programme
+// la lecture (en annulant la précédente), cancel l'annule (la souris est
+// partie avant le délai). Le minuteur est aussi annulé si l'élément quitte
+// la page.
+function useHoverPrefetch(onPrefetch) {
+  const timerRef = useRef(null)
+  const cancel = useCallback(() => {
+    clearTimeout(timerRef.current)
+    timerRef.current = null
+  }, [])
+  const start = useCallback(
+    (id) => {
+      clearTimeout(timerRef.current)
+      // Asynchrone : la lecture part plus tard, si rien ne l'a annulée.
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null
+        onPrefetch(id)
+      }, HOVER_PREFETCH_DELAY_MS)
+    },
+    [onPrefetch],
+  )
+  useEffect(() => cancel, [cancel])
+  return { start, cancel }
 }
 
 // La liste des villes d'un point groupé, ouverte par son clic : de vrais
@@ -322,6 +379,7 @@ function PointTip({ places }) {
 function GroupList({ places, selectedId, onChoose, onPrefetch, onClose }) {
   const listRef = useRef(null)
   const now = useCurrentMinute()
+  const hoverPrefetch = useHoverPrefetch(onPrefetch)
 
   // À l'ouverture : le focus sur la première ville. Puis, tant que la liste
   // est ouverte, un clic ailleurs dans la page la ferme.
@@ -371,13 +429,12 @@ function GroupList({ places, selectedId, onChoose, onPrefetch, onClose }) {
             className="map-group__city"
             aria-label={cityName(place)}
             aria-pressed={place.id === selectedId}
-            onMouseEnter={() => onPrefetch(place.id)}
+            onMouseEnter={() => hoverPrefetch.start(place.id)}
+            onMouseLeave={hoverPrefetch.cancel}
             onFocus={() => onPrefetch(place.id)}
             onClick={() => onChoose(place.id)}
           >
-            <PixelFlag countryCode={place.countryCode} size={18} />
-            <span className="map-group__name">{place.name}</span>
-            <span className="map-group__caption">{cityCaption(place, now)}</span>
+            <CityLine place={place} now={now} />
           </button>
         </li>
       ))}
@@ -386,9 +443,9 @@ function GroupList({ places, selectedId, onChoose, onPrefetch, onClose }) {
 }
 
 // L'étiquette de la ville choisie, sous son point : « Séoul » et « 17 h 24,
-// 24 radios », comme sur la maquette, et « Clique encore pour écouter » si
-// le son n'a pas pu partir. Reçoit le point, la ville et le message (ou
-// null). Décorative pour le lecteur d'écran (aria-hidden) : le bouton de la
+// 24 radios », comme sur la maquette, et l'indice si le son n'a pas pu
+// partir (« Clique encore pour écouter. », « Aucune radio en direct ici
+// pour l'instant. »). Reçoit le point, la ville et l'indice (ou null). Décorative pour le lecteur d'écran (aria-hidden) : le bouton de la
 // ville dit déjà son nom et qu'il est choisi, et le message est annoncé par
 // la zone role="status" de la carte.
 function SelectedLabel({ point, place, hint }) {
@@ -404,18 +461,21 @@ function SelectedLabel({ point, place, hint }) {
 }
 
 // La légende, discrète, en bas à gauche de la carte : ce que veulent dire
-// les deux sortes de cercles.
-function MapLegend() {
+// les cercles. « Déjà tamponnée » seulement pour un membre connecté, le
+// seul à voir des cercles en pointillé. Reçoit isMember.
+function MapLegend({ isMember }) {
   return (
     <ul className="map-legend" aria-label="Légende de la carte">
       <li className="map-legend__item">
         <span className="map-legend__mark map-legend__mark--live" aria-hidden="true" />
         Ville en direct
       </li>
-      <li className="map-legend__item">
-        <span className="map-legend__mark map-legend__mark--stamped" aria-hidden="true" />
-        Déjà tamponnée
-      </li>
+      {isMember && (
+        <li className="map-legend__item">
+          <span className="map-legend__mark map-legend__mark--stamped" aria-hidden="true" />
+          Déjà tamponnée
+        </li>
+      )}
     </ul>
   )
 }

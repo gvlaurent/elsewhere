@@ -58,15 +58,17 @@
 // lieu (ELS-90, ADR-0023), le titre des radios qui donnent leurs titres est
 // demandé une fois (useLiveTitles) et s'écrit dans leur option du menu
 // « Radio », à leur place : aucun nouvel élément à l'écran.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
 import { getThemes } from '../api/themes-api.js'
+import { AuthContext } from '../auth/auth-context.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { PixelDice, PixelFlag } from '../components/PixelArt.jsx'
 import { PlacesMap } from '../components/PlacesMap.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
+import { NO_RADIO_HINT, SECOND_CLICK_HINT } from '../map/map-text.js'
 import { boardKey, usePlaceBoards } from '../map/use-place-boards.js'
 import { useStampedPlaces } from '../map/use-stamped-places.js'
 import { placeEntry } from '../player/entry-list.js'
@@ -143,10 +145,11 @@ export function PlacesDesktop({ status, places, error, retry }) {
   // La dernière navigation déjà lue (location.key change à chaque
   // navigation, même vers la même adresse).
   const [readLocationKey, setReadLocationKey] = useState(location.key)
-  // La ville choisie sur la carte dont le son n'a pas pu partir (radios pas
-  // encore lues au moment du clic), ou null : la carte dit alors « Clique
-  // encore pour écouter ».
-  const [hintPlaceId, setHintPlaceId] = useState(null)
+  // L'indice de la carte pour la ville choisie dont le son n'a pas pu
+  // partir, ou null : { placeId, text }, où text est SECOND_CLICK_HINT
+  // (radios pas encore lues au moment du clic) ou NO_RADIO_HINT (aucune
+  // radio en direct dans cette ville).
+  const [mapHint, setMapHint] = useState(null)
   const navigate = useNavigate()
   // Une nouvelle navigation porte un lieu ou un thème demandé (renvoi de
   // /lieux/:id ou /themes/:slug, desktop-redirects.jsx) : on le prend
@@ -178,6 +181,10 @@ export function PlacesDesktop({ status, places, error, retry }) {
   // Les radios des villes, lues d'avance par la carte et gardées en mémoire
   // (map/use-place-boards.js) ; le menu « Radio » lit le même cache.
   const { load: loadBoard, prefetch: prefetchBoard, peek: peekBoard } = usePlaceBoards()
+  // Un membre est-il connecté ? (la légende ne parle des villes tamponnées
+  // qu'à lui). useContext directement : hors de <AuthProvider> (une carte
+  // affichée seule, dans un test), personne n'est connecté.
+  const isMember = Boolean(useContext(AuthContext)?.user)
   // Les villes déjà tamponnées par le membre connecté (vide sans compte).
   const stamped = useStampedPlaces(loadedPlaces)
 
@@ -194,9 +201,12 @@ export function PlacesDesktop({ status, places, error, retry }) {
   }, [themeList, loadedPlaces, drawnPlace])
   const place = menuPlaces.find((candidate) => candidate.id === placeId) ?? null
   const board = useApiData(loadBoard, boardKey(place?.id ?? null, themeSlug))
-  // La ville attend un second clic, mais ses radios n'ont pas pu être lues :
-  // le message d'erreur (LoadError, plus bas) remplace « Clique encore ».
-  const shownHintId = hintPlaceId === place?.id && board.status !== 'error' ? hintPlaceId : null
+  // L'indice ne vaut que pour la ville choisie. Si la ville attend un second
+  // clic mais que ses radios n'ont pas pu être lues, le message d'erreur
+  // (LoadError, plus bas) remplace « Clique encore ».
+  const isHintShown =
+    mapHint !== null && mapHint.placeId === place?.id && !(mapHint.text === SECOND_CLICK_HINT && board.status === 'error')
+  const shownHint = isHintShown ? mapHint : null
   const boardData = board.status === 'success' ? board.data : null
   const stations = boardData?.stations ?? []
   // Les radios du menu, avec les titres lus depuis le choix du lieu
@@ -241,7 +251,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
     setPlaceId(id)
     setStationId(null)
     setNotice(null)
-    setHintPlaceId(null)
+    setMapHint(null)
   }, [])
 
   // Choisit un thème dans le menu « Thème ». Reçoit son slug, ou null pour
@@ -274,13 +284,19 @@ export function PlacesDesktop({ status, places, error, retry }) {
   )
 
   // Clic ou Entrée sur une ville de la carte (ou dans la liste d'un point
-  // groupé) : la ville est choisie, une radio de la ville se lance, et la
-  // colonne passe à la vue Écoute. Reçoit l'identifiant de la ville.
+  // groupé) : la ville est choisie et, si possible, une de ses radios se
+  // lance. Reçoit l'identifiant de la ville.
   // - Radios déjà lues (survol, focus) : la première joue, ici, pendant le
-  //   clic, comme « Écouter » (décision du coordinateur).
+  //   clic, comme « Écouter » (décision du coordinateur), et la colonne
+  //   passe à la vue Écoute.
   // - Pas encore lues : aucun son (jamais de play() après une attente) ; la
   //   carte dit « Clique encore pour écouter », et le clic suivant joue.
-  // - Une radio de cette ville joue déjà : rien n'est relancé.
+  // - Lues, mais aucune radio en direct : la carte le dit.
+  // - Une radio de cette ville joue déjà : rien n'est relancé ; la colonne
+  //   montre la vue Écoute.
+  // La colonne ne change de vue que si une radio de la ville joue : sinon,
+  // elle continue de montrer ce qui joue (ou rien), et l'indice reste sur
+  // la carte (relecture d'ELS-98).
   // Si la ville n'a aucune radio du thème choisi, le filtre revient à
   // « Tous les thèmes », avec un message annoncé (ADR-0021).
   function chooseFromMap(id) {
@@ -295,15 +311,18 @@ export function PlacesDesktop({ status, places, error, retry }) {
     }
     if (isAlreadyPlaying) {
       setStationId(player.station.id)
+      showListenView()
     } else if (board && board.stations.length > 0) {
       // Le son part ici, pendant le clic, sans rien attendre.
       playFromBoard(player, board, board.stations[0].id, theme)
       setStationId(board.stations[0].id)
-    } else if (!board) {
-      setHintPlaceId(id)
+      showListenView()
+    } else if (board) {
+      setMapHint({ placeId: id, text: NO_RADIO_HINT })
+    } else {
+      setMapHint({ placeId: id, text: SECOND_CLICK_HINT })
       prefetchBoard(boardKey(id, theme))
     }
-    showListenView()
   }
 
   // La carte reçoit une fonction stable (useCallback sans dépendance), qui
@@ -377,7 +396,8 @@ export function PlacesDesktop({ status, places, error, retry }) {
         places={loadedPlaces}
         selectedId={place?.id ?? null}
         stamped={stamped}
-        hintPlaceId={shownHintId}
+        hint={shownHint}
+        isMember={isMember}
         onChoose={onChooseFromMap}
         onPrefetch={prefetchFromMap}
       />

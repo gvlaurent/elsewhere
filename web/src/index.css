@@ -1769,13 +1769,15 @@ html:has(.entry--leaving) {
   container-type: size;
 }
 
-/* La carte elle-même, centrée, à ses proportions (360 degrés sur 138) :
-   la plus grande qui tienne dans l'espace libre, en largeur comme en
-   hauteur. Jamais rognée ni déformée : les villes restent sur leur pays. */
+/* La carte elle-même, centrée, à ses proportions : la plus grande qui
+   tienne dans l'espace libre, en largeur comme en hauteur. Jamais rognée
+   ni déformée : les villes restent sur leur pays. --map-ratio est posée
+   par PlacesMap.jsx depuis MAP_ASPECT_RATIO (map/world-map-grid.js, 360
+   degrés sur 138) : une seule source pour la projection et la forme. */
 .places-map__frame {
   position: relative;
-  width: min(100cqw, 100cqh * 360 / 138);
-  aspect-ratio: 360 / 138;
+  width: min(100cqw, 100cqh * var(--map-ratio));
+  aspect-ratio: var(--map-ratio);
 }
 
 /* Le fond : les terres en pointillé. land-dots.svg (sans couleur) sert de
@@ -1815,8 +1817,13 @@ html:has(.entry--leaving) {
   z-index: 3;
 }
 
-/* Le bouton : une zone de 24 × 24 px centrée sur la ville (la taille
-   minimale d'une cible, WCAG 2.5.8), plus grande que le cercle dessiné. */
+/* Le bouton : une zone de 24 × 24 px centrée sur la ville, plus grande que
+   le cercle dessiné. Deux points peuvent être à 12 px l'un de l'autre (le
+   seuil de regroupement du ticket) : leurs zones se chevauchent alors.
+   WCAG 2.5.8 est tenu par son exception « équivalent », pas par
+   l'espacement : chaque ville s'atteint aussi au clavier (un arrêt de Tab
+   puis les flèches), par la liste d'un point groupé et par le menu
+   « Lieu ». */
 .map-point__button {
   position: absolute;
   top: 0;
@@ -1934,23 +1941,29 @@ html:has(.entry--leaving) {
   content: '';
 }
 
-.map-point__tip-place {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+/* Une ville dans l'info-bulle ou dans la liste d'un point groupé
+   (CityLine) : le drapeau, puis le nom, et la légende « 17 h 24,
+   24 radios » sous le nom. */
+.map-city {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 8px;
 }
 
-.map-point__tip-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.map-city img {
+  flex: none;
+}
+
+.map-city__name {
   color: var(--encre);
   font-weight: 600;
 }
 
-.map-point__tip-name img,
-.map-group__city img {
-  flex: none;
+.map-city__caption {
+  grid-column: 2;
+  color: var(--encre-claire);
+  font-size: 13px;
 }
 
 /* L'étiquette de la ville choisie, sous son point (maquette : « Séoul »,
@@ -2008,10 +2021,7 @@ html:has(.entry--leaving) {
 }
 
 .map-group__city {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 0 8px;
+  display: block;
   width: 100%;
   min-height: 44px;
   padding: 6px 10px;
@@ -2035,18 +2045,8 @@ html:has(.entry--leaving) {
   outline-offset: -2px;
 }
 
-.map-group__city[aria-pressed='true'] .map-group__name {
+.map-group__city[aria-pressed='true'] .map-city__name {
   color: var(--tampon-magenta);
-}
-
-.map-group__name {
-  font-weight: 600;
-}
-
-.map-group__caption {
-  grid-column: 2;
-  color: var(--encre-claire);
-  font-size: 13px;
 }
 
 /* La légende, discrète, en bas à gauche de la carte. */

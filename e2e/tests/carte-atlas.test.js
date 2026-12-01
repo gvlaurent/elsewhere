@@ -71,9 +71,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
         expect(viewport.height - (picker.y + picker.height)).toBeLessThanOrEqual(40);
         const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
         expect(overflow).toBeLessThanOrEqual(0);
-        // La légende, en bas à gauche.
+        // La légende, en bas à gauche : sans compte, pas de « Déjà tamponnée ».
         await expect(page.getByRole('list', { name: 'Légende de la carte' })).toContainText('Ville en direct');
-        await expect(page.getByRole('list', { name: 'Légende de la carte' })).toContainText('Déjà tamponnée');
+        await expect(page.getByRole('list', { name: 'Légende de la carte' })).not.toContainText('Déjà tamponnée');
       });
 
       await test.step('survol de Lagos : son info-bulle, et ses radios lues d’avance', async () => {

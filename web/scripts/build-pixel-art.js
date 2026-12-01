@@ -384,8 +384,8 @@ function buildFavicon() {
 }
 
 // Point d'entrée : lit le GeoJSON donné en argument, écrit les douze SVG :
-// la carte du monde, le fond en pointillé de la carte Atlas, l'antenne, le logo en onde, le dé, les six drapeaux
-// et l'icône de l'onglet. (L'antenne de la carte, map-antenna.svg, a été
+// la carte du monde, le fond en pointillé de la carte Atlas, l'antenne, le
+// logo en onde, le dé, les six drapeaux et l'icône de l'onglet. (L'antenne de la carte, map-antenna.svg, a été
 // retirée par ELS-83 : la carte montre le point et ses ondes, en CSS.)
 async function main() {
   const geojsonPath = process.argv[2]

@@ -132,8 +132,9 @@ describe('Page des lieux sur ordinateur : la carte Atlas et ses villes (ELS-98)'
     const legend = screen.getByRole('list', { name: 'Légende de la carte' })
     expect(within(legend).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Ville en direct',
-      'Déjà tamponnée',
     ])
+    // « Déjà tamponnée » : seulement pour un membre connecté, comme les cercles.
+    expect(legend).not.toHaveTextContent('Déjà tamponnée')
     // Plus d'ondes animées ni d'antenne (ELS-83) : des cercles en CSS.
     expect(document.querySelector('.map-dot__signal')).toBeNull()
     expect(screen.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
@@ -161,7 +162,8 @@ describe('Page des lieux sur ordinateur : la carte Atlas et ses villes (ELS-98)'
     expect(tip).toHaveTextContent('Lagos, Nigeria')
     // L'heure de Lagos (UTC+1), pas celle de l'auditeur.
     expect(tip).toHaveTextContent('22 h 58, 2 radios')
-    expect(callsTo(fetchMock, 'GET', '/places/2/stations')).toHaveLength(1)
+    // Lues après un court arrêt de la souris (120 ms).
+    await vi.waitFor(() => expect(callsTo(fetchMock, 'GET', '/places/2/stations')).toHaveLength(1))
     // Échap ferme l'info-bulle sans bouger la souris (WCAG 1.4.13).
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
@@ -281,7 +283,109 @@ describe('Page des lieux sur ordinateur : la carte Atlas et ses villes (ELS-98)'
   })
 })
 
+// La vue Écoute de la colonne est-elle affichée ? (sa région « En écoute »)
+const isListenViewShown = () => screen.queryByRole('region', { name: 'En écoute' }) !== null
+
+describe('Page des lieux sur ordinateur : la colonne ne change de vue que si le son part (relecture ELS-98)', () => {
+  // Ouvre la page sur la vue Compte (Connexion sans compte), pour voir si
+  // un clic sur la carte fait changer la colonne de vue.
+  async function openOnAccount(overrides = {}) {
+    stubMedia({ desktop: true, finePointer: true })
+    const fetchMock = stubApi({ ...API, ...overrides })
+    renderApp('/compte')
+    await screen.findByRole('button', { name: /^Lagos, Nigeria/ })
+    return fetchMock
+  }
+
+  it('radios pas encore lues : aucun son, la colonne garde sa vue, l’indice reste sur la carte ; le clic suivant joue et ouvre l’Écoute', async () => {
+    const { play } = stubAudio()
+    let answer
+    const pending = new Promise((resolve) => {
+      answer = resolve
+    })
+    await openOnAccount({ 'GET /places/2/stations': () => pending })
+    expect(isListenViewShown()).toBe(false)
+
+    fireEvent.click(lagosPoint())
+
+    expect(play).not.toHaveBeenCalled()
+    expect(isListenViewShown()).toBe(false)
+    expect(mapLabel()).toHaveTextContent('Clique encore pour écouter.')
+    expect(mapStatus()).toHaveTextContent('Lagos : clique encore pour écouter.')
+
+    await act(async () => answer(API['GET /places/2/stations']))
+    fireEvent.click(lagosPoint())
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('region', { name: 'En écoute' })).toHaveTextContent('Cool FM')
+  })
+
+  it('ville sans radio (tableau lu mais vide) : « Aucune radio en direct ici pour l’instant. », aucun son, pas de changement de vue', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    const fetchMock = await openOnAccount({
+      'GET /places/1/stations': { status: 200, body: { place: boardPlace(DAKAR), stations: [] } },
+    })
+    await user.hover(dakarPoint())
+    await boardRead(fetchMock, '/places/1/stations')
+
+    fireEvent.click(dakarPoint())
+
+    expect(play).not.toHaveBeenCalled()
+    expect(isListenViewShown()).toBe(false)
+    expect(mapLabel()).toHaveTextContent('Aucune radio en direct ici pour l’instant.')
+    expect(mapStatus()).toHaveTextContent('Dakar : aucune radio en direct ici pour l’instant.')
+  })
+})
+
+describe('Page des lieux sur ordinateur : la lecture d’avance attend un peu au survol (relecture ELS-98)', () => {
+  it('survol : les radios ne sont demandées qu’après 120 ms sur la ville, et pas si la souris part avant ; le focus les demande tout de suite', async () => {
+    const fetchMock = await openDesktopPlaces()
+    // Faux minuteurs après l'ouverture de la page, sans écoulement du temps
+    // réel : seul vi.advanceTimersByTime fait avancer l'horloge.
+    // fireEvent et non userEvent : userEvent attend lui-même des minuteurs,
+    // qui ne passeraient jamais avec une horloge figée. React traduit
+    // mouseover et mouseout en onMouseEnter et onMouseLeave.
+    vi.useFakeTimers()
+    const enter = (element) => fireEvent.mouseOver(element)
+    const leave = (element) => fireEvent.mouseOut(element, { relatedTarget: document.body })
+    const boardCalls = (path) => callsTo(fetchMock, 'GET', path).length
+
+    // La souris passe sur Dakar sans s'arrêter : aucune demande.
+    enter(dakarPoint())
+    act(() => vi.advanceTimersByTime(60))
+    leave(dakarPoint())
+    act(() => vi.advanceTimersByTime(500))
+    expect(boardCalls('/places/1/stations')).toBe(0)
+
+    // La souris s'arrête sur Lagos : la demande part après 120 ms.
+    enter(lagosPoint())
+    act(() => vi.advanceTimersByTime(100))
+    expect(boardCalls('/places/2/stations')).toBe(0)
+    act(() => vi.advanceTimersByTime(30))
+    expect(boardCalls('/places/2/stations')).toBe(1)
+
+    // Le focus du clavier, lui, demande tout de suite.
+    act(() => dakarPoint().focus())
+    expect(boardCalls('/places/1/stations')).toBe(1)
+  })
+})
+
 describe('Page des lieux sur ordinateur : la carte au clavier (ELS-98)', () => {
+  it('Ctrl, Cmd ou Alt enfoncé : la carte laisse passer la touche (raccourcis du navigateur)', async () => {
+    await openDesktopPlaces()
+    act(() => dakarPoint().focus())
+
+    // fireEvent renvoie false si la carte a empêché l'action du navigateur.
+    expect(fireEvent.keyDown(dakarPoint(), { key: 'l', ctrlKey: true })).toBe(true)
+    expect(fireEvent.keyDown(dakarPoint(), { key: 'r', metaKey: true })).toBe(true)
+    expect(fireEvent.keyDown(dakarPoint(), { key: 'ArrowLeft', altKey: true })).toBe(true)
+    expect(dakarPoint()).toHaveFocus()
+    // Sans touche de modification, la lettre mène bien à Lagos.
+    expect(fireEvent.keyDown(dakarPoint(), { key: 'l' })).toBe(false)
+    expect(lagosPoint()).toHaveFocus()
+  })
+
   it('un seul arrêt de la touche Tab dans la carte, avec une aide pour les flèches', async () => {
     const user = userEvent.setup()
     await openDesktopPlaces()
@@ -425,6 +529,8 @@ describe('Page des lieux sur ordinateur : les villes déjà tamponnées (ELS-98)
 
     await vi.waitFor(() => expect(lagosPoint().closest('li')).toHaveClass('map-point--stamped'))
     expect(dakarPoint().closest('li')).not.toHaveClass('map-point--stamped')
+    // La légende dit alors ce que veut dire le pointillé.
+    expect(screen.getByRole('list', { name: 'Légende de la carte' })).toHaveTextContent('Déjà tamponnée')
   })
 
   it('un moment gardé depuis la vue Écoute : la ville passe en pointillé sans recharger la page', async () => {
@@ -858,8 +964,8 @@ describe('Page des lieux sur ordinateur : les drapeaux', () => {
     renderApp('/lieux')
 
     await user.hover(await screen.findByRole('button', { name: '3 villes : Lagos, Ikeja, Accra' }))
-    const places = screen.getByRole('tooltip').querySelectorAll('.map-point__tip-place')
-    expect([...places].map((place) => place.querySelector('.map-point__tip-name').textContent)).toEqual([
+    const places = screen.getByRole('tooltip').querySelectorAll('.map-city')
+    expect([...places].map((place) => place.querySelector('.map-city__name').textContent)).toEqual([
       'Lagos, Nigeria',
       'Ikeja, Nigeria',
       'Accra, Ghana',

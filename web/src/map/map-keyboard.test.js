@@ -50,6 +50,14 @@ describe('Navigation au clavier dans la carte', () => {
     expect(nextPointIndex(POINTS, 0, 'a', SIZE)).toBe(2)
   })
 
+  it('Ctrl, Cmd (meta) ou Alt enfoncé : null, la touche reste au navigateur (Ctrl+R, Cmd+L, Alt+←)', () => {
+    expect(nextPointIndex(POINTS, 0, 'b', SIZE, { ctrlKey: true })).toBeNull()
+    expect(nextPointIndex(POINTS, 0, 'l', SIZE, { metaKey: true })).toBeNull()
+    expect(nextPointIndex(POINTS, 1, 'ArrowLeft', SIZE, { altKey: true })).toBeNull()
+    // Maj seule ne compte pas : une majuscule reste une lettre.
+    expect(nextPointIndex(POINTS, 0, 'B', SIZE, { shiftKey: true })).toBe(3)
+  })
+
   it('une autre touche, ou aucune ville pour cette lettre : null (la touche n’est pas pour la carte)', () => {
     expect(nextPointIndex(POINTS, 0, 'Tab', SIZE)).toBeNull()
     expect(nextPointIndex(POINTS, 0, 'z', SIZE)).toBeNull()

@@ -29,3 +29,16 @@ export function cityCaption({ timezone, stationCount }, now) {
 export function groupName(places) {
   return `${places.length} villes : ${places.map((place) => place.name).join(', ')}`
 }
+
+// Les indices de la carte, sous la ville choisie, quand son clic n'a pas
+// pu lancer de son (ELS-98) : ses radios ne sont pas encore lues (le clic
+// suivant jouera), ou elle n'a aucune radio en direct.
+export const SECOND_CLICK_HINT = 'Clique encore pour écouter.'
+export const NO_RADIO_HINT = 'Aucune radio en direct ici pour l’instant.'
+
+// La phrase annoncée au lecteur d'écran avec un indice : « Lagos : clique
+// encore pour écouter. ». Reçoit le nom de la ville et l'indice ; renvoie
+// le texte.
+export function hintAnnouncement(placeName, hint) {
+  return `${placeName} : ${hint.charAt(0).toLowerCase()}${hint.slice(1)}`
+}

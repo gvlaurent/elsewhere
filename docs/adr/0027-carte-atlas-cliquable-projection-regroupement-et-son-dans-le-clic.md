@@ -37,9 +37,10 @@ La carte prend **toute la hauteur libre** de sa zone (une boîte `container-type
 
 `GET /api/places` ne donne pas les radios d'un lieu : il faut `GET /api/places/:id/stations` avant de pouvoir appeler `player.play()`. Or un `play()` lancé après une attente est refusé par Safari (Mac et iPhone).
 
-- **Lecture d'avance** (`web/src/map/use-place-boards.js`) : dès que la souris survole une ville, ou que le clavier s'y arrête, ses radios sont demandées, une seule fois, et gardées en mémoire 5 minutes (la liste d'un lieu peut changer). Le menu « Radio » lit le même cache.
+- **Lecture d'avance** (`web/src/map/use-place-boards.js`) : dès que le clavier s'arrête sur une ville, ou que la souris s'y arrête **120 ms** (`HOVER_PREFETCH_DELAY_MS`), ses radios sont demandées, une seule fois, et gardées en mémoire 5 minutes (la liste d'un lieu peut changer). Le menu « Radio » lit le même cache. Le délai de la souris évite une tempête de requêtes : une souris qui traverse l'Europe passe sur des dizaines de villes en une seconde, et le minuteur est annulé si elle quitte la ville avant (relecture d'ELS-98). Le focus du clavier, geste délibéré, demande tout de suite.
 - **Clic, radios prêtes** : la **première radio** de la ville joue dans le clic même (même choix que le bouton « Écouter »), puis la colonne passe à la vue Écoute.
-- **Clic, radios pas encore arrivées** (clic dans les quelques dixièmes de seconde après l'arrivée sur la ville) : la ville est choisie, **aucun son ne part**, et l'étiquette dit « Clique encore pour écouter. » (annoncé aussi au lecteur d'écran) ; le clic suivant joue. **Jamais de `play()` après une attente**, même si Chrome le tolérerait.
+- **Clic, radios pas encore arrivées** (clic dans les quelques dixièmes de seconde après l'arrivée sur la ville) : la ville est choisie, **aucun son ne part**, et l'étiquette dit « Clique encore pour écouter. » (annoncé aussi au lecteur d'écran) ; le clic suivant joue. **Jamais de `play()` après une attente**, même si Chrome le tolérerait. La colonne **ne change pas de vue** : elle continue de montrer ce qui joue (ou rien), plutôt qu'une vue Écoute qui dirait « Choisis une ville » alors qu'une ville est choisie, ou qui montrerait l'ancienne ville (relecture d'ELS-98).
+- **Clic, radios lues mais aucune en direct** : l'étiquette dit « Aucune radio en direct ici pour l'instant. », sans son ni changement de vue.
 - **Les radios ne peuvent pas être lues** : le message d'erreur existant (`LoadError` sous la carte, avec « Réessayer »).
 - **La ville joue déjà** : rien n'est relancé.
 
@@ -51,6 +52,7 @@ Deux cents arrêts de Tab rendraient la page inutilisable. La carte n'a donc **q
 - **Haut, Bas** : la plus proche à l'écran dans cette direction, d'abord dans un cône de 45° autour de la verticale ;
 - **Début, Fin** : la première, la dernière ;
 - **une lettre** : la ville suivante dont le nom commence par elle (accents ignorés) ;
+- **avec Ctrl, Cmd ou Alt** : la carte laisse la touche au navigateur (Ctrl+R, Cmd+L, Alt+←) ;
 - **Entrée** ou **Espace** : écouter.
 
 Chaque ville est un vrai `<button>`, nommé « Séoul, Corée du Sud, 24 radios », avec une aide (`aria-describedby`) qui explique les touches. Le focus d'une ville ouvre son info-bulle et lit ses radios d'avance : Entrée joue alors aussitôt. Les menus restent le second chemin jusqu'à ELS-99. L'exception « équivalent » de l'ADR-0019 n'est plus nécessaire.
@@ -69,7 +71,7 @@ Pour qu'une ville passe en pointillé **sans recharger la page** dès qu'un mome
 
 ### 7. Rendu
 
-Seulement des jetons d'ELS-96 : ville en direct, cercle `--page-passeport` bordé d'`--encre` ; ville choisie, disque `--tampon-magenta` à anneau clair et son **étiquette** (« Séoul », « 17 h 24, 24 radios ») ; ville tamponnée, cercle en pointillé `--tampon-magenta` ; point groupé, pastille `--encre`. La zone cliquable de chaque ville fait 24 × 24 px (WCAG 2.5.8). L'heure est celle du fuseau de la ville (`time/local-time.js`). La légende (« Ville en direct », « Déjà tamponnée ») est en bas à gauche. Le cercle survolé grossit un peu, sauf si l'appareil demande moins d'animations.
+Seulement des jetons d'ELS-96 : ville en direct, cercle `--page-passeport` bordé d'`--encre` ; ville choisie, disque `--tampon-magenta` à anneau clair et son **étiquette** (« Séoul », « 17 h 24, 24 radios ») ; ville tamponnée, cercle en pointillé `--tampon-magenta` ; point groupé, pastille `--encre`. La zone cliquable de chaque ville fait 24 × 24 px. Deux points peuvent être à 12 px l'un de l'autre (le seuil du ticket) : leurs zones se chevauchent alors, et WCAG 2.5.8 est tenu par son exception « équivalent » (le clavier, la liste d'un point groupé et le menu « Lieu »), pas par l'espacement. L'heure est celle du fuseau de la ville (`time/local-time.js`). La légende est en bas à gauche : « Ville en direct », et « Déjà tamponnée » seulement pour un membre connecté, comme les cercles. Les proportions de la carte viennent de `MAP_ASPECT_RATIO`, passées au CSS en variable (`--map-ratio`). Le cercle survolé grossit un peu, sauf si l'appareil demande moins d'animations.
 
 ## Options écartées
 
@@ -85,7 +87,7 @@ Seulement des jetons d'ELS-96 : ville en direct, cercle `--page-passeport` bord�
 ## Conséquences
 
 - Cliquer une ville lance le son ; le bouton « Écouter » et les menus restent, sans changement, jusqu'à ELS-99.
-- Une demande `GET /api/places/:id/stations` part au survol d'une ville, au plus une fois par ville et par tranche de 5 minutes.
+- Une demande `GET /api/places/:id/stations` part quand la souris s'arrête 120 ms sur une ville (ou au focus du clavier), au plus une fois par ville et par tranche de 5 minutes.
 - La carte du téléphone ne change pas (ELS-111 la fera, avec la même projection et les mêmes fonctions pures).
 - `atlas-map.svg` reste une maquette ; le fond réel est `land-dots.svg`, à regénérer avec `build-pixel-art.js` si la grille change.
 - Essais à faire par Gabriel sur un vrai Safari (Mac) : survoler une ville puis cliquer lance le son ; un clic très rapide dit « Clique encore pour écouter » et le second clic joue.
