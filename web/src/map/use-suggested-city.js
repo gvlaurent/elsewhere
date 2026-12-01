@@ -11,7 +11,8 @@ import { suggestCity } from './suggest-city.js'
 // - places, placesReady : la liste de tous les lieux et « elle est lue »
 //   (useMapChoice) ;
 // - loadCity(placeId) : la lecture des radios d'une ville par le cache
-//   commun (une promesse) ;
+//   commun (une promesse) ; une fonction stable (use-city-boards.js), la
+//   même à chaque affichage ;
 // - onFound({ placeId, stationId }) : appelée une fois, quand la ville est
 //   trouvée (pour la sélectionner sur la carte).
 // Renvoie { status, choice } : status vaut 'searching' (la recherche est
@@ -19,14 +20,12 @@ import { suggestCity } from './suggest-city.js'
 // { placeId, stationId }) ou 'none' (rien à suggérer ; choice est null).
 export function useSuggestedCity({ places, placesReady, loadCity, onFound }) {
   const [result, setResult] = useState({ status: 'searching', choice: null })
-  // Des fonctions stables : l'effet ne repart pas à chaque affichage, et
-  // appelle quand même leur dernière version (la ville choisie entre-temps).
-  // Contournement : loadCity change à chaque affichage (le cache renvoie un
-  // nouvel objet à chaque fois) ; s'il était une dépendance de l'effet, la
-  // recherche repartirait avec un nouveau tirage, et le bouton nommerait
-  // une autre ville que celle sélectionnée sur la carte.
+  // onFound est une nouvelle fonction à chaque affichage (elle lit la ville
+  // choisie à ce moment-là). useLatestCallback en donne une version stable,
+  // qui appelle toujours la dernière : l'effet ne repart pas pour elle. Il ne
+  // doit repartir que si la liste des lieux change : sinon un nouveau tirage
+  // pourrait nommer une autre ville que celle déjà sélectionnée sur la carte.
   const found = useLatestCallback(onFound)
-  const load = useLatestCallback(loadCity)
 
   useEffect(() => {
     if (!placesReady) return undefined
@@ -35,7 +34,7 @@ export function useSuggestedCity({ places, placesReady, loadCity, onFound }) {
     // résultat arrive trop tard et il est ignoré : aucune ville n'est
     // sélectionnée après coup.
     let isCancelled = false
-    suggestCity({ places, now: new Date(), loadBoard: load }).then((choice) => {
+    suggestCity({ places, now: new Date(), loadBoard: loadCity }).then((choice) => {
       if (isCancelled) return
       setResult({ status: choice ? 'found' : 'none', choice })
       if (choice) found(choice)
@@ -43,7 +42,7 @@ export function useSuggestedCity({ places, placesReady, loadCity, onFound }) {
     return () => {
       isCancelled = true
     }
-  }, [placesReady, places, load, found])
+  }, [placesReady, places, loadCity, found])
 
   return result
 }

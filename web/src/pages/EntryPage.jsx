@@ -1,8 +1,9 @@
 // Rôle : l'écran d'entrée d'Elsewhere sur téléphone (ELS-78, ADR-0015),
-// repris du prototype de Gabriel : l'antenne en pixel art sur son île, ses ondes
-// animées, le nom et le sous-titre, et « Touchez l'antenne pour
-// commencer » (« Cliquez sur l'antenne » à la souris, ELS-79). Toucher l'antenne ouvre l'écran des lieux, avec la
-// transition en zoom du prototype.
+// repris du prototype de Gabriel : l'antenne en pixel art sur son île, ses
+// ondes animées, le nom et le sous-titre, et « Touchez l'antenne pour
+// commencer » (« Cliquez sur l'antenne » à la souris, ELS-79). Toucher
+// l'antenne ouvre l'écran des lieux, avec la transition en zoom du
+// prototype.
 //
 // Il est placé hors de la mise en page commune (App.jsx) : ni barre
 // d'onglets ni mini-lecteur. Aucun son ne démarre ici (RGAA 4.10) : on

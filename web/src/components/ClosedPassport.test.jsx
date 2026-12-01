@@ -160,9 +160,11 @@ describe('Ordinateur : le passeport fermé à l’entrée', () => {
     expect(play).toHaveBeenCalledTimes(1)
     expect(theAudio().src).toBe(TBS.streamUrl)
     // La couverture est fermée : la colonne montre la vue Écoute, avec son
-    // en-tête, et le focus est sur le titre de la vue.
+    // en-tête, et le focus est sur son premier contrôle visible, le bouton
+    // lecture/pause (le titre « En écoute » est masqué à l'écran : un
+    // contour posé sur lui ne se verrait pas).
     const listen = await within(column()).findByRole('region', { name: 'En écoute' })
-    expect(within(listen).getByRole('heading', { level: 1, name: 'En écoute' })).toHaveFocus()
+    await waitFor(() => expect(within(listen).getByRole('button', { name: /^(Écouter|Mettre en pause) TBS eFM$/ })).toHaveFocus())
     expect(within(column()).getByRole('link', { name: 'Me connecter' })).toBeInTheDocument()
     expect(within(column()).queryByRole('heading', { name: 'Elsewhere' })).not.toBeInTheDocument()
     // Le tableau de Séoul n'a été lu qu'une fois : par le cache commun.
@@ -188,7 +190,7 @@ describe('Ordinateur : le passeport fermé à l’entrée', () => {
 
     expect(theAudio().src).toBe(COOL_FM.streamUrl)
     const listen = await within(column()).findByRole('region', { name: 'En écoute' })
-    expect(within(listen).getByRole('heading', { level: 1, name: 'En écoute' })).toHaveFocus()
+    await waitFor(() => expect(within(listen).getByRole('button', { name: /^(Écouter|Mettre en pause) Cool FM$/ })).toHaveFocus())
   })
 
   it('si l’API ne répond pas, pas de bouton, mais une ville de la carte marche toujours', async () => {
@@ -211,6 +213,29 @@ describe('Ordinateur : le passeport fermé à l’entrée', () => {
       expect(play).toHaveBeenCalledTimes(1)
     })
     expect(await within(column()).findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
+  })
+
+  it('si le tableau de la ville trouvée ne revient pas, ni bouton ni « On cherche… » : la consigne reste', async () => {
+    stubAudio()
+    // Séoul est lue une fois (la recherche la trouve), puis sa relecture
+    // échoue : le cache a expiré, couverture restée ouverte plus de 5 minutes.
+    let seoulReads = 0
+    const broken = { status: 500, body: { error: { message: 'Erreur interne', details: [] } } }
+    openDesktop('/', {
+      'GET /places/1/stations': () => (seoulReads++ === 0 ? API['GET /places/1/stations'] : broken),
+    })
+    const user = userEvent.setup()
+    await within(column()).findByRole('button', LISTEN_SEOUL)
+
+    // Six minutes plus tard, un geste redessine la couverture (un clic sur
+    // Lagos, pas encore lue : sans son) : le tableau de Séoul a expiré.
+    vi.setSystemTime(new Date(NOW.getTime() + 6 * 60_000))
+    await user.click(await cityOnMap('Lagos'))
+
+    await waitFor(() => expect(seoulReads).toBe(2))
+    await waitFor(() => expect(within(column()).queryByRole('button', { name: /^Écouter/ })).not.toBeInTheDocument())
+    expect(within(column()).queryByText('On cherche une ville où c’est le soir…')).not.toBeInTheDocument()
+    expect(within(column()).getByText('ou touche une ville sur la carte')).toBeInTheDocument()
   })
 
   it('aucune ville du soir : une ville avec une radio, au hasard', async () => {

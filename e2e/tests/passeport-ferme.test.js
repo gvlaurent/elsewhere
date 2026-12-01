@@ -2,7 +2,8 @@
 // Atlas), dans un vrai navigateur, en 1280 × 800 et en 1440 × 900. À
 // l'ouverture par « / », la carte est là, avec la ville suggérée
 // sélectionnée, et la colonne montre la couverture. Un seul clic sur
-// « Écouter <Ville>, <heure> » lance la radio et ouvre la vue Écoute.
+// « Écouter <Ville>, <heure> » lance la radio et ouvre la vue Écoute, avec le
+// focus sur son bouton lecture/pause.
 //
 // La ville suggérée dépend de l'heure de la CI (une ville où c'est le soir,
 // sinon une ville avec une radio, au hasard) : le test ne nomme donc pas la
@@ -40,7 +41,8 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
         const listen = column.getByRole('region', { name: 'En écoute' });
         await expect(listen).toBeVisible();
         await expect(listen.getByText('En direct', { exact: true })).toBeVisible();
-        await expect(listen.getByRole('heading', { level: 1, name: 'En écoute' })).toBeFocused();
+        // Le focus est sur le premier contrôle visible : le bouton lecture/pause.
+        await expect(listen.locator('.listen-view__toggle')).toBeFocused();
         await expect(column.getByRole('heading', { name: 'Elsewhere' })).toHaveCount(0);
       });
     });

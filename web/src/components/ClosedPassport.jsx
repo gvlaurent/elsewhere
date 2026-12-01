@@ -43,7 +43,7 @@ export const SEARCHING_TEXT = 'On cherche une ville où c’est le soir…'
 // en cas d'erreur, on ne dit pas qu'on cherche (la carte montre l'erreur et
 // « Réessayer »). Renvoie la couverture.
 export function ClosedPassport({ placesStatus }) {
-  const { loadedPlaces, placesReady, place, selectPlace, loadCity, peekCity, replayMoment } = useMapChoice()
+  const { loadedPlaces, placesReady, place, choosePlace, loadCity, peekCity, replayMoment } = useMapChoice()
   // L'heure du bouton avance à chaque minute tant que la couverture est
   // ouverte : c'est l'heure de la ville au moment où l'on clique.
   const now = useCurrentMinute()
@@ -59,7 +59,7 @@ export function ClosedPassport({ placesStatus }) {
     // La ville trouvée est sélectionnée sur la carte, sauf si la personne
     // en a déjà choisi une elle-même pendant la recherche.
     onFound: ({ placeId }) => {
-      if (place === null) selectPlace(placeId)
+      if (place === null) choosePlace(placeId)
     },
   })
 
@@ -79,11 +79,16 @@ export function ClosedPassport({ placesStatus }) {
   // Les radios de la ville suggérée ont quitté le cache (5 minutes, ou plus,
   // couverture restée ouverte) : on les relit, puis on redessine. En
   // attendant, pas de bouton : un clic sans elles ne pourrait pas jouer.
+  // L'effet repart quand ses dépendances changent : la ville trouvée,
+  // l'arrivée ou le départ de son tableau, et la minute (now). Si la
+  // relecture échoue, il réessaie donc une fois par minute. loadCity passe
+  // par le cache commun : une lecture déjà en cours ou faite n'est jamais
+  // redemandée, même si l'effet repart.
   useEffect(() => {
     if (!isWaitingForBoard) return undefined
     let isCancelled = false
-    // Asynchrone : la lecture passe par le cache commun ; une erreur laisse
-    // simplement la couverture sans bouton (la carte marche toujours).
+    // Asynchrone : une erreur laisse simplement la couverture sans bouton,
+    // avec « ou touche une ville sur la carte » (la carte marche toujours).
     loadCity(choice.placeId).then(
       () => !isCancelled && setCacheVersion((version) => version + 1),
       () => {},
@@ -98,7 +103,9 @@ export function ClosedPassport({ placesStatus }) {
     replayMoment(choice.placeId, choice.stationId)
   }
 
-  const isSearching = placesStatus !== 'error' && (status === 'searching' || isWaitingForBoard)
+  // « On cherche… » seulement pendant la recherche elle-même : une fois la
+  // ville trouvée, ce texte serait faux, même si son tableau manque.
+  const isSearching = placesStatus !== 'error' && status === 'searching'
 
   return (
     <div className="closed-passport">

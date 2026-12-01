@@ -52,7 +52,7 @@
 // garde « la couverture est ouverte » et la ferme dès qu'une radio joue,
 // quel que soit le geste (bouton de la couverture, ville de la carte,
 // recherche) : la colonne passe alors sur la vue Écoute, et le focus va à
-// son titre.
+// son premier contrôle (le bouton lecture/pause).
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
@@ -64,6 +64,11 @@ import { MemberMomentsProvider } from '../passport/MemberMomentsProvider.jsx'
 import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
 import { ClosedPassport } from './ClosedPassport.jsx'
 import { PassportColumn } from './PassportColumn.jsx'
+
+// Les éléments qui reçoivent le focus au clavier : le premier, dans la vue
+// Écoute, est son premier contrôle visible (le bouton lecture/pause, ou
+// « Réessayer » si le flux est en panne).
+const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled])'
 
 // Reçoit mainRef (la référence de la zone de contenu, que le lien
 // d'évitement de Layout.jsx met au focus). Renvoie la carte et la colonne.
@@ -81,11 +86,17 @@ export function AtlasShell({ mainRef }) {
   // l'état quand une donnée change » de React), sans attendre un effet.
   if (isCoverOpen && player.station) setIsCoverOpen(false)
 
-  // Après la fermeture, le focus va au titre de la vue Écoute : le bouton
-  // cliqué a disparu, et sans cela le focus retomberait sur <body>. Dans un
-  // effet : la vue doit être affichée pour recevoir le focus.
+  // Après la fermeture, le focus va au premier contrôle de la vue Écoute :
+  // le bouton cliqué a disparu, et sans cela le focus retomberait sur
+  // <body>. Pas sur le titre « En écoute » : il est masqué à l'écran, et son
+  // contour de focus ne se verrait pas. À défaut de contrôle, la zone de la
+  // vue elle-même. Dans un effet : la vue doit être affichée pour recevoir le
+  // focus.
   useEffect(() => {
-    if (wasCoverOpen.current && !isCoverOpen) mainRef.current?.querySelector('h1')?.focus()
+    if (wasCoverOpen.current && !isCoverOpen) {
+      const view = mainRef.current
+      ;(view?.querySelector(FOCUSABLE) ?? view)?.focus()
+    }
     wasCoverOpen.current = isCoverOpen
   }, [isCoverOpen, mainRef])
 
