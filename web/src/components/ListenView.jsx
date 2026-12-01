@@ -16,10 +16,12 @@
 // problèmes du flux (PlayerProblems) et « Garder ce moment »
 // (KeepMomentPanel) sont ceux de l'écran Lecteur du téléphone.
 //
-// « Garder ce moment » vient de la colonne (PassportColumn.jsx, par le
-// contexte de l'Outlet), qui l'appelle une seule fois : voir pourquoi
-// là-bas.
-import { Link, useOutletContext } from 'react-router'
+// « Garder ce moment » vient de KeepMomentProvider (player/), qui
+// l'appelle une seule fois et le partage par un contexte React : la vue
+// marche ainsi dans n'importe quel conteneur (la colonne de l'ordinateur,
+// le futur tiroir du téléphone, ELS-110).
+import { Link } from 'react-router'
+import { useSharedKeepMoment } from '../player/keep-moment-context.js'
 import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
 import { formatLocalTime } from '../time/local-time.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
@@ -30,11 +32,11 @@ import { PixelFlag } from './PixelArt.jsx'
 import { SoundBlocked, StreamFailure } from './PlayerProblems.jsx'
 
 // Ne reçoit rien (le lecteur vient de usePlayer, « Garder ce moment » de
-// la colonne). Renvoie la vue : le lecteur de la radio en cours, ou une
+// KeepMomentProvider). Renvoie la vue : le lecteur de la radio en cours, ou une
 // invitation à choisir une ville sur la carte s'il n'y en a pas.
 export function ListenView() {
   const player = usePlayer()
-  const { keeping } = useOutletContext()
+  const keeping = useSharedKeepMoment()
   const now = useCurrentMinute()
 
   return (

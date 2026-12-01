@@ -5,9 +5,14 @@
 // flux. Aucun lien ne mène à /lecteur ni à /lieux/:id, et ces deux
 // adresses ramènent à /lieux, vue Écoute. Sur téléphone, rien ne change
 // (voir aussi MiniPlayer.test.jsx et PlayerPage.test.jsx, inchangés).
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
+import { AuthProvider } from '../auth/AuthProvider.jsx'
+import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
+import { PlayerProvider } from '../player/PlayerProvider.jsx'
+import { ListenView } from './ListenView.jsx'
 import { MEMBER, callsTo, flagOf, renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
 
 const LAGOS = {
@@ -313,5 +318,26 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
     renderApp('/lecteur')
     expect(await screen.findByRole('heading', { name: 'Lecteur' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'En écoute' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Vue Écoute : prête pour un autre conteneur (tiroir d’ELS-110)', () => {
+  it('s’affiche hors de la colonne passeport, avec « Garder ce moment » fourni par KeepMomentProvider', async () => {
+    stubApi(API)
+    // Pas de colonne ni d'Outlet : un conteneur quelconque, comme le futur
+    // tiroir du téléphone.
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <PlayerProvider>
+            <KeepMomentProvider>
+              <ListenView />
+            </KeepMomentProvider>
+          </PlayerProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    const listen = await screen.findByRole('region', { name: 'En écoute' })
+    expect(within(listen).getByText('Choisis une ville sur la carte pour l’écouter.')).toBeInTheDocument()
   })
 })

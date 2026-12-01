@@ -1196,18 +1196,11 @@ html:has(.entry--leaving) {
 }
 
 /* ==========================================================================
-   Lien d'évitement et éléments cachés, pour les deux versions
+   Lien d'évitement, pour les deux versions
    Depuis la refonte Atlas (ELS-97), l'ordinateur n'a plus de menu latéral
    ni de bandeau de lecture : sa mise en page est le bloc « Coquille Atlas »
    à la fin du fichier. Le téléphone d'ELS-78 ne change pas.
    ========================================================================== */
-
-/* Éléments du mini-lecteur du téléphone ajoutés pour l'ancienne barre de
-   lecture de l'ordinateur (ELS-79) : cachés sur téléphone. */
-.mini-player__place,
-.mini-player__next {
-  display: none;
-}
 
 /* Lien d'évitement (RGAA 12.7) : premier élément atteint par la touche
    Tab, caché au-dessus de l'écran jusqu'à ce qu'il reçoive le focus. Il

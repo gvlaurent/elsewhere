@@ -6,13 +6,9 @@
 //
 // Téléphone seulement : sur ordinateur, depuis la refonte Atlas (ELS-97),
 // la colonne passeport a son propre mini-lecteur (PassportMiniPlayer.jsx)
-// et Layout.jsx n'affiche pas celui-ci. Le lieu de la station et « Radio
-// suivante », ajoutés pour l'ancienne barre de lecture de l'ordinateur
-// (ELS-79, ADR-0016), restent cachés sur téléphone par le CSS (display:
-// none, donc tus aussi par le lecteur d'écran) : le mini-lecteur du
-// téléphone ne change pas jusqu'au tiroir (ELS-110), qui le remplacera.
+// et Layout.jsx n'affiche pas celui-ci. Le tiroir du téléphone (ELS-110)
+// le remplacera. « Radio suivante » est sur l'écran Lecteur.
 import { Link, useLocation } from 'react-router'
-import { formatPlace } from '../pages/place-text.js'
 import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
 import { Icon } from './Icon.jsx'
 import { PixelFlag } from './PixelArt.jsx'
@@ -20,7 +16,7 @@ import { PixelFlag } from './PixelArt.jsx'
 // Le mini-lecteur du téléphone (maquette 04). Ne reçoit rien ; renvoie le
 // mini-lecteur, ou rien s'il n'y a pas de radio ou sur l'écran Lecteur.
 export function MiniPlayer() {
-  const { station, status, nowPlaying, nextInEntry, pause, resume, next } = usePlayer()
+  const { station, status, nowPlaying, pause, resume } = usePlayer()
   const { pathname } = useLocation()
   if (!station || pathname === '/lecteur') return null
 
@@ -32,7 +28,6 @@ export function MiniPlayer() {
       </span>
       <Link to="/lecteur" className="mini-player__link">
         <span className="mini-player__name">{station.name}</span>
-        <span className="mini-player__place">{formatPlace(station)}</span>
         <span className="mini-player__detail">{describeState(status, nowPlaying)}</span>
       </Link>
       {/* Le son ne démarre qu'ici, au toucher (ELS-65). Après un son bloqué
@@ -45,13 +40,6 @@ export function MiniPlayer() {
       >
         <Icon name={isOn ? 'pause' : 'play'} size={22} />
       </button>
-      {/* Seulement s'il y a une autre radio dans la liste d'entrée (le lieu
-          ou le thème d'où l'on vient), comme sur l'écran Lecteur. */}
-      {nextInEntry && (
-        <button type="button" className="mini-player__next" aria-label="Radio suivante" onClick={next}>
-          <Icon name="next" size={22} />
-        </button>
-      )}
     </section>
   )
 }
