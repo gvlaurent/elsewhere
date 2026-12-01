@@ -65,7 +65,7 @@ describe('Ordinateur : la carte à gauche, une colonne passeport à droite', () 
   it('ni menu à gauche ni barre de lecture en bas : la carte, puis la colonne', async () => {
     openDesktop('/lieux')
 
-    expect(await within(map()).findByRole('button', { name: /^Choisir Lagos/ })).toBeInTheDocument()
+    expect(await within(map()).findByRole('button', { name: /^Lagos, Nigeria/ })).toBeInTheDocument()
     expect(within(column()).getByRole('region', { name: 'En écoute' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Bandeau de lecture' })).not.toBeInTheDocument()
