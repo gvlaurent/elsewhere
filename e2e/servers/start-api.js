@@ -3,9 +3,10 @@
 // playwright.config.js) et l'arrête après. Jamais utilisé en production.
 //
 // Ce qu'il fait, dans l'ordre :
-// 1. crée un schéma PostgreSQL jetable chez Supabase et y joue toutes les
-//    migrations, avec l'outil des tests de l'API (ADR-0002). Les vraies
-//    tables ne sont jamais touchées ;
+// 1. crée un schéma PostgreSQL jetable et y joue toutes les migrations,
+//    avec l'outil des tests de l'API (ADR-0002) : chez Supabase en local
+//    (api/.env), sur la base PostgreSQL lancée par la CI en CI (ADR-0028).
+//    Les vraies tables ne sont jamais touchées ;
 // 2. y écrit les lieux, les stations et leurs thèmes de test
 //    (support/test-data.js), sans appeler Radio Browser ;
 // 3. démarre la vraie application (createApp) sur ce schéma, avec un seul
@@ -14,8 +15,9 @@
 // 4. à l'arrêt (SIGTERM envoyé par Playwright, ou Ctrl+C), efface le schéma.
 //
 // Lancé depuis le dossier api/ (cwd réglé par playwright.config.js) : ainsi
-// --env-file lit api/.env, et le chemin du certificat de Supabase
-// (DATABASE_CA_CERT=certs/…) se lit comme pour l'API.
+// --env-file lit api/.env en local, et le chemin du certificat de Supabase
+// (DATABASE_CA_CERT=certs/…) se lit comme pour l'API. En CI, pas de .env :
+// DATABASE_URL vise la base de la CI, sans certificat.
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../api/src/app.js';
