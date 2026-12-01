@@ -31,7 +31,7 @@ import { useElementSize } from '../hooks/use-element-size.js'
 import { nextPointIndex } from '../map/map-keyboard.js'
 import { clusterPlaces } from '../map/map-markers.js'
 import { cityCaption, cityName, groupName, hintAnnouncement } from '../map/map-text.js'
-import { stampKey } from '../map/use-stamped-places.js'
+import { cityKey } from '../passport/week-stamps.js'
 import { MAP_ASPECT_RATIO } from '../map/world-map-grid.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 import { PixelFlag } from './PixelArt.jsx'
@@ -55,7 +55,7 @@ export const HOVER_PREFETCH_DELAY_MS = 120
 // - places : les lieux de GET /api/places (avec latitude et longitude, ou
 //   null : un lieu sans position n'a pas de point) ;
 // - selectedId : l'identifiant de la ville choisie, ou null ;
-// - stamped : un Set des villes tamponnées (clés stampKey), vide sans compte ;
+// - stamped : un Set des villes tamponnées (clés cityKey), vide sans compte ;
 // - hint : l'indice de la ville choisie dont le son n'a pas pu partir,
 //   { placeId, text } (« Clique encore pour écouter. », « Aucune radio en
 //   direct ici pour l'instant. »), ou null ;
@@ -164,7 +164,7 @@ export function PlacesMap({ places, selectedId, stamped, hint, isMember, onChoos
                 point={point}
                 isActive={index === activeIndex}
                 isSelected={point === selectedPoint}
-                isStamped={point.places.some((place) => stamped.has(stampKey(place.countryCode, place.name)))}
+                isStamped={point.places.some((place) => stamped.has(cityKey(place.countryCode, place.name)))}
                 isTipOpen={tipKey === point.key}
                 isGroupOpen={openGroupKey === point.key}
                 selectedId={point === selectedPoint ? selectedId : null}
