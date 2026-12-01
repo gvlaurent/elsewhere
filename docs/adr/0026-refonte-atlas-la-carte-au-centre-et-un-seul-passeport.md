@@ -1,0 +1,117 @@
+# ADR-0026 : refonte Atlas, la carte au centre et un seul passeport, sur ordinateur et sur téléphone
+
+Date : 1er décembre 2026 (ELS-109, pour le ticket parent ELS-95). Statut : accepté, **pas encore codé** (les sous-tickets du ticket parent ELS-95, sauf ELS-108). Remplace en partie l'[ADR-0016](0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md) (points 2 et 3 : le menu latéral et la barre de lecture), l'[ADR-0017](0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) (point 4 : la barre « Lieux en direct » sous la carte, et la règle « le téléphone ne change pas » : la carte arrive sur téléphone) et l'[ADR-0021](0021-page-lieux-ecran-unique-sur-ordinateur.md) (sections 2, 3 et 4 : le bandeau de lecture, le menu « Thème » et les boutons centrés), au fur et à mesure que les tickets de la refonte sont fusionnés. L'habillage pixel art de l'[ADR-0015](0015-habillage-pixel-art-et-ecran-d-entree.md) est retiré de la même façon, sauf les drapeaux en pixels ([ADR-0020](0020-drapeaux-en-pixels-de-tous-les-pays-tires-de-flag-icons.md)), qui restent. Le lecteur unique de l'[ADR-0011](0011-lecteur-unique-son-direct-et-moment-en-attente.md) ne change pas dans son fonctionnement : il sera seulement placé au-dessus des deux conteneurs avec ELS-97 (section 3).
+
+## Contexte
+
+Aujourd'hui, sur ordinateur, l'auditeur pilote Elsewhere depuis **trois zones de commande** à la fois :
+
+- le **menu à gauche** (Lieux, Passeport, Compte), qui mène à des pages séparées ;
+- le bloc **« Lieux en direct »** sous la carte, avec **trois menus déroulants** (« Thème », « Lieu », « Radio »), un bouton « Écouter » et « Surprends-moi » ;
+- le **bandeau de lecture** en bas, qui porte tout le lecteur (ADR-0021).
+
+Sur ordinateur, **la carte sert à choisir un lieu** (ADR-0017), mais elle partage l'écran avec trois menus et un bandeau qui font la même chose : un point choisit le lieu dans le menu « Lieu », puis c'est le bouton « Écouter » qui lance le son. Sur téléphone, la carte est décorative : seule l'image du monde de l'habillage pixel art s'y montre, sans lieu cliquable (ADR-0015, ADR-0017, PRD F13) ; on passe par la liste des lieux, puis par des écrans séparés pour le lecteur, le passeport, les moments et le compte.
+
+Le canevas de design propose plusieurs pistes. Gabriel retient la **maquette B, « Atlas »** (`docs/design/atlas/`, lire son `README.md`), le 1er décembre 2026, pour l'ordinateur **et** pour le téléphone, et décide de la lancer **sans attendre la fin du gel** (section 5).
+
+Contraintes qui ne changent pas : jamais de faux titre ; le son part dans le geste lui-même (`play()` jamais après un `await`, règle de Safari) ; il continue écran verrouillé, avec les commandes Media Session, Android compris (ELS-65, ELS-76, ADR-0011) ; l'API et la base ne bougent pas ; les adresses `/`, `/lieux`, `/passeport`, `/moments`, `/compte` marchent toujours ; les règles d'accessibilité du projet (vrais boutons et liens, focus visible, cibles de 44 px, contraste de 4,5:1, un bouton pour chaque geste, `prefers-reduced-motion`).
+
+## Décision
+
+### 1. La carte d'abord
+
+La carte du monde occupe l'espace principal, sur les deux tailles d'écran. **On touche une ville pour l'écouter** : le toucher (ou le clic) est le geste qui lance le son, sans formulaire intermédiaire. Le détail (points, recherche, thèmes sur la carte) est dans ELS-98, ELS-111, ELS-99 et ELS-112.
+
+### 2. Un seul passeport, couleur encre, à cinq vues
+
+Tout le reste est regroupé dans **un seul panneau, le passeport**, avec cinq vues : **Écoute**, **Passeport** (les pays visités, F6), **Mes moments**, **Compte** et **Connexion**. Le passeport change de vue **sans recharger la page**. Seul son conteneur dépend de la taille de l'écran :
+
+| | Ordinateur (≥ 64rem, `useDesktop`) | Téléphone |
+| --- | --- | --- |
+| Conteneur | une **colonne à droite**, toujours visible | un **tiroir en bas**, à trois hauteurs : replié (mini-lecteur), à mi-hauteur (vue Écoute), plein écran (les autres vues) |
+| Carte | à gauche, le reste de la largeur | derrière le tiroir, avec une **bascule « Carte / Liste »** : la liste des lieux reste un chemin complet |
+| Gestes | souris et clavier | glisser le tiroir, déplacer la carte ; **chaque geste a aussi un bouton** |
+
+**La lecture ne s'arrête jamais** : hors de la vue Écoute (et tiroir replié), un **mini-lecteur** reste visible.
+
+### 3. Le principe technique : un lecteur, des vues écrites une fois, deux conteneurs
+
+```mermaid
+flowchart TB
+    PP["PlayerProvider<br/>le seul &lt;audio&gt; (ADR-0011),<br/>placé au-dessus avec ELS-97"] --> L["Layout"]
+    L --> MAP["Carte (ou Liste sur téléphone)"]
+    L --> C{"useDesktop ?"}
+    C -- "oui" --> COL["Colonne à droite"]
+    C -- "non" --> TIR["Tiroir à trois hauteurs"]
+    COL --> V["Vues du passeport, écrites une fois :<br/>Écoute · Passeport · Mes moments · Compte · Connexion"]
+    TIR --> V
+    V -- "usePlayer()" --> PP
+```
+
+- **Un seul lecteur.** `PlayerProvider` garde le **seul élément `<audio>`** de l'application. Aujourd'hui, il est placé *dans* `Layout`, et l'écran d'entrée (`EntryRoute`) est hors de `Layout`. Avec ELS-97, il **sera placé au-dessus des deux conteneurs** (colonne et tiroir). Changer de vue, de hauteur de tiroir ou de largeur de fenêtre (passer de la colonne au tiroir) ne démonte jamais le lecteur : le son ne coupe pas, et Media Session garde la radio.
+- **Les vues sont écrites une fois.** Écoute, Passeport, Mes moments, Compte et Connexion sont chacune **un seul composant**, posé dans la colonne ou dans le tiroir. Il n'y a jamais deux versions d'une même vue ; seul le conteneur change.
+- **Les adresses existantes sont gardées** et ouvrent la carte avec la bonne vue, sur les deux tailles (ELS-97) :
+  - `/` garde l'écran d'entrée actuel jusqu'à ELS-101 (le passeport fermé) ;
+  - `/lieux` → Écoute ;
+  - `/passeport` et `/passeport/:countryCode` → Passeport ;
+  - `/moments` → Mes moments ;
+  - `/compte` → Compte, ou Connexion sans compte ; `/connexion` et `/inscription` → Connexion ;
+  - `/lecteur`, `/lieux/:id`, `/themes` et `/themes/:slug` → renvoyées vers Écoute, comme elles le sont déjà vers la page Lieux sur ordinateur (ADR-0021).
+
+  Changer de vue met l'adresse à jour sans recharger la page, et le bouton « retour » du navigateur revient à la vue précédente. Un favori ou un lien partagé vers l'une de ces adresses ne casse jamais.
+- **En tête du passeport, sans prénom.** L'API ne connaît pas de prénom : un compte, c'est un e-mail. La colonne affiche donc « Passeport », jamais un nom inventé. Le bouton rond montre l'initiale de l'e-mail si l'on est connecté (`aria-label` « Mon compte »), une silhouette sinon (`aria-label` « Me connecter »). Un prénom demanderait de changer l'API et la base : il est hors de la refonte.
+- **Aucune nouvelle librairie** pour le tiroir, la carte ou les gestes : React, CSS et les événements du navigateur suffisent. Une librairie demandée en cours de route serait décidée avec Gabriel.
+- **Couleurs et polices** viennent des jetons de design (variables CSS, ELS-96), jamais écrites en dur dans les composants de la refonte.
+
+### 4. Ce qui disparaît, ce qui ne change pas
+
+**Disparaît, ticket par ticket, au fur et à mesure qu'il est remplacé :**
+
+- sur ordinateur, le **menu à gauche** (ADR-0016, point 2), le bloc **« Lieux en direct »** et ses **trois menus** (ADR-0017 point 4, ADR-0021 sections 3 et 4), le **bouton « Écouter » en double** et le **bandeau de lecture** du bas (ADR-0021, section 2) ;
+- sur téléphone, les **écrans séparés** du lecteur, du passeport, des moments et du compte, remplacés par les vues du tiroir ;
+- l'habillage pixel art (ADR-0015), **sauf les drapeaux en pixels** (ELS-85, ADR-0020), qui restent.
+
+**Ne change pas :**
+
+- **l'API et la base** : aucune route nouvelle ni changée, aucune migration ; la section 7 du PRD reste telle quelle ;
+- **le lecteur** de l'ADR-0011 et ses **contraintes audio du téléphone** (ELS-65, ELS-76) : le son part dans le geste, continue écran verrouillé, avec les commandes Media Session ;
+- **jamais de faux titre** (ADR-0010, ADR-0023) ;
+- les **drapeaux en pixels** (ADR-0020) ;
+- les **adresses** existantes (section 3).
+
+### 5. Levée du gel pour la refonte, et ordre des tickets
+
+Le gel des fonctionnalités (ELS-30) courait jusqu'à la soutenance du 14 décembre 2026. **Gabriel le lève le 1er décembre 2026 pour la refonte Atlas : le ticket parent ELS-95 et ses sous-tickets, sauf ELS-108, qui reste en attente** (`docs/prd.md`, en tête ; `CONTRIBUTING.md`, section « Gel »). Ses sous-tickets n'ont pas besoin d'exception chacun.
+
+**Risque assumé** : au moment de la soutenance, le site en ligne peut être **en cours de refonte** (une partie des écrans dans le nouveau style, une partie dans l'ancien).
+
+**Comment on le limite :**
+
+- **chaque pull request laisse le site utilisable**, sur les deux tailles : on peut s'arrêter après n'importe quel ticket (la CI doit être verte, comme pour toute PR) ;
+- **l'ordinateur d'abord** : ELS-96 (jetons), ELS-97 (carte et colonne, un seul lecteur), ELS-100, ELS-98, ELS-99, ELS-104, ELS-106, ELS-105, ELS-103, ELS-101, ELS-107 ;
+- **puis le téléphone** : ELS-110 (le tiroir), ELS-111, ELS-112, ELS-113, ELS-114, ELS-115. **Jusqu'à ELS-110, le téléphone garde sa navigation actuelle** (onglets, écrans séparés) ;
+- ELS-108 (connexion par lien e-mail) reste en attente : la vue Connexion garde l'e-mail et le mot de passe.
+
+### 6. Point ouvert
+
+- **« Surprends-moi »** (F13, ADR-0017, ADR-0019) n'apparaît pas dans les maquettes Atlas, et aucun ticket de la refonte ne le retire. Il reste jusqu'à ce que Gabriel décide de sa place (dans la carte, dans la vue Écoute, ou retiré) ; la décision s'écrira dans le ticket concerné.
+
+## Options écartées
+
+### Les autres pistes du canevas de design
+
+- Deux autres pistes du canevas de design, **la console flottante « Nuit »** et **le curseur « Fréquence »**, n'ont pas été retenues par Gabriel le 1er décembre 2026 au profit d'Atlas.
+
+### Les choix techniques
+
+- **Garder deux versions des vues** (une pour la colonne, une pour le tiroir) : deux codes à tenir à jour, et des écarts garantis entre ordinateur et téléphone.
+- **Un lecteur par conteneur** : passer de la colonne au tiroir couperait le son, et deux `<audio>` pourraient jouer ensemble (déjà écarté par l'ADR-0011).
+- **Attendre le 14 décembre pour commencer** : plus sûr pour la soutenance, qui montrerait un site stable. Gabriel choisit de commencer tout de suite et d'assumer le risque d'un site en cours de refonte, avec les garde-fous de la section 5.
+
+## Conséquences
+
+- Chaque ticket de la refonte met à jour `docs/architecture.md` (statut « décidé » → « codé ») et le schéma du `README.md`, et signale en tête des ADR-0015, 0016, 0017 et 0021 ce qu'il retire vraiment.
+- Le PRD gagne l'écart n° 16, et F13 vaut aussi pour le téléphone : la carte n'est plus réservée à l'ordinateur.
+- Les maquettes sont rangées dans `docs/design/atlas/` : elles donnent le rendu visé, pas des composants à copier ; en cas d'écart, le ticket l'emporte.
+- Chaque ticket qui touche au lecteur, à un geste ou à la carte du téléphone écrit dans sa PR la liste précise des essais à faire par Gabriel sur téléphone. Les essais complets sur un vrai iPhone et un vrai Android sont ceux d'ELS-115 (et de la définition de terminé d'ELS-95).
+- Le mot « passeport » désigne désormais deux choses : le **panneau** à cinq vues, et la **vue Passeport** (les pays visités, F6). Le glossaire les distingue.
