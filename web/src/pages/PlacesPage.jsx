@@ -22,6 +22,7 @@ import { Link } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
+import { LoadingStatus } from '../components/LoadingStatus.jsx'
 import { PixelFlag, WaveLogo, WorldMap } from '../components/PixelArt.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
 import { useDesktop } from '../hooks/use-desktop.js'
@@ -59,7 +60,9 @@ function PhonePlacesPage() {
       </header>
       <section className="section" aria-labelledby="places-title">
         <h2 id="places-title">Lieux en direct</h2>
-        {status === 'loading' && <p role="status">Chargement…</p>}
+        {/* Après 3 s d'attente, le texte annonce le réveil du serveur
+            (ELS-119) ; une vraie erreur garde LoadError (ELS-69). */}
+        {status === 'loading' && <LoadingStatus />}
         {status === 'error' && <LoadError error={error} onRetry={retry} />}
         {status === 'success' && <PlaceList places={places} />}
       </section>

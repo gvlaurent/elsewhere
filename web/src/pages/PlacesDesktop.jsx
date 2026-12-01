@@ -59,6 +59,7 @@ import { LoadError } from '../components/LoadError.jsx'
 import { PlaceSearch } from '../components/PlaceSearch.jsx'
 import { PlacesMap } from '../components/PlacesMap.jsx'
 import { ThemeChips } from '../components/ThemeChips.jsx'
+import { useLoadingMessage } from '../hooks/use-loading-message.js'
 import { useMapChoice } from '../map/use-map-choice.js'
 import { useStampedPlaces } from '../map/use-stamped-places.js'
 
@@ -94,6 +95,9 @@ export function PlacesDesktop({ status, error, retry }) {
   const isMember = Boolean(useContext(AuthContext)?.user)
   // Les villes déjà tamponnées par le membre connecté (vide sans compte).
   const stamped = useStampedPlaces(loadedPlaces)
+  // « Chargement… », puis le réveil du serveur après 3 s (ELS-119), écrit
+  // au milieu de la carte, dans sa région role="status".
+  const placesLoadingMessage = useLoadingMessage(status === 'loading')
 
   return (
     <div className="places-desktop">
@@ -128,18 +132,20 @@ export function PlacesDesktop({ status, error, retry }) {
         isMember={isMember}
         onChoose={chooseFromMap}
         onPrefetch={prefetchBoard}
-        message={mapMessage(status, isThemeLoading, loadedPlaces, themeList)}
+        message={mapMessage(status, placesLoadingMessage, isThemeLoading, loadedPlaces, themeList)}
       />
     </div>
   )
 }
 
 // Le texte écrit au milieu de la carte quand elle n'a aucune ville à
-// montrer. Reçoit l'état de la liste des lieux, si la liste du thème est en
-// cours de lecture, la liste chargée et celle du thème (ou null). Renvoie
-// le texte, ou null.
-function mapMessage(status, isThemeLoading, loadedPlaces, themeList) {
-  if (status === 'loading' || isThemeLoading) return 'Chargement…'
+// montrer. Reçoit l'état de la liste des lieux, le texte d'attente de cette
+// liste (useLoadingMessage : « Chargement… » ou le réveil du serveur,
+// ELS-119), si la liste du thème est en cours de lecture, la liste chargée
+// et celle du thème (ou null). Renvoie le texte, ou null.
+function mapMessage(status, placesLoadingMessage, isThemeLoading, loadedPlaces, themeList) {
+  if (status === 'loading') return placesLoadingMessage
+  if (isThemeLoading) return 'Chargement…'
   // Règle du thème vide (ELS-24) : on le dit, sur la carte.
   if (themeList?.length === 0) return 'Aucune radio de ce thème en ce moment.'
   if (status === 'success' && loadedPlaces.length === 0) return 'Aucune ville n’a de radio en direct pour l’instant.'

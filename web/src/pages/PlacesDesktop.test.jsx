@@ -273,6 +273,46 @@ describe('Page des lieux sur ordinateur : la carte Atlas et ses villes (ELS-98)'
 // La vue Écoute de la colonne est-elle affichée ? (sa région « En écoute »)
 const isListenViewShown = () => screen.queryByRole('region', { name: 'En écoute' }) !== null
 
+describe('Page des lieux sur ordinateur : le serveur qui se réveille (ELS-119)', () => {
+  it('lieux lents à venir : la carte dit que le serveur se réveille après 3 s, puis montre les villes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    stubMedia({ desktop: true, finePointer: true })
+    let answer
+    const places = new Promise((resolve) => {
+      answer = resolve
+    })
+    stubApi({ ...API, 'GET /places': () => places })
+    renderApp('/lieux')
+
+    const message = () => document.querySelector('.places-map__message')
+    expect(message()).toHaveTextContent('Chargement…')
+    expect(message()).toHaveAttribute('role', 'status')
+    act(() => vi.advanceTimersByTime(3000))
+    expect(message()).toHaveTextContent('Le serveur se réveille, ça peut prendre jusqu’à une minute…')
+
+    await act(async () => answer({ status: 200, body: { places: [DAKAR, LAGOS, MEXICO] } }))
+    expect(await screen.findByRole('button', { name: /^Lagos, Nigeria/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Le serveur se réveille/)).not.toBeInTheDocument()
+  })
+
+  it('une vraie erreur après le message de réveil : le message d’erreur et « Réessayer », plus le réveil', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    stubMedia({ desktop: true, finePointer: true })
+    let answer
+    const places = new Promise((resolve) => {
+      answer = resolve
+    })
+    stubApi({ ...API, 'GET /places': () => places })
+    renderApp('/lieux')
+    act(() => vi.advanceTimersByTime(3000))
+
+    await act(async () => answer(SERVER_ERROR))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur interne du serveur')
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.queryByText(/Le serveur se réveille/)).not.toBeInTheDocument()
+  })
+})
+
 describe('Page des lieux sur ordinateur : la colonne ne change de vue que si le son part (relecture ELS-98)', () => {
   // Ouvre la page sur la vue Compte (Connexion sans compte), pour voir si
   // un clic sur la carte fait changer la colonne de vue.
