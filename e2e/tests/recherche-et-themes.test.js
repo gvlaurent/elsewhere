@@ -6,8 +6,8 @@
 //   ligne, puis les puces de thèmes ; la page ne défile pas ;
 // - les puces font au moins 44 px de haut. Depuis ELS-107 (décision du
 //   coordinateur, 1er décembre 2026), elles ne défilent plus : quand elles
-//   ne tiennent pas à côté du champ, elles passent dessous, sur deux
-//   rangées au plus, toutes visibles ;
+//   ne tiennent pas à côté du champ, elles passent dessous et vont à la
+//   ligne, toutes visibles, quel que soit le nombre de thèmes ;
 // - la recherche se manipule au clavier (flèches, Entrée, Échap), et son
 //   texte est en 16 px ;
 // - un thème sans radio le dit sur la carte, sans aucune ville.
@@ -68,20 +68,23 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
         expect(overflow).toBeLessThanOrEqual(0);
       });
 
-      await test.step('les puces : 44 px de haut au moins, deux rangées au plus, aucune cachée ni défilante', async () => {
+      await test.step('les puces : 44 px de haut au moins, aucune cachée ni défilante, toutes au-dessus de la carte', async () => {
+        // Vrai quel que soit le nombre de thèmes : elles vont à la ligne
+        // autant qu'il le faut, au lieu de défiler (ELS-107).
+        const map = await boxOf(page.locator('.places-map'));
         const boxes = [];
         for (const chip of await chips.getByRole('button').all()) boxes.push(await boxOf(chip));
-        for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
-        // Deux rangées au plus.
-        const rows = new Set(boxes.map((box) => Math.round(box.y)));
-        expect(rows.size).toBeLessThanOrEqual(2);
-        // Rien ne défile ni ne déborde : chaque puce est dans la fenêtre.
+        for (const box of boxes) {
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+          expect(box.y + box.height).toBeLessThanOrEqual(map.y);
+        }
         const { scrollWidth, clientWidth } = await chips.evaluate((row) => ({
           scrollWidth: row.scrollWidth,
           clientWidth: row.clientWidth,
         }));
         expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
-        for (const box of boxes) expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
         // « Tout » est la puce active, pleine (encre).
         await expect(chips.getByRole('button', { name: 'Tout' })).toHaveAttribute('aria-pressed', 'true');
       });

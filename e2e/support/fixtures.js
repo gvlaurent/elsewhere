@@ -2,7 +2,7 @@
 // fichier de test importe test et expect d'ici, et non de @playwright/test,
 // pour recevoir sans rien écrire :
 // - le saut des tests quand la base manque (DATABASE_URL absente) ;
-// - le son simulé (voir simulateAudio) ;
+// - le son simulé (voir simulateAudio), et playedSources pour le lire ;
 // - des raccourcis pour créer un membre ou garder un moment par l'API ;
 // - passEntryScreen, qui passe l'écran d'entrée (ELS-78).
 import { test as base, expect } from '@playwright/test';
@@ -75,6 +75,28 @@ export const test = base.extend({
     await use(page);
   },
 });
+
+// Les adresses des flux que le lecteur a demandées, dans l'ordre (son
+// simulé, voir simulateAudio). Reçoit la page ; renvoie un tableau
+// d'adresses. Un seul endroit pour tous les fichiers de tests.
+export function playedSources(page) {
+  return page.evaluate(() => window.__e2eAudio.sources);
+}
+
+// Attend que les radios d'une ville soient lues (GET /api/places/:id/stations,
+// le tableau du direct que la carte garde en cache). Pourquoi : un clic sur
+// une ville ne lance le son que si ses radios sont déjà là (règle du son
+// dans le geste, ADR-0027) ; on attend cet état, puis on clique une seule
+// fois. Reçoit la page et le nom de la ville ; renvoie une promesse à créer
+// AVANT le geste qui déclenche la lecture (ouverture de la page, survol,
+// focus) : la ville n'est lue qu'une fois, ensuite elle vient du cache.
+export function waitForBoard(page, placeName) {
+  return page.waitForResponse(async (response) => {
+    if (!/\/api\/places\/\d+\/stations$/.test(new URL(response.url()).pathname)) return false;
+    const body = await response.json().catch(() => null);
+    return body?.place?.name === placeName;
+  });
+}
 
 // Crée un membre par l'API, avec le consentement, et le connecte dans le
 // navigateur de la page (page.request partage les cookies de la page).

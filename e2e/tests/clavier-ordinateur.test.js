@@ -4,31 +4,26 @@
 // des villes, annonces).
 //
 // Après le chargement de la page, tout passe par page.keyboard : Tab,
-// Maj+Tab, Entrée, Espace, les flèches et Échap. Aucun clic. À chaque arrêt
-// de la touche Tab, tabTo (support/accessibilite.js) vérifie que le focus
-// se voit : un contour d'au moins 2 px, à 3:1 au moins contre son fond
-// (WCAG 1.4.11). Atteindre chaque élément visé, en passant par la sortie
-// de la page puis en revenant au début, prouve qu'aucune zone ne piège le
-// focus.
+// Maj+Tab, Entrée, Espace, les flèches et Échap (liste de la recherche,
+// texte de « Ce qu'on garde »). Aucun clic. À chaque arrêt de la touche
+// Tab, tabTo (support/accessibilite.js) vérifie que le focus se voit : un
+// contour d'au moins 2 px, à 3:1 au moins contre son fond (WCAG 1.4.11).
+// Atteindre chaque élément visé, en passant par la sortie de la page puis
+// en revenant au début, prouve qu'aucune zone ne piège le focus.
 //
 // Le parcours : couverture (passeport fermé) → vue Écoute (pause, lecture)
-// → inscription → recherche (Échap, puis une radio) → tamponner → thèmes →
+// → inscription (« Ce qu'on garde » déplié puis replié) → recherche (Échap, puis une radio) → tamponner → thèmes →
 // carte (flèches, Entrée) → tamponner → Mes moments (réécouter, supprimer
 // puis annuler) → mini-lecteur → lien d'évitement → Compte → déconnexion
 // → connexion.
-import { test, expect } from '../support/fixtures.js';
+import { test, expect, playedSources, waitForBoard } from '../support/fixtures.js';
 import { TEST_PASSWORD, uniqueEmail } from '../support/test-data.js';
 import { expectFocusVisible, focusState, tabTo } from '../support/accessibilite.js';
-
-// Les adresses de flux demandées par le lecteur (son simulé, fixtures.js).
-function playedSources(page) {
-  return page.evaluate(() => window.__e2eAudio.sources);
-}
 
 test.describe('ordinateur en 1280 × 800, au clavier seul', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-  test('tout le parcours sans souris : le focus se voit toujours, rien ne le piège, Échap ferme la recherche', async ({ page }, testInfo) => {
+  test('tout le parcours sans souris : le focus se voit toujours, rien ne le piège, Échap ferme ce qui s’ouvre', async ({ page }, testInfo) => {
     // Un parcours long : plus de temps que les 60 s par défaut.
     test.setTimeout(120_000);
     const email = uniqueEmail('clavier');
@@ -37,6 +32,14 @@ test.describe('ordinateur en 1280 × 800, au clavier seul', () => {
     const search = page.getByRole('combobox', { name: 'Chercher une ville ou une radio' });
     const announcer = column.getByTestId('view-announcer');
     const main = page.getByRole('main');
+    // Le bouton lecture/pause de la vue Écoute, par son nom : « Mettre en
+    // pause <radio> » quand elle joue, « Écouter <radio> » sinon.
+    const listenToggle = listen.getByRole('button', { name: /^(Mettre en pause|Écouter) / });
+    // Les radios de Lagos et de Lisbonne, lues une seule fois pendant le
+    // parcours (ouverture, focus sur la carte, frappe dans la recherche),
+    // puis gardées en cache : attentes créées avant tout geste.
+    const lagosBoard = waitForBoard(page, 'Lagos');
+    const lisbonBoard = waitForBoard(page, 'Lisbonne');
     // Ce test ne lit aucun titre (voir carte-atlas.test.js).
     await page.route('**/api/stations/*/now-playing', (route) => route.abort());
 
@@ -53,18 +56,18 @@ test.describe('ordinateur en 1280 × 800, au clavier seul', () => {
       await page.keyboard.press('Enter');
       await expect(listen).toBeVisible();
       // Le focus suit : le bouton lecture/pause de la vue Écoute.
-      await expect(listen.locator('.listen-view__toggle')).toBeFocused();
+      await expect(listenToggle).toBeFocused();
       await expectFocusVisible(page);
       expect(await playedSources(page)).toHaveLength(1);
     });
 
     await test.step('vue Écoute : Espace met en pause, puis relance', async () => {
-      const toggle = listen.locator('.listen-view__toggle');
-      await expect(toggle).toHaveAccessibleName(/^Mettre en pause /);
+      await expect(listenToggle).toHaveAccessibleName(/^Mettre en pause /);
       await page.keyboard.press('Space');
-      await expect(toggle).toHaveAccessibleName(/^Écouter /);
+      await expect(listenToggle).toHaveAccessibleName(/^Écouter /);
+      await expect(listenToggle).toBeFocused();
       await page.keyboard.press('Space');
-      await expect(toggle).toHaveAccessibleName(/^Mettre en pause /);
+      await expect(listenToggle).toHaveAccessibleName(/^Mettre en pause /);
     });
 
     await test.step('inscription : le bouton rond, l’onglet « Créer mon passeport », le formulaire, Entrée', async () => {
@@ -83,12 +86,21 @@ test.describe('ordinateur en 1280 × 800, au clavier seul', () => {
       await tabTo(page, consent);
       await page.keyboard.press('Space');
       await expect(consent).toBeChecked();
+      // « Ce qu'on garde » : Entrée déplie le texte complet, Échap le replie,
+      // et le focus reste sur le bouton.
+      const details = column.getByRole('button', { name: 'Ce qu’on garde' });
+      await tabTo(page, details);
+      await page.keyboard.press('Enter');
+      await expect(details).toHaveAttribute('aria-expanded', 'true');
+      await page.keyboard.press('Escape');
+      await expect(details).toHaveAttribute('aria-expanded', 'false');
+      await expect(details).toBeFocused();
       await tabTo(page, column.getByRole('button', { name: 'Créer mon passeport' }));
       await page.keyboard.press('Enter');
       // Retour à la vue de départ, connecté ; le son n'a pas été coupé.
       await expect(column.getByRole('link', { name: 'Mon compte' })).toBeVisible();
       await expect(listen).toBeVisible();
-      await expect(listen.locator('.listen-view__toggle')).toHaveAccessibleName(/^Mettre en pause /);
+      await expect(listenToggle).toHaveAccessibleName(/^Mettre en pause /);
     });
 
     await test.step('recherche : Échap ferme la liste, puis une radio choisie aux flèches joue', async () => {
@@ -147,12 +159,11 @@ test.describe('ordinateur en 1280 × 800, au clavier seul', () => {
       await expect(lagos).toBeFocused();
       await expectFocusVisible(page);
       expect(await playedSources(page)).toHaveLength(before);
-      // Entrée : le son part dans le geste. Si les radios ne sont pas encore
-      // lues, la ville est choisie sans son et la touche suivante joue.
-      await expect(async () => {
-        await page.keyboard.press('Enter');
-        expect((await playedSources(page)).at(-1)).toMatch(/lagos|eko/);
-      }).toPass();
+      // Entrée : le son part dans le geste, une fois les radios de Lagos
+      // lues (au plus tard au focus des flèches).
+      await lagosBoard;
+      await page.keyboard.press('Enter');
+      await expect.poll(async () => (await playedSources(page)).at(-1)).toMatch(/lagos|eko/);
       await expect(listen.getByRole('heading', { level: 2, name: 'Lagos' })).toBeVisible();
       await expect(lagos).toBeFocused();
     });
@@ -182,10 +193,10 @@ test.describe('ordinateur en 1280 × 800, au clavier seul', () => {
 
       const replay = column.getByRole('button', { name: /^Réécouter Lisboa Jazz,/ });
       await tabTo(page, replay);
-      await expect(async () => {
-        await page.keyboard.press('Enter');
-        expect((await playedSources(page)).at(-1)).toBe('https://flux.e2e.invalid/lisboa-jazz');
-      }).toPass();
+      // Les radios de Lisbonne sont lues depuis la recherche : Entrée joue.
+      await lisbonBoard;
+      await page.keyboard.press('Enter');
+      await expect.poll(async () => (await playedSources(page)).at(-1)).toBe('https://flux.e2e.invalid/lisboa-jazz');
       await expect(column.getByRole('region', { name: 'Mini-lecteur' })).toContainText('Lisboa Jazz');
 
       await tabTo(page, column.getByRole('button', { name: 'Supprimer le moment de Lisboa Jazz' }));

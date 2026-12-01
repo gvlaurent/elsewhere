@@ -14,7 +14,7 @@
 // - plus de menus « Thème », « Lieu », « Radio », ni « Écouter », ni
 //   « Surprends-moi » (« Ailleurs » le remplace, ELS-100), ni aucun lien
 //   vers le tableau du direct (ELS-86, ADR-0021).
-import { test, expect, passEntryScreen } from '../support/fixtures.js';
+import { test, expect, passEntryScreen, playedSources } from '../support/fixtures.js';
 
 const WIDE = { width: 1280, height: 800 };
 
@@ -27,12 +27,6 @@ async function boxOf(locator) {
   const box = await locator.boundingBox();
   expect(box, 'l’élément doit être affiché').not.toBeNull();
   return box;
-}
-
-// Les adresses de flux demandées par le lecteur depuis le chargement de la
-// page (son simulé, voir support/fixtures.js).
-function playedSources(page) {
-  return page.evaluate(() => window.__e2eAudio.sources);
 }
 
 test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, la recherche au clavier', async ({ page }) => {

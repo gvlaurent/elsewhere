@@ -8,12 +8,7 @@
 // compte, la vue invite à créer son passeport, et montre le moment en
 // attente en tampon, avec la date et l'heure sur place au toucher. Les captures sont jointes
 // au rapport (et rangées dans docs/images/els-103-passeport-*.png).
-import { test, expect, keepMomentViaApi, registerMember } from '../support/fixtures.js';
-
-// Les adresses de flux demandées par le lecteur (son simulé, fixtures.js).
-function playedSources(page) {
-  return page.evaluate(() => window.__e2eAudio.sources);
-}
+import { test, expect, keepMomentViaApi, registerMember, playedSources } from '../support/fixtures.js';
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
   const size = `${viewport.width}x${viewport.height}`;

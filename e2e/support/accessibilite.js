@@ -8,6 +8,46 @@
 // Ce que chaque mesure prouve est décrit dans docs/accessibilite.md.
 import { expect } from './fixtures.js';
 
+// Les calculs de couleur, écrits une seule fois et exécutés DANS la page
+// (où getComputedStyle donne les couleurs) : lecture d'une couleur CSS,
+// mélange d'une couleur semi-transparente avec son fond, luminance et
+// rapport de contraste (formule des WCAG 2, la même que
+// web/src/atlas-tokens.test.js). Playwright envoie cette fonction à la
+// page, qui la range dans window.__e2eContrast.
+function installContrastTools() {
+  if (window.__e2eContrast) return;
+  // Une couleur calculée (« rgb(…) » ou « rgba(…) ») → { r, g, b, a }.
+  const parse = (color) => {
+    const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
+    return { r, g, b, a };
+  };
+  // Une couleur posée sur une autre, selon son opacité.
+  const blend = (top, under) => ({
+    r: top.r * top.a + under.r * (1 - top.a),
+    g: top.g * top.a + under.g * (1 - top.a),
+    b: top.b * top.a + under.b * (1 - top.a),
+    a: 1,
+  });
+  const luminance = ({ r, g, b }) => {
+    const channel = (value) => {
+      const c = value / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+  const ratio = (x, y) => {
+    const [light, dark] = [luminance(x), luminance(y)].sort((p, q) => q - p);
+    return (light + 0.05) / (dark + 0.05);
+  };
+  window.__e2eContrast = { parse, blend, ratio };
+}
+
+// Pose les calculs dans la page, s'ils n'y sont pas encore (une nouvelle
+// page ou un rechargement les efface). Reçoit la page ; ne renvoie rien.
+async function withContrastTools(page) {
+  await page.evaluate(installContrastTools);
+}
+
 // Calcule, dans la page, ce qu'il faut savoir de l'élément qui a le focus :
 // son nom lisible, le contour qui le signale (le sien, ou celui d'un parent
 // proche, comme le champ arrondi de la recherche qui entoure son <input>),
@@ -16,26 +56,11 @@ import { expect } from './fixtures.js';
 // ratio, inViewport }, ou { inPage: false } si le focus a quitté la page
 // (barre d'adresse du navigateur, après le dernier élément).
 export async function focusState(page) {
+  await withContrastTools(page);
   return page.evaluate(() => {
     const element = document.activeElement;
     if (!element || element === document.body) return { inPage: false };
-    // Une couleur CSS calculée (« rgb(…) » ou « rgba(…) ») → { r, g, b, a }.
-    const parse = (color) => {
-      const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
-      return { r, g, b, a };
-    };
-    // Luminance relative, puis rapport de contraste (WCAG 2).
-    const luminance = ({ r, g, b }) => {
-      const channel = (value) => {
-        const c = value / 255;
-        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      };
-      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-    };
-    const ratio = (x, y) => {
-      const [light, dark] = [luminance(x), luminance(y)].sort((p, q) => q - p);
-      return (light + 0.05) / (dark + 0.05);
-    };
+    const { parse, ratio } = window.__e2eContrast;
     // Le fond derrière un contour : celui du premier parent opaque. Le
     // contour est dessiné hors de l'élément (outline-offset), donc sur le
     // fond de son parent.
@@ -115,28 +140,9 @@ export async function tabTo(page, target, { back = false, max = 40 } = {}) {
 // Reçoit la page et le sélecteur de la zone ; renvoie la liste des couples
 // mesurés : { pair, ratio, needed, ok, sample }.
 export async function measureTextContrast(page, rootSelector) {
+  await withContrastTools(page);
   return page.evaluate((selector) => {
-    const parse = (color) => {
-      const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
-      return { r, g, b, a };
-    };
-    const blend = (top, under) => ({
-      r: top.r * top.a + under.r * (1 - top.a),
-      g: top.g * top.a + under.g * (1 - top.a),
-      b: top.b * top.a + under.b * (1 - top.a),
-      a: 1,
-    });
-    const luminance = ({ r, g, b }) => {
-      const channel = (value) => {
-        const c = value / 255;
-        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      };
-      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-    };
-    const ratio = (x, y) => {
-      const [light, dark] = [luminance(x), luminance(y)].sort((p, q) => q - p);
-      return (light + 0.05) / (dark + 0.05);
-    };
+    const { parse, blend, ratio } = window.__e2eContrast;
     // Le fond réel : les fonds des parents, du plus proche au premier
     // opaque, empilés dans l'ordre où ils sont peints.
     const backgroundOf = (element) => {

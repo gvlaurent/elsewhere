@@ -10,7 +10,7 @@
 // Une couleur qui échoue fait échouer le test avec le couple, le rapport
 // et l'élément en cause : c'est ainsi qu'ELS-107 a trouvé le survol d'une
 // ligne de Mes moments (3,7:1, corrigé dans index.css).
-import { test, expect, registerMember } from '../support/fixtures.js';
+import { test, expect, registerMember, waitForBoard } from '../support/fixtures.js';
 import { expectReadableText } from '../support/accessibilite.js';
 
 test.describe('ordinateur en 1440 × 900 : chaque texte se lit', () => {
@@ -39,14 +39,14 @@ test.describe('ordinateur en 1440 × 900 : chaque texte se lit', () => {
     });
 
     await test.step('vue Écoute d’un visiteur, puis « Tamponner » sans compte', async () => {
+      const lagosBoard = waitForBoard(page, 'Lagos');
       await page.goto('/lieux');
       const lagos = page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' });
       await lagos.hover();
       await check('.atlas__map', 'info-bulle au survol d’une ville');
-      await expect(async () => {
-        await lagos.click();
-        await expect(column.getByRole('region', { name: 'En écoute' }).getByText('En direct', { exact: true })).toBeVisible({ timeout: 1000 });
-      }).toPass();
+      await lagosBoard;
+      await lagos.click();
+      await expect(column.getByRole('region', { name: 'En écoute' }).getByText('En direct', { exact: true })).toBeVisible();
       await check('body', 'vue Écoute');
       await column.getByRole('button', { name: 'Tamponner ce moment' }).click();
       await expect(column.getByRole('link', { name: 'Crée ton passeport', exact: true })).toBeVisible();
@@ -89,15 +89,18 @@ test.describe('ordinateur en 1440 × 900 : chaque texte se lit', () => {
     await registerMember(page.request, 'contrastes');
 
     await test.step('membre : deux tampons, la vue Écoute avec les tampons de la semaine', async () => {
+      // Un rechargement vide le cache : les radios de chaque ville sont
+      // relues, au survol ; on attend chacune avant de cliquer.
+      const boards = { Lisbonne: waitForBoard(page, 'Lisbonne'), Lagos: waitForBoard(page, 'Lagos') };
       await page.goto('/lieux');
       for (const name of ['Lisbonne, Portugal, 2 radios', 'Lagos, Nigeria, 3 radios']) {
+        const cityName = name.split(',')[0];
         const city = page.getByRole('button', { name });
         await city.hover();
-        await expect(async () => {
-          await city.click();
-          await expect(column.getByRole('heading', { level: 2, name: name.split(',')[0] })).toBeVisible({ timeout: 1000 });
-          await expect(column.getByText('En direct', { exact: true })).toBeVisible({ timeout: 1000 });
-        }).toPass();
+        await boards[cityName];
+        await city.click();
+        await expect(column.getByRole('heading', { level: 2, name: cityName })).toBeVisible();
+        await expect(column.getByText('En direct', { exact: true })).toBeVisible();
         await column.getByRole('button', { name: 'Tamponner ce moment' }).click();
         await expect(column.getByRole('button', { name: 'Moment tamponné' })).toBeVisible();
       }

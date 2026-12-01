@@ -8,13 +8,8 @@
 //
 // Le parcours complet du téléphone (garder un moment, compte, passeport)
 // reste celui de parcours-principal.test.js (ELS-28), en 390 px.
-import { test, expect } from '../support/fixtures.js';
+import { test, expect, playedSources } from '../support/fixtures.js';
 import { expectNoHorizontalScroll } from '../support/accessibilite.js';
-
-// Les adresses de flux demandées par le lecteur (son simulé, fixtures.js).
-function playedSources(page) {
-  return page.evaluate(() => window.__e2eAudio.sources);
-}
 
 for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }]) {
   test.describe(`téléphone en ${viewport.width} × ${viewport.height}`, () => {

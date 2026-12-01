@@ -6,7 +6,7 @@
 // n'est pas coupé, le mini-lecteur reste visible hors de la vue Écoute, et
 // chaque zone cliquable fait au moins 44 × 44 px.
 // Une capture par taille est jointe au rapport.
-import { test, expect } from '../support/fixtures.js';
+import { test, expect, waitForBoard } from '../support/fixtures.js';
 import { expectFullyInViewport, expectNoHorizontalScroll } from '../support/accessibilite.js';
 
 const SIZES = [
@@ -28,6 +28,10 @@ for (const viewport of SIZES) {
       // Ce test ne lit aucun titre (voir carte-atlas.test.js).
       await page.route('**/api/stations/*/now-playing', (route) => route.abort());
 
+      // Les radios de Lisbonne : lues à l'ouverture si elle est la ville
+      // suggérée, sinon au survol. Attente créée avant les deux.
+      const lisbonBoard = waitForBoard(page, 'Lisbonne');
+
       await test.step('la couverture : carte et colonne côte à côte, rien de coupé', async () => {
         await page.goto('/');
         const listenButton = column.getByRole('button', { name: /^Écouter .+, \d{1,2} h \d{2}$/ });
@@ -40,9 +44,10 @@ for (const viewport of SIZES) {
         const frame = await page.locator('.places-map__frame').boundingBox();
         expect(frame.width).toBeGreaterThanOrEqual(500);
         expect(frame.height).toBeGreaterThanOrEqual(200);
-        // Chaque puce de thème se voit en entier, sans défilement.
+        // Chaque puce de thème se voit en entier, sans défilement, quel que
+        // soit leur nombre (« Tout » et au moins un thème).
         const chips = map.getByRole('group', { name: 'Thèmes' }).getByRole('button');
-        await expect(chips).toHaveCount(12);
+        await expect(chips.nth(1)).toBeVisible();
         for (const chip of await chips.all()) await expectFullyInViewport(chip, `puce « ${await chip.textContent()} »`);
         const capture = testInfo.outputPath(`els-107-couverture-${size}.png`);
         await page.screenshot({ path: capture });
@@ -52,10 +57,9 @@ for (const viewport of SIZES) {
       await test.step('une ville jouée, puis la vue Connexion : le mini-lecteur est visible en entier', async () => {
         const lisbon = page.getByRole('button', { name: 'Lisbonne, Portugal, 2 radios' });
         await lisbon.hover();
-        await expect(async () => {
-          await lisbon.click();
-          await expect(column.getByRole('region', { name: 'En écoute' })).toBeVisible({ timeout: 1000 });
-        }).toPass();
+        await lisbonBoard;
+        await lisbon.click();
+        await expect(column.getByRole('region', { name: 'En écoute' }).getByText('En direct', { exact: true })).toBeVisible();
         await expectNoHorizontalScroll(page);
         await expectFullyInViewport(column.getByRole('button', { name: 'Tamponner ce moment' }), 'Tamponner ce moment');
 
