@@ -92,3 +92,21 @@ for (const viewport of SIZES) {
     });
   });
 }
+
+// Moins d'animations, si l'appareil le demande (RGAA 13.8, réglage du
+// système « réduire les animations ») : la couverture apparaît sans fondu,
+// et les villes de la carte grossissent sans transition au survol.
+test.describe('en 1280 × 800, avec « réduire les animations »', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, reducedMotion: 'reduce' });
+
+  test('ni fondu de la couverture, ni transition des villes', async ({ page }) => {
+    await page.route('**/api/stations/*/now-playing', (route) => route.abort());
+    await page.goto('/');
+    const cover = page.locator('.closed-passport');
+    await expect(cover).toBeVisible();
+    expect(await cover.evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+    const city = page.getByRole('list', { name: 'Villes en direct sur la carte' }).getByRole('button').first();
+    const transition = await city.evaluate((element) => getComputedStyle(element, '::before').transitionDuration);
+    expect(transition).toBe('0s');
+  });
+});

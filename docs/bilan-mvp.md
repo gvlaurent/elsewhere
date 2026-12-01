@@ -111,7 +111,8 @@ Le PRD du 30 octobre 2026 fait foi ; ses « écarts connus », en tête, notent 
 - **Les vrais téléphones** : essais à la main le 29/11/2026 sur iPhone et Android en préproduction ; tout marchait sauf la pause sur l'écran verrouillé d'Android, corrigée par ELS-76 (#48). Nouvel essai le 29/11/2026 sur Android et sur iPhone : les commandes de l'écran verrouillé restent présentes après la pause.
 - **Les vrais flux** des radios et leur son réel ; les métadonnées réelles, mesurées une fois par ELS-5.
 - **Le son sous Safari** et les autres navigateurs (Firefox, Safari) : les tests de bout en bout tournent dans Chromium seulement (ADR-0013). Safari n'est essayé qu'à la main, sur iPhone.
-- **La charge** et **l'accessibilité automatique** : vérifiées à la main (RGAA, maquettes ELS-7) ; l'audit complet est ELS-42.
+- **La charge** : vérifiée à la main.
+- **L'accessibilité** : depuis ELS-107, le clavier, le focus visible, les contrastes, les noms lus par un lecteur d'écran et les tailles d'écran de l'ordinateur sont testés automatiquement ([`accessibilite.md`](accessibilite.md)) ; l'écoute avec un vrai lecteur d'écran et l'audit RGAA complet restent pour ELS-42.
 - **La version en ligne** : vérifiée par le script d'ELS-30, lancé à la main ([ADR-0018](adr/0018-verification-en-ligne-a-la-main-apres-chaque-mise-en-ligne.md)), pas par la CI.
 
 ## 4. Les chiffres du jour
