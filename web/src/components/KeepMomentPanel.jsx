@@ -1,16 +1,15 @@
-// Rôle : le bouton « Garder ce moment » de l'écran Lecteur (maquette 06,
-// ELS-26) et ses suites : confirmation annoncée, ou proposition de créer
-// un compte (maquette 08), ou erreur. La logique est dans
-// player/use-keep-moment.js ; ce composant ne fait qu'afficher. Partagé par
-// l'écran Lecteur du téléphone et la vue Écoute de la colonne passeport de
-// l'ordinateur (ListenView.jsx, ELS-97).
+// Rôle : le bouton « Tamponner ce moment » de la vue Écoute (ELS-26,
+// ELS-100) et ses suites : confirmation annoncée, ou proposition de créer
+// son passeport (maquette 08), ou erreur. La logique est dans
+// player/use-keep-moment.js ; ce composant ne fait qu'afficher. Il sert à
+// la vue Écoute (ListenView.jsx), dans la colonne de l'ordinateur et dans
+// le tiroir du téléphone (ELS-110).
 //
-// Les mots changent selon l'écran (ELS-100) : « Garder ce moment » sur le
-// téléphone, « Tamponner ce moment » puis « Moment tamponné » dans la vue
-// Écoute de la refonte Atlas. L'action, elle, est la même (mêmes appels à
-// l'API, avec ou sans compte) : seul le vocabulaire est passé en paramètre.
+// Les mots sont passés en paramètre (keep-moment-wording.js) : depuis le
+// tiroir, un seul jeu reste, « Tamponner ce moment » puis « Moment
+// tamponné ».
 import { Link, useLocation } from 'react-router'
-import { KEEP_WORDING } from '../player/keep-moment-wording.js'
+import { STAMP_WORDING } from '../player/keep-moment-wording.js'
 import { describeMoment } from '../player/pending-moment.js'
 import { Icon } from './Icon.jsx'
 
@@ -21,10 +20,10 @@ import { Icon } from './Icon.jsx'
 //   confirmation d'un moment en attente reste affichée) ;
 // - stationId : la radio en cours, pour savoir si le moment gardé est le
 //   sien (le bouton dit alors wording.done) ;
-// - wording : les mots de l'écran (keep-moment-wording.js ; KEEP_WORDING
+// - wording : les mots de l'écran (keep-moment-wording.js ; STAMP_WORDING
 //   par défaut).
 // Renvoie le bloc.
-export function KeepMomentPanel({ keeping, onKeep, stationId = null, wording = KEEP_WORDING }) {
+export function KeepMomentPanel({ keeping, onKeep, stationId = null, wording = STAMP_WORDING }) {
   const isSending = keeping.status === 'sending'
   // Déjà tamponné pour cette radio : le bouton le dit, et un nouveau clic
   // n'enverrait qu'un doublon. Une autre radio remet le bouton d'origine.

@@ -1,8 +1,13 @@
-// Tests du lecteur (ELS-25, ELS-65, ELS-76) sur l'application entière,
-// avec une fausse API et un faux son : lancer une radio depuis un lieu ou
-// un thème, mini-lecteur, écran Lecteur, titre en cours, radio suivante,
-// flux en panne, son bloqué, Media Session, pause qui garde la source
-// (ELS-76). La route du titre en cours (ELS-71) est simulée.
+// Tests du lecteur sur téléphone (ELS-25, ELS-65, ELS-76) sur l'application
+// entière, avec une fausse API et un faux son : lancer une radio depuis un
+// lieu ou un thème, mini-lecteur, titre en cours, radio suivante, flux en
+// panne, son bloqué, Media Session, pause qui garde la source (ELS-76). La
+// route du titre en cours (ELS-71) est simulée.
+//
+// Depuis le tiroir (ELS-110), l'ancien écran Lecteur est la vue Écoute du
+// tiroir à mi-hauteur (la même que dans la colonne de l'ordinateur), et
+// /lecteur y mène. Les comportements du son, eux, ne changent pas : ces
+// tests sont ceux de l'écran Lecteur, passés par le tiroir.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -47,6 +52,17 @@ function stubDakar(extra = {}) {
   })
 }
 
+// Le tiroir du passeport, sa poignée, et sa vue Écoute à mi-hauteur.
+const drawer = () => screen.getByRole('region', { name: 'Passeport' })
+const listening = () => within(drawer()).getByRole('region', { name: 'En écoute' })
+
+// Ouvre la vue Écoute à mi-hauteur en touchant la poignée du tiroir
+// replié. Synchrone (fireEvent) : utilisable avec de fausses horloges.
+function openListening() {
+  fireEvent.click(within(drawer()).getByRole('button', { name: 'Ouvrir l’écoute' }))
+  return listening()
+}
+
 // Le son arrive : l'élément audio annonce « playing ».
 function soundArrives() {
   fireEvent(theAudio(), new Event('playing'))
@@ -57,13 +73,14 @@ afterEach(() => {
 })
 
 describe('Lecteur', () => {
-  it('sans radio en cours, dit qu’il n’y a rien et mène aux lieux', async () => {
+  it('sans radio en cours, /lecteur ouvre la vue Écoute à mi-hauteur, qui invite à choisir', async () => {
     stubApi()
     renderApp('/lecteur')
 
-    expect(await screen.findByRole('heading', { name: 'Lecteur' })).toBeInTheDocument()
-    expect(screen.getByText(/Aucune radio en cours/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Choisir un lieu' })).toHaveAttribute('href', '/lieux')
+    const view = await within(await screen.findByRole('region', { name: 'Passeport' })).findByRole('region', { name: 'En écoute' })
+    expect(drawer()).toHaveClass('drawer--half')
+    expect(within(view).getByText(/pour l’écouter/)).toBeInTheDocument()
+    expect(within(view).queryByRole('button', { name: /Mettre en pause|Écouter/ })).not.toBeInTheDocument()
   })
 
   it("rien ne démarre seul : ouvrir un lieu ne lance aucun son", async () => {
@@ -76,7 +93,7 @@ describe('Lecteur', () => {
     expect(theAudio()).not.toHaveAttribute('src')
   })
 
-  it('lance une station du tableau du direct : mini-lecteur, puis écran Lecteur complet', async () => {
+  it('lance une station du tableau du direct : mini-lecteur du tiroir, puis vue Écoute complète', async () => {
     const { play } = stubAudio()
     const fetchMock = stubDakar()
     const user = userEvent.setup()
@@ -87,30 +104,29 @@ describe('Lecteur', () => {
     // Le son ne passe pas par l'API : l'élément audio lit le flux de la station.
     expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
 
-    const mini = screen.getByRole('region', { name: 'Mini-lecteur' })
-    expect(within(mini).getByText('Connexion à la radio…')).toBeInTheDocument()
+    const mini = within(drawer()).getByRole('region', { name: 'Mini-lecteur' })
+    expect(mini).toHaveTextContent('Radio Teranga')
+    expect(mini).toHaveTextContent(/Dakar, \d{1,2} h \d{2}/)
     // Pas de titre demandé avant que le son soit là.
     expect(callsTo(fetchMock, 'GET', '/stations/1/now-playing')).toHaveLength(0)
 
     soundArrives()
-    expect(await within(mini).findByText("Youssou N'Dour – Birima")).toBeInTheDocument()
-    // Le mini-lecteur montre le drapeau du pays de la radio (ELS-78).
-    expect(flagOf(mini)).toBe('SN')
-    expect(callsTo(fetchMock, 'GET', '/stations/1/now-playing')).toHaveLength(1)
+    await waitFor(() => expect(callsTo(fetchMock, 'GET', '/stations/1/now-playing')).toHaveLength(1))
 
-    await user.click(within(mini).getByRole('link', { name: /Radio Teranga/ }))
+    await user.click(within(mini).getByRole('button', { name: /Ouvrir l’écoute/ }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Radio Teranga' })).toBeInTheDocument()
-    expect(screen.getByText(/^Dakar, Sénégal · \d{1,2} h \d{2} heure locale$/)).toBeInTheDocument()
-    // La vignette de la carte de la station est le drapeau de son pays.
-    expect(flagOf(document.querySelector('.station-card'))).toBe('SN')
-    expect(screen.getByText("Youssou N'Dour – Birima")).toBeInTheDocument()
-    expect(screen.getByText('Titre relevé il y a 2 minutes')).toBeInTheDocument()
+    const view = listening()
+    expect(within(view).getByRole('heading', { level: 2, name: 'Dakar' })).toBeInTheDocument()
+    expect(within(view).getByText(/^Sénégal, \d{1,2} h \d{2}$/)).toBeInTheDocument()
+    // Le drapeau du pays de la radio (ELS-78).
+    expect(flagOf(view)).toBe('SN')
+    expect(within(view).getByText('Radio Teranga')).toBeInTheDocument()
+    expect(await within(view).findByText("Youssou N'Dour – Birima")).toBeInTheDocument()
+    expect(within(view).getByText('Titre relevé il y a 2 minutes')).toBeInTheDocument()
     // L'état de lecture est écrit et annoncé (role="status").
-    expect(screen.getByText('En direct')).toHaveAttribute('role', 'status')
-    expect(screen.getByRole('link', { name: 'Dakar' })).toHaveAttribute('href', '/lieux/3')
-    // Le mini-lecteur se cache sur l'écran Lecteur.
-    expect(screen.queryByRole('region', { name: 'Mini-lecteur' })).not.toBeInTheDocument()
+    expect(within(view).getByText('En direct')).toHaveAttribute('role', 'status')
+    // Un seul bouton lecture visible : pas de mini-lecteur à mi-hauteur.
+    expect(within(drawer()).queryByRole('region', { name: 'Mini-lecteur' })).not.toBeInTheDocument()
   })
 
   it("écrit « Titre non transmis par la radio » quand la station ne transmet pas de titre lisible", async () => {
@@ -121,10 +137,10 @@ describe('Lecteur', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Écouter Sabar FM' }))
     soundArrives()
-    await user.click(screen.getByRole('link', { name: /Sabar FM/ }))
+    const view = openListening()
 
-    expect(await screen.findByText('Cette radio ne transmet pas de titre lisible en ce moment.')).toBeInTheDocument()
-    expect(screen.getByText('Titre non transmis par la radio')).toBeInTheDocument()
+    expect(await within(view).findByText('Cette radio ne transmet pas de titre lisible en ce moment.')).toBeInTheDocument()
+    expect(within(view).getByText('Titre non transmis par la radio')).toBeInTheDocument()
   })
 
   it("quand l'appel du titre échoue : « Titre non transmis par la radio », sans accuser la radio ni montrer d'ancien titre", async () => {
@@ -135,11 +151,11 @@ describe('Lecteur', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
     soundArrives()
-    await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
+    const view = openListening()
 
-    expect(await screen.findByText("Le titre n'a pas pu être relevé.")).toBeInTheDocument()
-    expect(screen.getByText('Titre non transmis par la radio')).toBeInTheDocument()
-    expect(screen.queryByText(/ne transmet pas/)).not.toBeInTheDocument()
+    expect(await within(view).findByText("Le titre n'a pas pu être relevé.")).toBeInTheDocument()
+    expect(within(view).getByText('Titre non transmis par la radio')).toBeInTheDocument()
+    expect(within(view).queryByText(/ne transmet pas/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Birima/)).not.toBeInTheDocument()
   })
 
@@ -150,14 +166,14 @@ describe('Lecteur', () => {
     renderApp('/lieux/3')
 
     await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
-    await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
-    await user.click(await screen.findByRole('button', { name: 'Radio suivante' }))
+    const view = openListening()
+    await user.click(within(view).getByRole('button', { name: 'Radio suivante' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sabar FM' })).toBeInTheDocument()
+    expect(await within(view).findByText('Sabar FM')).toBeInTheDocument()
     expect(theAudio()).toHaveAttribute('src', 'https://sabar.example/live')
 
-    await user.click(screen.getByRole('button', { name: 'Radio suivante' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Radio Teranga' })).toBeInTheDocument()
+    await user.click(within(view).getByRole('button', { name: 'Radio suivante' }))
+    expect(await within(view).findByText('Radio Teranga')).toBeInTheDocument()
     expect(play).toHaveBeenCalledTimes(3)
   })
 
@@ -172,17 +188,18 @@ describe('Lecteur', () => {
     renderApp('/themes/highlife')
 
     await user.click(await screen.findByRole('button', { name: 'Écouter Joy FM' }))
-    await user.click(screen.getByRole('link', { name: /Joy FM/ }))
-    expect(screen.getByRole('link', { name: 'Highlife' })).toHaveAttribute('href', '/themes/highlife')
-    await user.click(screen.getByRole('button', { name: 'Radio suivante' }))
+    const view = openListening()
+    expect(within(view).getByRole('heading', { level: 2, name: 'Accra' })).toBeInTheDocument()
+    await user.click(within(view).getByRole('button', { name: 'Radio suivante' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Cool FM' })).toBeInTheDocument()
-    expect(screen.getByText(/^Lagos, Nigeria · /)).toBeInTheDocument()
+    expect(await within(view).findByRole('heading', { level: 2, name: 'Lagos' })).toBeInTheDocument()
+    expect(within(view).getByText('Cool FM')).toBeInTheDocument()
+    expect(within(view).getByText(/^Nigeria, /)).toBeInTheDocument()
     // Venue d'un thème, la radio garde le drapeau de son propre pays (ELS-78).
-    expect(flagOf(document.querySelector('.station-card'))).toBe('NG')
+    expect(flagOf(view)).toBe('NG')
   })
 
-  it('met en pause et reprend depuis l’écran Lecteur, en rechargeant le direct', async () => {
+  it('met en pause et reprend depuis la vue Écoute, en rechargeant le direct', async () => {
     const { play, pause, load } = stubAudio()
     stubDakar()
     const user = userEvent.setup()
@@ -190,18 +207,18 @@ describe('Lecteur', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
     soundArrives()
-    await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
+    const view = openListening()
     load.mockClear()
-    await user.click(await screen.findByRole('button', { name: 'Mettre en pause Radio Teranga' }))
+    await user.click(within(view).getByRole('button', { name: 'Mettre en pause Radio Teranga' }))
 
-    expect(screen.getByText('En pause')).toBeInTheDocument()
+    expect(within(view).getByText('En pause')).toBeInTheDocument()
     expect(pause).toHaveBeenCalled()
     // ELS-76 : la source reste branchée, sinon Chrome sur Android retire
     // les commandes de l'écran verrouillé.
     expect(theAudio()).toHaveAttribute('src', 'https://teranga.example/live')
     expect(load).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole('button', { name: 'Écouter Radio Teranga' }))
+    await user.click(within(view).getByRole('button', { name: 'Écouter Radio Teranga' }))
     expect(play).toHaveBeenCalledTimes(2)
     // La reprise recharge le flux : on entend le direct, pas la suite d'avant.
     expect(load).toHaveBeenCalledOnce()
@@ -216,12 +233,12 @@ describe('Lecteur', () => {
     renderApp('/lieux/3')
 
     await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
-    await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
+    const view = openListening()
     // L'élément audio signale qu'il ne sait pas lire ce flux (MediaError 4).
     Object.defineProperty(theAudio(), 'error', { value: { code: 4 }, configurable: true })
     fireEvent(theAudio(), new Event('error'))
 
-    const alert = await screen.findByRole('alert')
+    const alert = await within(view).findByRole('alert')
     expect(within(alert).getByText('Cette radio ne répond pas')).toBeInTheDocument()
     expect(within(alert).getByText(/n’émet pas en ce moment/)).toBeInTheDocument()
     // Pas de bouton « Signaler » : hors périmètre (C8).
@@ -229,11 +246,11 @@ describe('Lecteur', () => {
 
     await user.click(within(alert).getByRole('button', { name: 'Réessayer' }))
     expect(play).toHaveBeenCalledTimes(2)
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(view).queryByRole('alert')).not.toBeInTheDocument()
 
     fireEvent(theAudio(), new Event('error'))
-    await user.click(await screen.findByRole('button', { name: 'Radio suivante de Dakar' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sabar FM' })).toBeInTheDocument()
+    await user.click(await within(view).findByRole('button', { name: 'Radio suivante de Dakar' }))
+    expect(await within(view).findByText('Sabar FM')).toBeInTheDocument()
   })
 
   it(`flux en panne aussi quand aucun son n'arrive au bout de ${STALL_TIMEOUT_MS / 1000} secondes`, async () => {
@@ -241,6 +258,8 @@ describe('Lecteur', () => {
     stubDakar()
     renderApp('/lieux/3')
     const button = await screen.findByRole('button', { name: 'Écouter Radio Teranga' })
+    // À mi-hauteur, la page de derrière reste utilisable.
+    const view = openListening()
 
     vi.useFakeTimers()
     fireEvent.click(button)
@@ -248,8 +267,7 @@ describe('Lecteur', () => {
       await vi.advanceTimersByTimeAsync(STALL_TIMEOUT_MS)
     })
 
-    const mini = screen.getByRole('region', { name: 'Mini-lecteur' })
-    expect(within(mini).getByText('Radio en panne')).toBeInTheDocument()
+    expect(within(view).getByText('Radio en panne')).toBeInTheDocument()
     expect(theAudio()).not.toHaveAttribute('src')
   })
 
@@ -278,10 +296,10 @@ describe('Lecteur', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
     soundArrives()
-    await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
+    const view = openListening()
     fireEvent(theAudio(), new Event('ended'))
 
-    const alert = await screen.findByRole('alert')
+    const alert = await within(view).findByRole('alert')
     expect(within(alert).getByText(/La connexion à cette radio a été coupée/)).toBeInTheDocument()
   })
 
@@ -293,15 +311,15 @@ describe('Lecteur', () => {
     renderApp('/lieux/3')
 
     await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
-    await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
+    const view = openListening()
 
-    const alert = await screen.findByRole('alert')
+    const alert = await within(view).findByRole('alert')
     expect(within(alert).getByText('Votre navigateur a bloqué le son')).toBeInTheDocument()
     play.mockImplementation(() => Promise.resolve())
     await user.click(within(alert).getByRole('button', { name: 'Relancer le son' }))
 
     expect(play).toHaveBeenCalledTimes(2)
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(view).queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('Media Session : le nom de la station, le titre seulement s’il est transmis, et les boutons', async () => {
@@ -353,16 +371,20 @@ describe('Lecteur', () => {
 // source ; seules la panne, le changement de radio et l'arrêt complet la
 // retirent (ou la remplacent).
 describe('Lecteur en pause (ELS-76)', () => {
-  // Lance Radio Teranga depuis Dakar, attend le son, et renvoie les faux de
-  // l'élément audio avec l'outil de clic et le résultat de renderApp.
+  // Ouvre la vue Écoute du tiroir, lance Radio Teranga depuis le tableau
+  // de Dakar (derrière, toujours utilisable à mi-hauteur), attend le son,
+  // et renvoie les faux de l'élément audio avec l'outil de clic, le
+  // résultat de renderApp et la vue Écoute (mini).
   async function listenToTeranga() {
     const audio = stubAudio()
     stubDakar()
     const user = userEvent.setup()
     const view = renderApp('/lieux/3')
-    await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
+    const button = await screen.findByRole('button', { name: 'Écouter Radio Teranga' })
+    const mini = openListening()
+    await user.click(button)
     soundArrives()
-    return { ...audio, user, view, mini: screen.getByRole('region', { name: 'Mini-lecteur' }) }
+    return { ...audio, user, view, mini }
   }
 
   // Pause venue d'ailleurs que nos boutons : le navigateur met l'élément en
@@ -392,10 +414,10 @@ describe('Lecteur en pause (ELS-76)', () => {
     stubDakar()
     renderApp('/lieux/3')
     const button = await screen.findByRole('button', { name: 'Écouter Radio Teranga' })
+    const mini = openListening()
 
     vi.useFakeTimers()
     fireEvent.click(button)
-    const mini = screen.getByRole('region', { name: 'Mini-lecteur' })
     // Pause avant que le son n'arrive : le délai de panne était armé.
     fireEvent.click(within(mini).getByRole('button', { name: 'Mettre en pause Radio Teranga' }))
     await act(async () => {
@@ -438,10 +460,9 @@ describe('Lecteur en pause (ELS-76)', () => {
   it('changer de radio pendant la pause remplace la source et recharge', async () => {
     const { load, play, user, mini } = await listenToTeranga()
     await user.click(within(mini).getByRole('button', { name: 'Mettre en pause Radio Teranga' }))
-    await user.click(within(mini).getByRole('link', { name: /Radio Teranga/ }))
     load.mockClear()
 
-    await user.click(await screen.findByRole('button', { name: 'Radio suivante' }))
+    await user.click(within(mini).getByRole('button', { name: 'Radio suivante' }))
 
     expect(theAudio()).toHaveAttribute('src', 'https://sabar.example/live')
     expect(load).toHaveBeenCalledOnce()

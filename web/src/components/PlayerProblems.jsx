@@ -1,6 +1,6 @@
 // Rôle : les deux messages de problème du lecteur, écrits à un seul
-// endroit et partagés par l'écran Lecteur du téléphone (ELS-25, maquette
-// 07) et la vue Écoute de la colonne passeport de l'ordinateur (ELS-97) :
+// endroit (ELS-25, maquette 07), et montrés par la vue Écoute (ELS-97), dans
+// la colonne de l'ordinateur comme dans le tiroir du téléphone (ELS-110) :
 // - flux en panne : la cause en mots simples, « Réessayer » et la radio
 //   suivante de la liste d'entrée ;
 // - son bloqué par le navigateur : un bouton pour relancer le son.

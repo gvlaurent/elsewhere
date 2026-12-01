@@ -12,7 +12,7 @@
 :root {
   /* Couleurs du prototype (prototype/style.css). */
   --primaire: #126cc5; /* bleu foncé : texte bleu, liens, boutons à texte blanc (5,1:1 sur le fond) */
-  --primaire-vif: #2d8aff; /* bleu lumineux : gros bouton lecture, lueurs, formes. Jamais pour du texte (3,3:1) */
+  --primaire-vif: #2d8aff; /* bleu lumineux : boutons lecture ronds, formes. Jamais pour du texte (3,3:1) */
   --primaire-clair: #e5faff; /* fond des pilules, des puces et des vignettes */
   --primaire-trait: #bfe0f7; /* contour léger des pilules sur fond blanc (décoratif) */
   --carte-pixels: #cfe8fa; /* bleu le plus clair de la carte du monde en pixels */
@@ -33,12 +33,8 @@
   --rayon-champ: 14px;
   --rayon-pilule: 999px;
   --ombre-carte: 0 6px 20px rgb(15 39 71 / 7%);
-  --ombre-flottante: 0 8px 28px rgb(15 39 71 / 14%);
-  --lueur: 0 0 0 10px rgb(45 138 255 / 14%), 0 10px 26px rgb(45 138 255 / 38%);
-  --lueur-forte: 0 0 0 14px rgb(45 138 255 / 22%), 0 0 30px 10px rgb(45 138 255 / 45%);
   --ombre-bouton: 0 6px 16px rgb(18 108 197 / 25%); /* sous les pilules bleu foncé */
   --ombre-bouton-rond: 0 4px 12px rgb(45 138 255 / 35%); /* sous les boutons ronds bleu vif */
-  --ombre-barre: 0 -4px 20px rgb(15 39 71 / 7%); /* au-dessus de la barre d'onglets */
   /* La lumière de l'antenne de l'écran d'entrée (#168cff du prototype),
      au plus fort puis au plus faible de sa pulsation. */
   --lueur-antenne: 0 0 0 5px rgb(22 140 255 / 40%), 0 0 18px 8px rgb(22 140 255 / 67%);
@@ -84,7 +80,8 @@ body {
   image-rendering: pixelated;
 }
 
-/* Mise en page : l'écran, puis la barre d'onglets collée en bas. */
+/* Mise en page du téléphone : l'écran, et par-dessus le tiroir du
+   passeport collé en bas (bloc ELS-110, en fin de fichier). */
 .app-shell {
   max-width: 430px;
   min-height: 100vh;
@@ -93,7 +90,7 @@ body {
 }
 
 .screen {
-  padding: 40px 20px 116px; /* le bas laisse la place à la barre d'onglets */
+  padding: 40px 20px 116px;
 }
 
 .screen-header h1 {
@@ -261,76 +258,6 @@ a {
   margin-top: 0;
 }
 
-.action-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 56px;
-  margin-top: 10px;
-  padding: 0 18px;
-  border: 1px solid var(--bordure-douce);
-  border-radius: var(--rayon-carte);
-  background: var(--surface);
-  color: var(--texte);
-  font: inherit;
-  text-align: left;
-  box-shadow: var(--ombre-carte);
-  cursor: pointer;
-}
-
-/* Barre d'onglets (composant « Barre d'onglets » des maquettes) : blanche,
-   arrondie en haut, icônes fines, comme le prototype. */
-.tab-bar {
-  position: fixed;
-  bottom: 0;
-  left: 50%;
-  width: 100%;
-  max-width: 430px;
-  transform: translateX(-50%);
-  border-radius: 24px 24px 0 0;
-  background: var(--surface);
-  box-shadow: var(--ombre-barre);
-}
-
-.tab-bar ul {
-  display: flex;
-  justify-content: space-around;
-  margin: 0;
-  padding: 8px 0 24px;
-  list-style: none;
-}
-
-.tab {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 64px;
-  min-height: 44px;
-  color: var(--texte-secondaire);
-  font-size: 13px;
-  font-weight: 400;
-  text-decoration: none;
-}
-
-/* L'onglet actif est bleu, en gras et marqué d'un « pixel » dessous : pas
-   seulement une couleur. */
-.tab[aria-current='page'] {
-  color: var(--primaire);
-  font-weight: 600;
-}
-
-.tab[aria-current='page']::after {
-  position: absolute;
-  bottom: -9px;
-  width: 6px;
-  height: 6px;
-  background: var(--primaire-vif);
-  content: '';
-}
-
 /* Lieux et tableau du direct (maquettes 01 et 02, ELS-23). */
 .section h2#places-title {
   font-size: 20px;
@@ -385,6 +312,19 @@ a {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Le lien « Écouter par thème » de la liste des lieux (ELS-110) : l'accès
+   aux thèmes, depuis que le téléphone n'a plus d'onglets. Bleu foncé des
+   écrans actuels sur le fond crème (même couple que les liens). */
+.places-layout__themes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--primaire);
+  font-weight: 600;
 }
 
 /* Recherche d'un lieu, sur téléphone (ELS-92). Le champ reprend les
@@ -634,133 +574,6 @@ h1[tabindex='-1']:focus {
   cursor: pointer;
 }
 
-/* Mini-lecteur collé au-dessus de la barre d'onglets. */
-.mini-player {
-  position: fixed;
-  bottom: 84px; /* hauteur de la barre d'onglets */
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: calc(100% - 24px);
-  max-width: 406px;
-  padding: 8px 10px 8px 10px;
-  transform: translateX(-50%);
-  border: 1px solid var(--bordure-douce);
-  border-radius: var(--rayon-carte);
-  background: var(--surface);
-  box-shadow: var(--ombre-flottante);
-}
-
-/* Avec le mini-lecteur, le bas de l'écran lui laisse aussi la place. */
-.app-shell:has(.mini-player) .screen {
-  padding-bottom: 188px;
-}
-
-.mini-player__link {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 44px;
-  justify-content: center;
-  color: var(--texte);
-  text-decoration: none;
-}
-
-.mini-player__name {
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mini-player__detail {
-  overflow: hidden;
-  color: var(--texte-secondaire);
-  font-size: 14px;
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Écran Lecteur (maquette 06), dans le style de l'écran d'écoute du
-   prototype (ecran_2) : la carte du monde, puis la carte blanche de la
-   station qui la chevauche un peu. */
-.world-map--player {
-  width: calc(100% + 16px);
-  margin: 0 -8px -28px;
-}
-
-.station-card {
-  position: relative; /* passe au-dessus du bas de la carte du monde */
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px;
-  border: 1px solid var(--bordure-douce);
-  border-radius: var(--rayon-carte);
-  background: var(--surface);
-  box-shadow: var(--ombre-flottante);
-}
-
-.station-card__art {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 96px;
-  height: 96px;
-  border-radius: 16px;
-  background: linear-gradient(var(--primaire-clair), var(--carte-pixels));
-}
-
-.station-card__text {
-  flex: 1;
-  min-width: 0;
-}
-
-.station-card__text h1 {
-  font-size: 22px;
-}
-
-.station-card__text .lead {
-  margin-top: 4px;
-  font-size: 15px;
-}
-
-/* La petite forme d'onde de la carte de la station, immobile comme dans
-   le prototype : décorative, elle ne prétend pas mesurer le son. */
-.sound-wave {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 18px;
-  margin-top: 10px;
-}
-
-.sound-wave__bar {
-  width: 3px;
-  border-radius: 1px;
-  background: var(--primaire-vif);
-  opacity: 0.55;
-}
-
-.sound-wave__bar--1 {
-  height: 25%;
-}
-
-.sound-wave__bar--2 {
-  height: 50%;
-}
-
-.sound-wave__bar--3 {
-  height: 75%;
-}
-
-.sound-wave__bar--4 {
-  height: 100%;
-}
-
 .now-playing {
   margin-top: 16px;
   padding: 14px 16px;
@@ -798,78 +611,6 @@ h1[tabindex='-1']:focus {
   margin: 6px 0 0;
   color: var(--texte-secondaire);
   font-size: 14px;
-}
-
-/* Trois colonnes : le gros bouton lecture reste au centre, comme dans le
-   prototype, et « Radio suivante » se place à sa droite. */
-.player-controls {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  margin-top: 28px;
-}
-
-/* Le gros bouton lecture rond, bleu vif et lumineux du prototype. */
-.player-toggle {
-  display: grid;
-  grid-column: 2;
-  place-items: center;
-  width: 88px;
-  height: 88px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--primaire-vif);
-  color: var(--sur-primaire);
-  box-shadow: var(--lueur);
-  cursor: pointer;
-}
-
-/* Pendant l'écoute, sa lueur pulse (animation « glow » du prototype). */
-.player-toggle.is-playing {
-  animation: glow 2s ease-in-out infinite;
-}
-
-@keyframes glow {
-  50% {
-    box-shadow: var(--lueur-forte);
-  }
-}
-
-/* « Radio suivante » : un bouton rond blanc, avec son nom écrit dessous. */
-.player-next {
-  display: flex;
-  grid-column: 3;
-  flex-direction: column;
-  align-items: center;
-  justify-self: center;
-  gap: 6px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--texte);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.player-next__circle {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: 1px solid var(--bordure-douce);
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: var(--ombre-carte);
-}
-
-.player-state {
-  margin: 14px 0 0;
-  color: var(--texte-secondaire);
-  font-size: 14px;
-  text-align: center;
 }
 
 /* Flux en panne (maquette 07) et son bloqué : cause, puis les actions. */
@@ -927,16 +668,6 @@ h1[tabindex='-1']:focus {
 }
 
 /* Passeport et moments (maquettes 10 et 11, ELS-20). */
-
-/* La carte d'un pays reprend celle des lieux (place-card). */
-.passport-list {
-  margin-bottom: 16px;
-}
-
-/* « Tous mes moments » : un lien à l'allure de bouton secondaire. */
-.button-secondary.button-link {
-  min-height: 52px;
-}
 
 /* Une ligne de moment : vignette, texte, puis l'action de suppression. */
 .moment-row {
@@ -1193,7 +924,6 @@ html:has(.entry--leaving) {
    fin, animationend). */
 @media (prefers-reduced-motion: reduce) {
   .entry__beacon,
-  .player-toggle.is-playing,
   .screen--arrive {
     animation: none;
   }
@@ -3115,3 +2845,218 @@ html:has(.entry--leaving) {
 }
 
 /* --- fin ELS-107 */
+
+/* --- ELS-110 : le tiroir du passeport, sur téléphone (PassportDrawer.jsx,
+   PhoneShell.jsx, ADR-0030). Maquettes docs/design/atlas/telephone-carte
+   (replié), telephone-ecoute (mi-hauteur) et telephone-moments, -compte,
+   -connexion (plein écran).
+
+   Trois hauteurs, en dvh (« dynamic viewport height ») : la hauteur
+   visible réelle, qui suit la barre d'adresse du navigateur mobile quand
+   elle apparaît ou disparaît ; vh d'abord, pour les navigateurs qui ne
+   connaissent pas dvh. env(safe-area-inset-bottom) : la zone sûre du bas
+   de l'écran (barre de gestes de l'iPhone), que le tiroir laisse libre. */
+.phone-shell {
+  --tiroir-replie: calc(104px + env(safe-area-inset-bottom, 0px));
+  --tiroir-mi: 62vh;
+  --tiroir-mi: 62dvh;
+  --tiroir-plein: calc(100vh - 64px);
+  --tiroir-plein: calc(100dvh - 64px);
+}
+
+/* La page de derrière laisse la place au tiroir replié : la fin de la
+   liste n'est jamais cachée dessous. */
+.phone-shell .screen {
+  padding-bottom: calc(var(--tiroir-replie) + 24px);
+}
+
+/* Le tiroir : collé en bas, de la largeur de la colonne du téléphone, sur
+   le fond encre du passeport. Sa hauteur est celle de sa hauteur nommée,
+   plus le glissement en cours (--drawer-drag, posé par PassportDrawer.jsx),
+   bornée entre replié et plein écran. */
+.drawer {
+  --drawer-height: var(--tiroir-replie);
+  --focus-couleur: var(--tampon-ciel);
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  max-width: 430px;
+  height: clamp(var(--tiroir-replie), calc(var(--drawer-height) + var(--drawer-drag, 0px)), var(--tiroir-plein));
+  margin: 0 auto;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-radius: 22px 22px 0 0;
+  background: var(--encre);
+  color: var(--page-passeport);
+  font-family: var(--police-texte);
+  box-shadow: 0 -10px 30px color-mix(in srgb, var(--encre) 25%, transparent);
+  transition: height 0.28s ease;
+}
+
+.drawer--half {
+  --drawer-height: var(--tiroir-mi);
+}
+
+.drawer--full {
+  --drawer-height: var(--tiroir-plein);
+}
+
+/* Pendant un glissement, le tiroir suit le doigt sans retard ; et si le
+   téléphone demande moins d'animations (classe posée par PassportDrawer.jsx
+   d'après prefers-reduced-motion, et la même règle en CSS ci-dessous), la
+   hauteur change d'un coup. */
+.drawer--dragging,
+.drawer--still {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    transition: none;
+  }
+}
+
+/* La poignée : un bouton sur toute la largeur, 44 px de haut (zone de
+   toucher), avec la barrette dessinée au milieu. touch-action: none : le
+   navigateur ne fait pas défiler la page pendant qu'on la glisse. */
+.drawer__handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+/* La barrette : 40 × 5 px, claire sur l'encre (contraste d'au moins 3:1,
+   c'est elle qui montre qu'on peut tirer). */
+.drawer__grip {
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--texte-colonne-2);
+}
+
+/* L'en-tête des hauteurs ouvertes : titre (ou flèche retour et nom de la
+   vue) et bouton rond. */
+.drawer__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 18px 8px;
+}
+
+.drawer__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--police-titre);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* À mi-hauteur, le titre est le lien vers tout le passeport : 44 px de
+   haut, sans soulignement, comme sur la maquette. */
+.drawer__title--link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.drawer__back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--tampon-ciel);
+  cursor: pointer;
+}
+
+/* La zone de la vue : elle défile à l'intérieur du tiroir ; le défilement
+   ne passe pas à la page de derrière (overscroll-behavior). */
+.drawer__view {
+  margin: 0 12px 12px;
+  overscroll-behavior: contain;
+}
+
+/* Le mini-lecteur du tiroir replié : sans trait au-dessus (la poignée le
+   précède), et serré pour tenir dans les ~100 px. */
+.drawer--collapsed .passport-mini {
+  padding: 0 16px 12px;
+  border-top: 0;
+}
+
+.drawer .passport-mini {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+/* Toute la ligne « Séoul, 17 h 24 · radio » est un bouton (elle ouvre
+   l'écoute) : on lui retire l'apparence d'un bouton. */
+.drawer .passport-mini__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Sans radio : l'invitation à choisir un lieu (jamais un faux titre). */
+.drawer__invite {
+  margin: 0;
+  padding: 4px 20px 16px;
+  color: var(--texte-colonne-2);
+}
+
+/* Le bouton tampon du tiroir replié : un rond de 44 px, le tampon rose en
+   pointillé ; une fois le moment tamponné, le rond se remplit. */
+.drawer__stamp {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--bordure-colonne);
+  border-radius: 50%;
+  background: none;
+  color: var(--tampon-rose);
+  cursor: pointer;
+}
+
+.drawer__stamp--done {
+  background: var(--tampon-rose);
+  color: var(--encre);
+}
+
+.drawer__stamp[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* Au clavier, la zone de la vue qui reçoit le focus par le code montre où
+   l'on est, comme dans la colonne (ELS-107). */
+.drawer__view:focus-visible {
+  outline: 2px solid var(--tampon-ciel);
+  outline-offset: 2px;
+}
+
+/* --- fin ELS-110 */

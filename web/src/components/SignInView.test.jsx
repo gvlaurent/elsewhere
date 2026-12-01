@@ -3,8 +3,8 @@
 // onglets « Se connecter » / « Créer mon passeport » qui changent
 // l'adresse, les mêmes règles qu'avant (ELS-17, ELS-18, ELS-21, ELS-26),
 // et le retour à la vue d'où l'on venait. La carte reste là et la radio
-// continue. Sur téléphone, rien ne change : LoginPage.test.jsx et
-// RegisterPage.test.jsx, inchangés, le vérifient.
+// continue. Sur téléphone, la même vue s'ouvre dans le tiroir :
+// connexion-telephone.test.jsx et inscription-telephone.test.jsx (ELS-110).
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'

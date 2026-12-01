@@ -48,7 +48,9 @@ function watchFontRequests(page) {
 
 for (const screen of [
   { name: 'ordinateur', usesAtlasFonts: true, use: { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false } },
-  { name: 'téléphone', usesAtlasFonts: false, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  // Depuis le tiroir du passeport (ELS-110), le téléphone emploie aussi les
+  // polices Atlas : le mini-lecteur du tiroir replié est écrit avec elles.
+  { name: 'téléphone', usesAtlasFonts: true, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
 ]) {
   test.describe(`jetons Atlas, ${screen.name}`, () => {
     test.use(screen.use);
@@ -62,8 +64,9 @@ for (const screen of [
       await expect(page).toHaveURL(/\/lieux$/);
       await page.waitForLoadState('networkidle');
       if (screen.usesAtlasFonts) {
-        // La coquille de l'ordinateur (marque, titre de la colonne, textes)
-        // emploie déjà les jetons de police (ELS-97).
+        // La coquille de l'ordinateur (marque, titre de la colonne, textes,
+        // ELS-97) et le tiroir du téléphone (ELS-110) emploient les jetons
+        // de police.
         expect(fontUrls.length).toBeGreaterThan(0);
         for (const url of fontUrls) expect(url.startsWith(`${baseURL}/assets/`), url).toBe(true);
       } else {

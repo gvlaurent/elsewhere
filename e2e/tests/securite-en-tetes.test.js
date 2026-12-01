@@ -183,7 +183,8 @@ const SCREENS = [
 
 // Lance Lagos Groove depuis la page des lieux et affiche le lecteur.
 // Reçoit la page et desktop : sur téléphone, par la liste des lieux, le
-// tableau du direct, puis le mini-lecteur qui mène à l'écran Lecteur ; sur
+// tableau du direct, puis le mini-lecteur du tiroir, qui ouvre la vue
+// Écoute à mi-hauteur (ELS-110) ; sur
 // ordinateur, par la recherche au-dessus de la carte (ELS-99), dont la
 // carte pose la place des points par le code (element.style) : la vue
 // Écoute de la colonne passeport est le lecteur (ELS-97). Ne renvoie rien.
@@ -195,7 +196,7 @@ async function listenToLagosGroove(page, desktop) {
   } else {
     await page.getByRole('link', { name: /Lagos, Nigeria/ }).click();
     await page.getByRole('button', { name: 'Écouter Lagos Groove' }).click();
-    await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
+    await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('button', { name: /^Ouvrir l’écoute/ }).click();
   }
 }
 
@@ -214,10 +215,14 @@ for (const screen of SCREENS) {
 
       await page.goto('/lieux');
       await listenToLagosGroove(page, screen.desktop);
+      // La vue Écoute : dans la colonne sur ordinateur, dans le tiroir sur
+      // téléphone (ELS-110). Le titre est aussi écrit dans le tableau du
+      // direct, derrière le tiroir : on lit celui du lecteur.
+      const listening = page.getByRole('region', { name: 'En écoute' });
       // Le vrai son est arrivé : l'élément audio a envoyé « playing ».
-      await expect(page.getByText('En direct', { exact: true })).toBeVisible();
+      await expect(listening.getByText('En direct', { exact: true })).toBeVisible();
       // exact : le titre seul, tel que le lecteur l'écrit.
-      await expect(page.getByText('Burna Boy – Last Last', { exact: true })).toBeVisible();
+      await expect(listening.getByText('Burna Boy – Last Last', { exact: true })).toBeVisible();
       await page.goto('/themes');
       if (screen.desktop) {
         // Sur ordinateur, /themes ramène à la page Lieux, où les puces de

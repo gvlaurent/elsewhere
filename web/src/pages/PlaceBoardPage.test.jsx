@@ -32,9 +32,10 @@ describe('Tableau du direct', () => {
     expect(sabar).toHaveTextContent('Sabar FMTitre non transmis par la radio')
     // Chaque radio porte le drapeau en pixels de son pays (ELS-78).
     expect([flagOf(teranga), flagOf(sabar)]).toEqual(['SN', 'SN'])
-    // L'onglet Lieux reste actif dans un lieu, comme sur la maquette.
-    const tabs = screen.getByRole('navigation', { name: 'Navigation principale' })
-    expect(within(tabs).getByRole('link', { name: 'Lieux' })).toHaveAttribute('aria-current', 'page')
+    // Depuis le tiroir (ELS-110), plus d'onglets : le tableau est la page
+    // derrière le tiroir replié, qui reste utilisable.
+    expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ouvrir l’écoute' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('montre « Titre non transmis par la radio » partout quand aucun titre récent n\'est connu', async () => {
@@ -91,7 +92,9 @@ describe('Tableau du direct', () => {
     renderApp('/lieux/..%2F1')
 
     expect(await screen.findByRole('heading', { name: 'Lieu introuvable' })).toBeInTheDocument()
-    expect(fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/places'))).toHaveLength(0)
+    // Aucun tableau demandé (la liste des lieux, elle, est lue par la
+    // coquille du téléphone pour le tiroir, ELS-110).
+    expect(fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/places/'))).toHaveLength(0)
   })
 
   it('garde un titre pendant le chargement, puis donne le focus au titre du lieu', async () => {

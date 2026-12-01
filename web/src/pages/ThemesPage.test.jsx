@@ -30,22 +30,23 @@ describe('Écran des thèmes', () => {
     // On compte les radios du thème, sans prétendre qu'elles le jouent maintenant.
     expect(screen.queryByText(/en ce moment|maintenant/)).not.toBeInTheDocument()
 
-    const tabs = screen.getByRole('navigation', { name: 'Navigation principale' })
-    expect(within(tabs).getByRole('link', { name: 'Thèmes' })).toHaveAttribute('aria-current', 'page')
+    // Plus d'onglets (ELS-110) : « ← Lieux » ramène à la liste des lieux.
+    expect(screen.getByRole('link', { name: 'Lieux' })).toHaveAttribute('href', '/lieux')
   })
 
-  it("l'onglet Thèmes reste actif sur la page d'un thème", async () => {
+  it('les thèmes restent atteignables sans onglet : « Écouter par thème » depuis la liste des lieux (ELS-110)', async () => {
     stubApi({
-      'GET /themes/fado/stations': {
-        status: 200,
-        body: { theme: { slug: 'fado', name: 'Fado', stationCount: 0 }, stations: [], neighbor: null },
-      },
+      'GET /places': { status: 200, body: { places: [] } },
+      'GET /themes': { status: 200, body: { themes: THEMES } },
     })
-    renderApp('/themes/fado')
+    const user = userEvent.setup()
+    renderApp('/lieux')
 
-    const tabs = screen.getByRole('navigation', { name: 'Navigation principale' })
-    expect(await within(tabs).findByRole('link', { name: 'Thèmes' })).toHaveAttribute('aria-current', 'page')
-    expect(within(tabs).getByRole('link', { name: 'Lieux' })).not.toHaveAttribute('aria-current')
+    await user.click(await screen.findByRole('link', { name: 'Écouter par thème' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Thèmes' })).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Lieux' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Elsewhere' })).toBeInTheDocument()
   })
 
   it("montre une erreur claire si l'API ne répond pas, et permet de réessayer", async () => {
@@ -56,13 +57,17 @@ describe('Écran des thèmes', () => {
     const user = userEvent.setup()
     renderApp('/themes')
 
-    expect(screen.getByRole('status')).toHaveTextContent('Chargement…')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur interne du serveur')
+    expect(screen.getByRole('main')).toHaveTextContent('Chargement…')
+    expect(await within(screen.getByRole('main')).findByRole('alert')).toHaveTextContent('Erreur interne du serveur')
 
     routes['GET /themes'] = { status: 200, body: { themes: THEMES } }
+    // La coquille du téléphone lit aussi les thèmes, pour le choix partagé
+    // avec l'ordinateur (MapChoiceProvider, ELS-110) : on compte la seule
+    // nouvelle demande de « Réessayer ».
+    const before = callsTo(fetchMock, 'GET', '/themes').length
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
 
     expect(await screen.findByRole('list', { name: 'Tous les thèmes' })).toBeInTheDocument()
-    expect(callsTo(fetchMock, 'GET', '/themes')).toHaveLength(2)
+    expect(callsTo(fetchMock, 'GET', '/themes')).toHaveLength(before + 1)
   })
 })

@@ -84,11 +84,12 @@ test('à l’écran, un mot de passe trop court est expliqué sous le champ, san
   await page.getByRole('textbox', { name: 'E-mail' }).fill('court@exemple.fr');
   await page.getByLabel('Mot de passe', { exact: true }).fill('court');
   await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Créer mon compte' }).click();
+  // La vue Connexion du tiroir (ELS-110) : « Créer mon passeport ».
+  await page.getByRole('button', { name: 'Créer mon passeport' }).click();
 
   const password = page.getByLabel('Mot de passe', { exact: true });
   await expect(password).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByText(/12/).first()).toBeVisible();
+  await expect(password).toHaveAccessibleDescription(/12/);
   await expect(page.locator('main')).not.toContainText(TECHNICAL_LEAK);
   // Le compte n'a pas été créé : on est toujours sur l'inscription.
   await expect(page).toHaveURL(/\/inscription$/);

@@ -2,7 +2,8 @@
 // sur le modèle de player-context.js. KeepMomentProvider.jsx le remplit
 // une seule fois (il appelle useKeepMoment) ; la vue Écoute le lit avec
 // useSharedKeepMoment(), quel que soit son conteneur : la colonne de
-// l'ordinateur aujourd'hui, le tiroir du téléphone demain (ELS-110).
+// l'ordinateur ou le tiroir du téléphone (ELS-110), dont le bouton tampon
+// du mini-lecteur replié s'en sert aussi.
 import { createContext, useContext } from 'react'
 
 export const KeepMomentContext = createContext(null)

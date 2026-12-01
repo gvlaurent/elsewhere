@@ -43,10 +43,6 @@ const activeTheme = () => within(themeChips()).getByRole('button', { pressed: tr
 const findSearch = () => screen.findByRole('combobox', { name: 'Chercher une ville ou une radio' })
 // La vue Écoute de la colonne passeport (ELS-97).
 const bar = () => screen.getByRole('region', { name: 'En écoute' })
-const navLinks = () =>
-  within(screen.getByRole('navigation', { name: 'Navigation principale' }))
-    .getAllByRole('link')
-    .map((link) => link.textContent)
 
 // Ouvre une adresse en version ordinateur, avec les réponses à changer.
 // Renvoie le faux fetch.
@@ -86,7 +82,7 @@ afterEach(() => {
 })
 
 describe('Ordinateur : plus de page Thèmes (ELS-87)', () => {
-  it('plus d’onglet Thèmes sur ordinateur (plus d’onglets du tout, ELS-97), mais le téléphone le garde', async () => {
+  it('plus d’onglet Thèmes sur ordinateur (plus d’onglets du tout, ELS-97) ; le téléphone garde un lien vers les thèmes (ELS-110)', async () => {
     openDesktop('/lieux')
     await findSearch()
     expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).not.toBeInTheDocument()
@@ -96,7 +92,7 @@ describe('Ordinateur : plus de page Thèmes (ELS-87)', () => {
     stubApi(API)
     renderApp('/lieux')
     await screen.findByRole('list', { name: 'Lieux en direct' })
-    expect(navLinks()).toEqual(['Lieux', 'Thèmes', 'Passeport', 'Compte'])
+    expect(screen.getByRole('link', { name: 'Écouter par thème' })).toHaveAttribute('href', '/themes')
   })
 
   it('/themes ramène à la page Lieux, filtre sur « Tout »', async () => {

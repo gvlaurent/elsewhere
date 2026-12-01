@@ -50,7 +50,8 @@ export const FAMILIAR_FORM = {
 
 // Reçoit un message d'erreur de formulaire (ou une chaîne vide). Renvoie
 // sa version tutoyée s'il en a une, sinon le message tel quel. Les
-// écrans du téléphone gardent le vouvoiement jusqu'au tiroir (ELS-113).
+// formulaires de la vue Connexion (LoginForm, RegisterForm) l'appliquent
+// sur les deux tailles d'écran depuis le tiroir du téléphone (ELS-110).
 export function familiarFormError(message) {
   return FAMILIAR_FORM[message] ?? message
 }

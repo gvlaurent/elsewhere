@@ -1,9 +1,9 @@
 // Rôle : le bouton lecture/pause de la radio en cours, écrit une seule fois
-// (ELS-100) pour les trois endroits qui le montraient chacun à sa façon :
-// la vue Écoute de la colonne passeport (ListenView.jsx), le mini-lecteur
-// de la colonne (PassportMiniPlayer.jsx) et le mini-lecteur du téléphone
-// (MiniPlayer.jsx). Seuls la classe CSS et la taille de l'icône changent :
-// chacun garde ainsi son apparence.
+// (ELS-100) pour les endroits qui le montrent : la vue Écoute
+// (ListenView.jsx) et le mini-lecteur du passeport (PassportMiniPlayer.jsx),
+// dans la colonne de l'ordinateur comme dans le tiroir du téléphone
+// (ELS-110). Seuls la classe CSS et la taille de l'icône changent : chacun
+// garde ainsi son apparence.
 //
 // Il ne possède aucun son : il pilote le lecteur commun (usePlayer,
 // PlayerProvider). Règle Safari et ELS-65 : pause() et resume() sont

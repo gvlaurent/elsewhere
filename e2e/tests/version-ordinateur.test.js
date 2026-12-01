@@ -187,20 +187,22 @@ test('au clavier : d’abord le lien d’évitement, puis la carte (un seul arr�
 });
 
 test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle du téléphone, sans rien couper', async ({ page }) => {
-  const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-  const column = page.getByRole('region', { name: 'Passeport' });
+  // La colonne de l'ordinateur, et le tiroir du téléphone qui la remplace
+  // sous 1024 px (ELS-110) : tous deux s'appellent « Passeport ».
+  const column = page.locator('.passport-column');
+  const drawer = page.locator('.drawer');
   await page.goto('/lieux');
   await expect(page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' })).toBeVisible();
 
   // 1024 px : encore la version ordinateur (la colonne passeport).
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(column).toBeVisible();
-  await expect(nav).toHaveCount(0);
+  await expect(drawer).toHaveCount(0);
 
-  // 1023 px : la barre d'onglets du téléphone revient en bas de l'écran.
+  // 1023 px : le tiroir du passeport du téléphone, replié en bas de l'écran.
   await page.setViewportSize({ width: 1023, height: 768 });
-  const tabs = await boxOf(nav);
-  expect(tabs.y + tabs.height).toBe(768);
+  const tray = await boxOf(drawer);
+  expect(tray.y + tray.height).toBe(768);
   await expect(column).toHaveCount(0);
   // La page des lieux redevient celle du téléphone : la liste, sans les
   // villes de la carte ni les menus (ELS-80).
@@ -212,7 +214,7 @@ test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle d
   await page.setViewportSize({ width: 640, height: 400 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
-  await expect(nav.getByRole('link', { name: 'Compte' })).toBeInViewport();
+  await expect(drawer.getByRole('button', { name: 'Ouvrir l’écoute' })).toBeInViewport();
 });
 
 test('le son continue quand la fenêtre passe d’ordinateur à téléphone et revient', async ({ page }) => {
@@ -222,7 +224,8 @@ test('le son continue quand la fenêtre passe d’ordinateur à téléphone et r
   await expect(page.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
   const before = (await playedSources(page)).length;
 
-  // Téléphone : le mini-lecteur du téléphone montre la même radio.
+  // Téléphone : le mini-lecteur du tiroir replié (ELS-110) montre la même
+  // radio.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
   // Retour à l'ordinateur : la vue Écoute, toujours en lecture.

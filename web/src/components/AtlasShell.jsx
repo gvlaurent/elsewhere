@@ -10,8 +10,8 @@
 //   └──────────────────────────────────┴──────────────────┘
 //
 // Layout.jsx l'affiche au-delà de 64rem de large (useDesktop) ; en dessous,
-// le téléphone garde sa navigation actuelle tant qu'ELS-110 (le tiroir)
-// n'est pas fait.
+// la coquille du téléphone (PhoneShell.jsx, ELS-110) montre le même
+// passeport dans un tiroir.
 //
 // Pourquoi la carte est montée ici, et plus par la route /lieux : elle doit
 // rester visible sous toutes les vues de la colonne (Passeport, Mes
@@ -39,8 +39,12 @@
 // son), calculé une seule fois pour la carte et la colonne. La vue Mes
 // moments s'en sert pour choisir la ville d'un moment et relancer sa
 // radio pendant le clic, avec le même cache que la carte. Il reçoit la
-// liste des lieux lue ici. Le tiroir du téléphone (ELS-110) le posera au
-// même niveau.
+// liste des lieux lue ici.
+//
+// Depuis ELS-110, ces trois fournisseurs sont posés ensemble par
+// PassportProviders.jsx, que la coquille du téléphone (PhoneShell.jsx)
+// pose aussi autour du tiroir : les vues lisent la même chose sur les deux
+// tailles d'écran.
 //
 // Le lecteur (PlayerProvider) n'est pas ici : il entoure la coquille dans
 // Layout.jsx, au-dessus des versions ordinateur et téléphone. Passer de
@@ -59,12 +63,10 @@ import { useLocation } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
 import { useApiData } from '../hooks/use-api-data.js'
 import { usePlayer } from '../player/player-context.js'
-import { MapChoiceProvider } from '../map/MapChoiceProvider.jsx'
 import { PlacesDesktop } from '../pages/PlacesDesktop.jsx'
-import { MemberMomentsProvider } from '../passport/MemberMomentsProvider.jsx'
-import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
 import { ClosedPassport } from './ClosedPassport.jsx'
 import { PassportColumn } from './PassportColumn.jsx'
+import { PassportProviders } from './PassportProviders.jsx'
 
 // Les éléments qui reçoivent le focus au clavier : le premier, dans la vue
 // Écoute, est son premier contrôle visible (le bouton lecture/pause, ou
@@ -109,22 +111,16 @@ export function AtlasShell({ mainRef, isCoverOpen = false, onCoverClose = () => 
   }, [isCoverOpen, pathname, mainRef])
 
   return (
-    <KeepMomentProvider>
-      {/* Les moments du membre, lus une seule fois pour la carte et la
-          colonne (ELS-116). Dans KeepMomentProvider : ils sont relus après
-          chaque tampon. */}
-      <MemberMomentsProvider>
-        {/* Le choix sur la carte, partagé par la carte et la colonne
-            (ELS-104). */}
-        <MapChoiceProvider status={status} places={places}>
-          <div className="atlas">
-            <section className="atlas__map" aria-label="Carte des lieux">
-              <PlacesDesktop status={status} error={error} retry={retry} />
-            </section>
-            <PassportColumn mainRef={mainRef} cover={isCoverOpen ? <ClosedPassport placesStatus={status} /> : null} />
-          </div>
-        </MapChoiceProvider>
-      </MemberMomentsProvider>
-    </KeepMomentProvider>
+    // Les fournisseurs communs aux deux coquilles (PassportProviders.jsx,
+    // ELS-110) : « Garder ce moment », les moments du membre et le choix
+    // sur la carte, partagés par la carte et la colonne.
+    <PassportProviders status={status} places={places}>
+      <div className="atlas">
+        <section className="atlas__map" aria-label="Carte des lieux">
+          <PlacesDesktop status={status} error={error} retry={retry} />
+        </section>
+        <PassportColumn mainRef={mainRef} cover={isCoverOpen ? <ClosedPassport placesStatus={status} /> : null} />
+      </div>
+    </PassportProviders>
   )
 }

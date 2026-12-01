@@ -30,8 +30,8 @@ describe('Écran des lieux', () => {
     // Chaque lieu porte le drapeau en pixels de son pays (ELS-78).
     expect(flagOf(dakar)).toBe('SN')
     expect(flagOf(within(list).getByRole('link', { name: /Lagos, Nigeria/ }))).toBe('NG')
-    const tabs = screen.getByRole('navigation', { name: 'Navigation principale' })
-    expect(within(tabs).getByRole('link', { name: 'Lieux' })).toHaveAttribute('aria-current', 'page')
+    // Plus d'onglet Thèmes (ELS-110) : un lien y mène depuis la liste.
+    expect(screen.getByRole('link', { name: 'Écouter par thème' })).toHaveAttribute('href', '/themes')
   })
 
   it('avec environ 200 lieux (ELS-70) : la liste les montre tous, dans l’ordre de l’API (par pays), drapeau ou antenne de repli', async () => {

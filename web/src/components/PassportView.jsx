@@ -32,8 +32,8 @@
 // (state.from, ELS-106). Le visiteur n'a ni « Tout le passeport » ni
 // compteurs : il n'a pas de passeport.
 //
-// Sur téléphone, /passeport garde son écran actuel (PassportPage.jsx) ;
-// ELS-113 posera les vues dans le tiroir.
+// Sur téléphone, /passeport ouvre la même vue, dans le tiroir en plein
+// écran (ELS-110).
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { getPassport } from '../api/passport-api.js'

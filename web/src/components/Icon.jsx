@@ -78,6 +78,14 @@ const ICONS = {
       <path d="M11 3.5V2M7 5 6 4m9 1 1-1" />
     </>
   ),
+  // Un tampon : un cercle en pointillé et une coche (bouton « Tamponner ce
+  // moment » du tiroir replié, ELS-110, maquette telephone-carte.html).
+  stamp: (
+    <>
+      <circle cx="12" cy="12" r="9" strokeDasharray="3 2.5" />
+      <path d="m8 12.3 2.7 2.7L16 9.2" />
+    </>
+  ),
 }
 
 // Reçoit le nom de l'icône (une clé de ICONS) et sa taille en pixels ;

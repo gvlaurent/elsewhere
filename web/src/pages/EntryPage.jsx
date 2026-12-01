@@ -5,7 +5,7 @@
 // l'antenne ouvre l'écran des lieux, avec la transition en zoom du
 // prototype.
 //
-// Layout.jsx l'affiche seul, sans barre d'onglets ni mini-lecteur. Aucun
+// Layout.jsx l'affiche seul, sans le tiroir du passeport. Aucun
 // son ne démarre ici (RGAA 4.10) : on écoute seulement après avoir touché
 // une station.
 //

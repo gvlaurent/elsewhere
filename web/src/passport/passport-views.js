@@ -2,8 +2,8 @@
 // (refonte Atlas, ELS-97). Le passeport a cinq vues, une seule à la fois :
 // Écoute, Passeport, Mes moments, Compte et Connexion. Sur ordinateur, elles
 // s'affichent dans la colonne de droite (PassportColumn.jsx) ; sur
-// téléphone, elles s'afficheront dans le tiroir (ELS-110), avec cette même
-// règle.
+// téléphone, dans le tiroir (PassportDrawer.jsx, ELS-110), avec cette même
+// règle. La hauteur du tiroir s'en déduit (drawer-heights.js).
 //
 // La vue n'est pas un état caché du composant : c'est l'adresse. Changer de
 // vue, c'est donc naviguer (React Router) : l'adresse se met à jour sans

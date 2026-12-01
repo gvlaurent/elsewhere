@@ -34,7 +34,7 @@ export function PlaceBoardPage() {
   const headingRef = useRef(null)
 
   // Accessibilité : à l'ouverture d'un lieu (ou au passage à un autre), le
-  // focus va sur le titre, comme LoginPage le fait pour ses erreurs : le
+  // focus va sur le titre, comme le formulaire de connexion le fait pour ses erreurs : le
   // lecteur d'écran annonce le nouvel écran au lieu de rester sur le lien
   // touché. Le titre est le même élément pendant tout le chargement, donc
   // il garde le focus quand le nom du lieu arrive.

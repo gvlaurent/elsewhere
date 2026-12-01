@@ -1,7 +1,7 @@
 // Rôle : la vue Mes moments de la colonne passeport, sur ordinateur
 // (ELS-104, refonte Atlas), maquette docs/design/atlas/moments.html. Elle
-// remplace, sur ordinateur, l'ancien écran /moments (MomentsPage.jsx, que
-// le téléphone garde jusqu'au tiroir, ELS-113) :
+// remplace l'ancien écran /moments (MomentsPage.jsx), sur ordinateur puis,
+// depuis le tiroir (ELS-110), sur téléphone :
 //
 //   Retour au passeport
 //   Mes moments                                   ← titre, Big Shoulders 800

@@ -56,26 +56,30 @@ test('un nom de station, de lieu ou de pays et un titre piégés s’affichent c
     await expectNothingInjected(page, dialogs);
   });
 
-  await test.step('lecteur, avec le titre piégé lu dans le flux', async () => {
+  // Le tiroir du passeport (ELS-110) : le lecteur et les vues du passeport.
+  const drawer = page.getByRole('region', { name: 'Passeport' });
+
+  await test.step('lecteur (vue Écoute du tiroir), avec le titre piégé lu dans le flux', async () => {
     await page.getByRole('button', { name: `Écouter ${XSS.stationName}` }).click();
-    await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(XSS.stationName);
-    await expect(page.getByText(XSS.keptTitle)).toBeVisible();
+    await drawer.getByRole('region', { name: 'Mini-lecteur' }).getByRole('button', { name: /^Ouvrir l’écoute/ }).click();
+    const listening = drawer.getByRole('region', { name: 'En écoute' });
+    await expect(listening.getByText(XSS.stationName, { exact: true })).toBeVisible();
+    await expect(listening.getByText(XSS.keptTitle)).toBeVisible();
     await expectNothingInjected(page, dialogs);
   });
 
   await test.step('passeport, pays et moment gardé avec ce titre', async () => {
-    await page.getByRole('button', { name: 'Garder ce moment' }).click();
-    await expect(page.getByText(/^Moment gardé/)).toBeVisible();
+    await drawer.getByRole('button', { name: 'Tamponner ce moment' }).click();
+    await expect(drawer.getByRole('button', { name: 'Moment tamponné' })).toBeVisible();
 
     await page.goto('/passeport');
-    const country = page.getByRole('list', { name: 'Pays de mon passeport' }).getByRole('link');
+    const country = drawer.getByRole('list', { name: 'Pays de mon passeport' }).getByRole('link');
     await expect(country).toContainText(XSS.countryName);
     await expectNothingInjected(page, dialogs);
 
     await country.click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(XSS.countryName);
-    const moment = page.getByRole('listitem').filter({ hasText: XSS.stationName });
+    await expect(drawer.getByRole('heading', { level: 1 })).toHaveText(XSS.countryName);
+    const moment = drawer.getByRole('listitem').filter({ hasText: XSS.stationName });
     await expect(moment).toContainText(XSS.placeName);
     await expect(moment).toContainText(XSS.keptTitle);
     await expectNothingInjected(page, dialogs);
@@ -83,7 +87,7 @@ test('un nom de station, de lieu ou de pays et un titre piégés s’affichent c
 
   await test.step('« Mes moments »', async () => {
     await page.goto('/moments');
-    const moment = page.getByRole('list', { name: 'Tous mes moments' }).getByRole('listitem');
+    const moment = drawer.getByRole('list', { name: 'Tous mes moments' }).getByRole('listitem');
     await expect(moment).toContainText(XSS.stationName);
     await expect(moment).toContainText(XSS.keptTitle);
     await expectNothingInjected(page, dialogs);

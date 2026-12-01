@@ -2,9 +2,9 @@
 // refonte Atlas, maquette docs/design/atlas/telephone-connexion.html pour
 // le contenu : e-mail et mot de passe ; la maquette d'ordinateur montre un
 // lien par e-mail, ELS-108, en attente). Les adresses /connexion et
-// /inscription l'affichent (LoginPage.jsx, RegisterPage.jsx), et /compte y
-// mène quand personne n'est connecté. Sur téléphone, ces adresses gardent
-// leurs écrans actuels jusqu'au tiroir (ELS-113).
+// /inscription l'affichent (App.jsx), et /compte y mène quand personne
+// n'est connecté. Sur téléphone, la même vue s'ouvre dans le tiroir en
+// plein écran (ELS-110).
 //
 //   ← Retour à l'écoute                     ← lien bleu ciel, fond encre
 //   Fais tamponner ton passeport
@@ -30,6 +30,7 @@ import { useEffect, useRef } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { returnPathAfterSignIn } from '../passport/return-to.js'
+import { readPendingMoment } from '../player/pending-moment.js'
 import { Icon } from './Icon.jsx'
 import { LoginForm } from './LoginForm.jsx'
 import { PendingMomentNote } from './PendingMomentNote.jsx'
@@ -64,7 +65,15 @@ export function SignInView({ tab }) {
   if (isLoading) return <p role="status">Chargement…</p>
   // replace : la connexion ne reste pas dans l'historique, le bouton retour
   // ne ramène pas à un formulaire devenu inutile.
-  if (user) return <Navigate to={returnPathAfterSignIn(from)} replace />
+  // Un moment attend d'être tamponné (ADR-0011) : sur téléphone, le retour
+  // ouvre le tiroir à mi-hauteur (state.drawer, ELS-110), sur la vue
+  // Écoute qui en affiche la confirmation. L'ordinateur ignore cet état.
+  // Lu ici, pendant l'affichage : le moment n'est envoyé qu'après, par
+  // KeepMomentProvider.
+  if (user) {
+    const state = readPendingMoment() ? { drawer: 'half' } : null
+    return <Navigate to={returnPathAfterSignIn(from)} replace state={state} />
+  }
 
   const isLogin = tab === 'login'
 
@@ -101,11 +110,11 @@ export function SignInView({ tab }) {
         })}
       </nav>
 
-      <PendingMomentNote atlas when={isLogin ? 'dès ta connexion' : 'dès ton passeport créé'} />
+      <PendingMomentNote when={isLogin ? 'dès ta connexion' : 'dès ton passeport créé'} />
 
       {/* key : changer d'onglet repart d'un formulaire vide, sans erreur
           affichée de l'autre onglet. */}
-      {isLogin ? <LoginForm key="login" atlas /> : <RegisterForm key="register" atlas />}
+      {isLogin ? <LoginForm key="login" /> : <RegisterForm key="register" />}
     </div>
   )
 }

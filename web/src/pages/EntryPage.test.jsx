@@ -102,7 +102,8 @@ describe("Écran d'entrée", () => {
     stubApi({ ...PLACES, 'GET /themes': { status: 200, body: { themes: [] } } })
     renderApp(path)
 
-    expect(await screen.findByRole('navigation', { name: 'Navigation principale' })).toBeInTheDocument()
+    // La coquille du téléphone : la page et le tiroir du passeport (ELS-110).
+    expect(await screen.findByRole('region', { name: 'Passeport' })).toBeInTheDocument()
     expect(screen.queryByRole('button', ENTRY_BUTTON)).not.toBeInTheDocument()
   })
 
@@ -146,15 +147,15 @@ describe("Écran d'entrée", () => {
     await screen.findByRole('list', { name: 'Lieux en direct' }, AFTER_EXIT)
 
     // L'écran des lieux arrive avec l'animation…
-    expect(document.querySelector('main')).toHaveClass('screen--arrive')
+    expect(screen.getByRole('main')).toHaveClass('screen--arrive')
     // … mais l'adresse /lieux de l'historique n'en garde aucune trace : un
     // rechargement ou un retour arrière ne la rejoue pas.
     // (L'effacement se fait dans un effet, juste après l'affichage.)
     await waitFor(() => expect(screen.getByTestId('location-state')).toHaveTextContent('null'))
-    expect(document.querySelector('main')).toHaveClass('screen--arrive')
+    expect(screen.getByRole('main')).toHaveClass('screen--arrive')
     // Et la classe s'en va à la fin de l'animation.
-    endAnimation(document.querySelector('main'), 'screen-arrive')
-    expect(document.querySelector('main')).not.toHaveClass('screen--arrive')
+    endAnimation(screen.getByRole('main'), 'screen-arrive')
+    expect(screen.getByRole('main')).not.toHaveClass('screen--arrive')
   })
 
   it('à la souris, la consigne et le nom du bouton disent « Cliquez sur l’antenne » (ELS-79)', async () => {
@@ -225,7 +226,8 @@ describe("Écran d'entrée", () => {
     sessionStorage.setItem('elsewhere.entrySeen', '1')
     renderApp('/')
 
-    expect(await screen.findByRole('navigation', { name: 'Navigation principale' })).toBeInTheDocument()
+    // La coquille du téléphone : la page et le tiroir du passeport (ELS-110).
+    expect(await screen.findByRole('region', { name: 'Passeport' })).toBeInTheDocument()
     expect(screen.queryByRole('button', ENTRY_BUTTON)).not.toBeInTheDocument()
   })
 })

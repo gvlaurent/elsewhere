@@ -1,8 +1,7 @@
 // Rôle : le formulaire d'inscription (ELS-21, story F4) avec son
-// consentement (ELS-18, story C2), partagé par les deux tailles d'écran :
-// l'écran du téléphone (RegisterPage.jsx) et l'onglet « Créer mon
-// passeport » de la vue Connexion sur ordinateur (SignInView.jsx,
-// ELS-106). Il envoie POST /api/auth/register par l'état de connexion
+// consentement (ELS-18, story C2), dans l'onglet « Créer mon passeport »
+// de la vue Connexion (SignInView.jsx, ELS-106) : dans la colonne sur
+// ordinateur, dans le tiroir sur téléphone (ELS-110). Il envoie POST /api/auth/register par l'état de connexion
 // (useAuth). Comme LoginForm.jsx, il ne décide pas où aller après le
 // succès : l'écran qui l'entoure s'en charge.
 //
@@ -10,18 +9,15 @@
 // bloquée tant que le membre ne l'a pas cochée lui-même. L'API le vérifie
 // aussi (consent: true exigé) et enregistre la date, prise sur le serveur.
 //
-// Deux présentations du même accord, un seul texte (CONSENT_TEXT) :
-// - téléphone : le texte complet est l'étiquette de la case ;
-// - colonne passeport (ELS-106) : l'étiquette courte de la maquette,
-//   « J’accepte qu’Elsewhere conserve mes moments. », et un bouton « Ce
-//   qu’on garde » qui déplie le texte complet juste dessous (Échap le
-//   replie, ELS-107). Le texte complet reste à un clic, et il est toujours
-//   relié à la case par aria-describedby, même replié : un lecteur
-//   d'écran entend ce que l'on accepte sans avoir à déplier.
+// L'accord : l'étiquette courte de la maquette (ELS-106), « J’accepte
+// qu’Elsewhere conserve mes moments. », et un bouton « Ce qu’on garde »
+// qui déplie le texte complet (CONSENT_TEXT) juste dessous (Échap le
+// replie, ELS-107). Le texte complet reste à un clic, et il est toujours
+// relié à la case par aria-describedby, même replié : un lecteur d'écran
+// entend ce que l'on accepte sans avoir à déplier.
 //
-// Les choix « atlas ? … : … » (ici et dans LoginForm.jsx) sont
-// provisoires : le tiroir du téléphone (ELS-113) prendra le rendu Atlas,
-// et ils disparaîtront alors.
+// Depuis ELS-110, plus aucun écran ne montre l'ancienne version vouvoyée
+// du téléphone (texte complet en étiquette) : elle a disparu.
 import { useRef, useState } from 'react'
 import { useAuth } from '../auth/auth-context.js'
 import { FIELD_ERROR_SUMMARY, familiarFormError, splitFormErrors } from '../forms/form-errors.js'
@@ -42,17 +38,11 @@ export const CONSENT_TEXT =
 // L'étiquette courte de la colonne passeport (ticket ELS-106).
 const CONSENT_SHORT = 'J’accepte qu’Elsewhere conserve mes moments.'
 
-// Le message quand la case n'est pas cochée : vouvoiement des écrans
-// actuels, tutoiement de la refonte Atlas.
-const CONSENT_REQUIRED = 'Cochez la case pour accepter : sans elle, le compte ne peut pas être créé.'
-const CONSENT_REQUIRED_ATLAS = 'Coche la case pour accepter : sans elle, ton passeport ne peut pas être créé.'
+// Le message quand la case n'est pas cochée.
+const CONSENT_REQUIRED = 'Coche la case pour accepter : sans elle, ton passeport ne peut pas être créé.'
 
-// Reçoit :
-// - atlas : true dans la colonne passeport (étiquette courte et « Ce qu’on
-//   garde », « Créer mon passeport », tutoiement) ;
-// - children : ce qui suit le bouton (le lien vers la connexion du téléphone).
-// Renvoie le formulaire.
-export function RegisterForm({ atlas = false, children }) {
+// Ne reçoit rien. Renvoie le formulaire.
+export function RegisterForm() {
   const { register } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -74,8 +64,7 @@ export function RegisterForm({ atlas = false, children }) {
     if (isSending) return
     clearErrors()
     if (!consent) {
-      const message = atlas ? CONSENT_REQUIRED_ATLAS : CONSENT_REQUIRED
-      showErrors({ fieldErrors: { consent: message }, formError: FIELD_ERROR_SUMMARY }, fieldRefs())
+      showErrors({ fieldErrors: { consent: CONSENT_REQUIRED }, formError: FIELD_ERROR_SUMMARY }, fieldRefs())
       return
     }
     setIsSending(true)
@@ -94,20 +83,17 @@ export function RegisterForm({ atlas = false, children }) {
     }
   }
 
-  const submitLabel = atlas ? 'Créer mon passeport' : 'Créer mon compte'
-  const sendingLabel = atlas ? 'Création du passeport…' : 'Création du compte…'
-
   // noValidate : voir LoginForm.jsx.
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
-      {/* Dans la colonne, les phrases de l'interface tutoient (ELS-106). */}
-      <FormAlert message={atlas ? familiarFormError(formError) : formError} />
+      {/* Les phrases de l'interface tutoient (ELS-106). */}
+      <FormAlert message={familiarFormError(formError)} />
       <TextField
         id="email"
         label="E-mail"
         type="email"
         autoComplete="email"
-        placeholder={atlas ? 'nom@exemple.fr' : 'vous@exemple.fr'}
+        placeholder="nom@exemple.fr"
         value={email}
         onChange={(value) => {
           setEmail(value)
@@ -132,7 +118,6 @@ export function RegisterForm({ atlas = false, children }) {
       />
 
       <ConsentField
-        atlas={atlas}
         checked={consent}
         onChange={(checked) => {
           setConsent(checked)
@@ -143,23 +128,21 @@ export function RegisterForm({ atlas = false, children }) {
       />
 
       <button type="submit" className="button-primary" aria-disabled={isSending}>
-        {isSending ? sendingLabel : submitLabel}
+        {isSending ? 'Création du passeport…' : 'Créer mon passeport'}
       </button>
-      {children}
     </form>
   )
 }
 
-// La case de consentement et son message d'erreur. Reçoit atlas (la
-// présentation de la colonne), checked, onChange(checked), error et
-// inputRef. Renvoie le bloc de la case.
-function ConsentField({ atlas, checked, onChange, error, inputRef }) {
-  // Le texte complet, déplié ou non (colonne passeport seulement).
+// La case de consentement et son message d'erreur. Reçoit checked,
+// onChange(checked), error et inputRef. Renvoie le bloc de la case.
+function ConsentField({ checked, onChange, error, inputRef }) {
+  // Le texte complet, déplié ou non.
   const [isOpen, setIsOpen] = useState(false)
   const errorId = error ? 'consent-error' : undefined
   // Accessibilité : aria-describedby lit aussi un élément masqué (hidden) :
   // la case est reliée au texte complet même quand il est replié.
-  const describedBy = [atlas ? 'consent-details' : undefined, errorId].filter(Boolean).join(' ') || undefined
+  const describedBy = ['consent-details', errorId].filter(Boolean).join(' ')
 
   return (
     <div className="consent">
@@ -177,31 +160,27 @@ function ConsentField({ atlas, checked, onChange, error, inputRef }) {
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
         />
-        <label htmlFor="consent">{atlas ? CONSENT_SHORT : CONSENT_TEXT}</label>
+        <label htmlFor="consent">{CONSENT_SHORT}</label>
       </div>
-      {atlas && (
-        <>
-          {/* Un bouton, pas un lien : il ne mène nulle part, il déplie. Hors
-              de l'étiquette, pour qu'un clic dessus ne coche pas la case. */}
-          <button
-            type="button"
-            className="consent__toggle"
-            aria-expanded={isOpen}
-            aria-controls="consent-details"
-            onClick={() => setIsOpen((open) => !open)}
-            // Échap replie le texte (ELS-107 : ce qui s'ouvre se ferme avec
-            // Échap). Replié, la touche est laissée au reste de la page.
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && isOpen) setIsOpen(false)
-            }}
-          >
-            Ce qu’on garde
-          </button>
-          <p id="consent-details" className="consent__details" hidden={!isOpen}>
-            {CONSENT_TEXT}
-          </p>
-        </>
-      )}
+      {/* Un bouton, pas un lien : il ne mène nulle part, il déplie. Hors
+          de l'étiquette, pour qu'un clic dessus ne coche pas la case. */}
+      <button
+        type="button"
+        className="consent__toggle"
+        aria-expanded={isOpen}
+        aria-controls="consent-details"
+        onClick={() => setIsOpen((open) => !open)}
+        // Échap replie le texte (ELS-107 : ce qui s'ouvre se ferme avec
+        // Échap). Replié, la touche est laissée au reste de la page.
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && isOpen) setIsOpen(false)
+        }}
+      >
+        Ce qu’on garde
+      </button>
+      <p id="consent-details" className="consent__details" hidden={!isOpen}>
+        {CONSENT_TEXT}
+      </p>
       {error && (
         <p id={errorId} className="field-error">
           {error}

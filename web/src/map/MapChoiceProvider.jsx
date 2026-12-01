@@ -5,9 +5,9 @@
 // et la vue Mes moments de la colonne (MomentsView.jsx) lisent le même
 // état et le même cache, avec useMapChoice.
 //
-// Il est posé dans AtlasShell, autour de la carte et de la colonne. Le
-// tiroir du téléphone (ELS-110) le posera au même niveau, pour que ses vues
-// lisent le même choix.
+// Il est posé par PassportProviders.jsx (ELS-110), autour de la carte et
+// de la colonne sur ordinateur (AtlasShell), et autour de la page et du
+// tiroir sur téléphone (PhoneShell) : les vues lisent le même choix.
 import { MapChoiceContext, useMapChoiceState } from './use-map-choice.js'
 
 // Reçoit l'état de la liste de tous les lieux, lue par AtlasShell

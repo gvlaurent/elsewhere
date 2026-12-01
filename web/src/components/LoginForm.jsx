@@ -1,10 +1,8 @@
-// Rôle : le formulaire de connexion (ELS-21, story F4), partagé par les
-// deux tailles d'écran : l'écran du téléphone (LoginPage.jsx) et la vue
-// Connexion de la colonne passeport sur ordinateur (SignInView.jsx,
-// ELS-106). La logique est écrite une seule fois ; seul l'habillage change,
-// par la feuille de style de chaque conteneur. Les choix « atlas ? … : … »
-// sont provisoires : ils disparaîtront avec le tiroir du téléphone
-// (ELS-113), qui prendra le rendu Atlas.
+// Rôle : le formulaire de connexion (ELS-21, story F4), dans la vue
+// Connexion du passeport (SignInView.jsx, ELS-106) : dans la colonne sur
+// ordinateur, dans le tiroir sur téléphone (ELS-110). Ses phrases
+// tutoient, comme toute la refonte Atlas. Depuis ELS-110, plus aucun écran
+// ne montre l'ancienne version vouvoyée du téléphone : elle a disparu.
 //
 // Il envoie POST /api/auth/login par l'état de connexion (useAuth). Les
 // refus de l'API (401 identifiants faux, 429 trop d'essais) s'affichent en
@@ -21,11 +19,8 @@ import { TextField } from './TextField.jsx'
 
 const FIELDS = ['email', 'password']
 
-// Reçoit :
-// - atlas : true dans la colonne passeport (tutoiement de la refonte) ;
-// - children : ce qui suit le bouton (le lien vers l'inscription du téléphone).
-// Renvoie le formulaire.
-export function LoginForm({ atlas = false, children }) {
+// Ne reçoit rien. Renvoie le formulaire.
+export function LoginForm() {
   const { logIn } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -54,14 +49,14 @@ export function LoginForm({ atlas = false, children }) {
   // lecteurs d'écran, remplacent les bulles d'erreur du navigateur.
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
-      {/* Dans la colonne, les phrases de l'interface tutoient (ELS-106). */}
-      <FormAlert message={atlas ? familiarFormError(formError) : formError} />
+      {/* Les phrases de l'interface tutoient (ELS-106). */}
+      <FormAlert message={familiarFormError(formError)} />
       <TextField
         id="email"
         label="E-mail"
         type="email"
         autoComplete="email"
-        placeholder={atlas ? 'nom@exemple.fr' : 'vous@exemple.fr'}
+        placeholder="nom@exemple.fr"
         value={email}
         onChange={(value) => {
           setEmail(value)
@@ -86,7 +81,6 @@ export function LoginForm({ atlas = false, children }) {
       <button type="submit" className="button-primary" aria-disabled={isSending}>
         {isSending ? 'Connexion…' : 'Se connecter'}
       </button>
-      {children}
     </form>
   )
 }

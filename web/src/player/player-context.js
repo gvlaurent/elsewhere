@@ -1,6 +1,6 @@
 // Rôle : l'état du lecteur, partagé par toute l'interface (ELS-25), sur le
 // modèle de auth/auth-context.js. PlayerProvider.jsx le remplit ; la ligne
-// de station, le mini-lecteur et l'écran Lecteur le lisent avec usePlayer().
+// de station, le mini-lecteur et la vue Écoute le lisent avec usePlayer().
 import { createContext, useContext } from 'react'
 
 export const PlayerContext = createContext(null)
@@ -26,8 +26,8 @@ export function usePlayer() {
 }
 
 // Les textes de l'état du lecteur, écrits en toutes lettres. Une seule
-// table, lue par l'écran Lecteur (zone annoncée role="status") et par le
-// mini-lecteur. « idle » n'a pas de texte : aucune radio n'est choisie.
+// table, lue par la vue Écoute (zone annoncée role="status"). « idle »
+// n'a pas de texte : aucune radio n'est choisie.
 export const STATUS_TEXT = {
   loading: 'Connexion à la radio…',
   playing: 'En direct',

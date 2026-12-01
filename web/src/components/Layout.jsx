@@ -1,31 +1,27 @@
-// Rôle : la mise en page commune à tous les écrans, mobile d'abord : une
-// colonne de la largeur d'un téléphone (390 px dans les maquettes), le
-// contenu de l'écran au-dessus, la barre d'onglets en bas.
-// Le lecteur commun (ELS-25) entoure le tout : il reste en place d'un
-// écran à l'autre, et son mini-lecteur s'affiche au-dessus des onglets.
-//
-// Sur ordinateur (64rem de large et plus, useDesktop), la refonte Atlas
-// (ELS-97) remplace cette mise en page par la coquille AtlasShell : la
-// carte à gauche, la colonne passeport à droite, avec son mini-lecteur. Il
-// n'y a plus ni barre d'onglets ni bandeau de lecture sur ordinateur. Le
-// téléphone garde sa mise en page tant que le tiroir (ELS-110) n'est pas
-// fait.
+// Rôle : la mise en page commune à tous les écrans. Elle choisit la
+// coquille selon la largeur (useDesktop, 64rem) :
+// - sur ordinateur, la coquille AtlasShell (ELS-97) : la carte à gauche,
+//   la colonne passeport à droite, avec son mini-lecteur ;
+// - sur téléphone, la coquille PhoneShell (ELS-110) : la page du
+//   téléphone (liste des lieux, tableau d'un lieu, thèmes), et par-dessus,
+//   le tiroir du passeport, replié, à mi-hauteur ou en plein écran. Il
+//   remplace la barre d'onglets et l'ancien mini-lecteur.
+// Les deux montrent les mêmes vues du passeport ; seul le conteneur change.
 //
 // Le lecteur (PlayerProvider) entoure les deux versions : passer de l'une
 // à l'autre (fenêtre agrandie ou rétrécie) change ce qui est dessiné
 // dessous, jamais le lecteur ni son élément audio. Le son continue.
 //
 // Ordre dans la page, qui est aussi l'ordre de lecture et de la touche
-// Tab : le lien d'évitement, puis, sur téléphone, le menu, le contenu et
-// le mini-lecteur ; sur ordinateur, la carte puis la colonne.
+// Tab : le lien d'évitement, puis, sur téléphone, la page et le tiroir ;
+// sur ordinateur, la carte puis la colonne.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useDesktop } from '../hooks/use-desktop.js'
 import { shouldShowEntry } from '../pages/entry-session.js'
 import { PlayerProvider } from '../player/PlayerProvider.jsx'
 import { AtlasShell } from './AtlasShell.jsx'
-import { MiniPlayer } from './MiniPlayer.jsx'
-import { TabBar } from './TabBar.jsx'
+import { PhoneShell } from './PhoneShell.jsx'
 
 // Ne reçoit rien. <Outlet /> est l'emplacement où React Router place l'écran
 // de l'adresse actuelle (voir App.jsx).
@@ -33,8 +29,7 @@ import { TabBar } from './TabBar.jsx'
 // L'adresse « / » (l'entrée) est elle aussi dans cette mise en page, depuis
 // ELS-101, pour que le lecteur soit le même avant et après le premier son :
 // - sur téléphone, l'écran d'entrée à l'antenne (EntryPage.jsx) s'affiche
-//   seul, sans barre d'onglets ni mini-lecteur. En le quittant, l'écran des
-//   lieux apparaît avec la fin du zoom du prototype (classe screen--arrive,
+//   seul, sans tiroir. En le quittant, l'écran des lieux apparaît avec la fin du zoom du prototype (classe screen--arrive,
 //   index.css) ;
 // - sur ordinateur, la colonne montre le passeport fermé (ELS-101) tant
 //   qu'aucune radio n'a joué. Layout garde cet état (il reste en place
@@ -88,7 +83,7 @@ export function Layout() {
   }
 
   // Le lien d'évitement (RGAA 12.7) : il donne le focus au contenu, pour
-  // ne pas traverser le menu à chaque écran. On donne le focus nous-mêmes
+  // ne pas traverser ce qui le précède à chaque écran. On donne le focus nous-mêmes
   // au lieu de suivre l'ancre « #contenu » : l'adresse ne change pas, et
   // l'historique du navigateur non plus.
   function skipToContent(event) {
@@ -116,22 +111,12 @@ export function Layout() {
         // L'écran d'entrée du téléphone, seul (ou le renvoi vers /lieux).
         <Outlet />
       ) : (
-        <div className="app-shell">
-          {skipLink}
-          <TabBar />
-          {/* tabIndex -1 : le contenu peut recevoir le focus par le lien
-              d'évitement, sans devenir une étape de la touche Tab. */}
-          <main
-            id="contenu"
-            ref={mainRef}
-            tabIndex={-1}
-            className={isArriving ? 'screen screen--arrive' : 'screen'}
-            onAnimationEnd={handleAnimationEnd}
-          >
-            <Outlet />
-          </main>
-          <MiniPlayer />
-        </div>
+        <PhoneShell
+          mainRef={mainRef}
+          skipLink={skipLink}
+          pageClassName={isArriving ? 'screen screen--arrive' : 'screen'}
+          onAnimationEnd={handleAnimationEnd}
+        />
       )}
     </PlayerProvider>
   )
