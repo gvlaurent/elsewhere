@@ -23,10 +23,9 @@
 // Le premier segment de l'adresse → la vue. « /compte » dépend de la
 // connexion : voir viewForPath.
 const VIEW_BY_SEGMENT = {
-  // « / » : pour l'instant sans effet, car la route index (l'écran
-  // d'entrée, EntryRoute) est hors de Layout et donc de la colonne. Rangé
-  // dans Écoute d'avance : quand ELS-101 remplacera l'écran d'entrée, « / »
-  // ouvrira l'Écoute, comme le veut le ticket.
+  // « / » : la vue Écoute. Depuis ELS-101, la route index est dans Layout ;
+  // sur ordinateur, la colonne y montre d'abord le passeport fermé, puis,
+  // au premier son, « / » renvoie vers /lieux (EntryRoute).
   '': 'listen',
   lieux: 'listen',
   lecteur: 'listen',
@@ -35,6 +34,27 @@ const VIEW_BY_SEGMENT = {
   moments: 'moments',
   connexion: 'login',
   inscription: 'login',
+}
+
+// Les cinq vues, une fois chacune : celles des adresses, plus le Compte
+// (que « /compte » ouvre pour un membre connecté, voir viewForPath).
+export const ALL_VIEWS = [...new Set([...Object.values(VIEW_BY_SEGMENT), 'account'])]
+
+// Le nom de chaque vue, tel que la colonne l'annonce au lecteur d'écran
+// quand elle change de vue (zone aria-live de PassportColumn.jsx, ELS-107).
+// Écrit ici, à côté de la règle des adresses : une seule source.
+const VIEW_NAMES = {
+  listen: 'Écoute',
+  passport: 'Passeport',
+  moments: 'Mes moments',
+  account: 'Mon compte',
+  login: 'Connexion',
+}
+
+// Reçoit une vue (ce que renvoie viewForPath, null compris) ; renvoie son
+// nom à annoncer, ou « Page introuvable » pour une adresse sans vue.
+export function viewName(view) {
+  return VIEW_NAMES[view] ?? 'Page introuvable'
 }
 
 // Reçoit le chemin de l'adresse (« /passeport/NG ») et { isSignedIn } :

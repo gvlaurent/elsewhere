@@ -173,6 +173,27 @@ describe('Ordinateur : « Ce qu’on garde », le texte complet du consentement 
     expect(within(column()).getByText(CONSENT_TEXT)).not.toBeVisible()
   })
 
+  // ELS-107 : ce qui s'ouvre se ferme avec Échap.
+  it('Échap replie le texte complet, et le focus reste sur « Ce qu’on garde »', async () => {
+    const user = userEvent.setup()
+    openDesktop('/inscription')
+    await title()
+    const toggle = within(column()).getByRole('button', { name: 'Ce qu’on garde' })
+
+    toggle.focus()
+    await user.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+    await user.keyboard('{Escape}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(column()).getByText(CONSENT_TEXT)).not.toBeVisible()
+    expect(toggle).toHaveFocus()
+
+    // Replié, Échap ne rouvre rien.
+    await user.keyboard('{Escape}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('le consentement est obligatoire : rien n’est envoyé, le message est sous la case', async () => {
     const user = userEvent.setup()
     const fetchMock = openDesktop('/inscription', REGISTER_OK)

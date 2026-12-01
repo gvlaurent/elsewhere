@@ -12,7 +12,7 @@
 // la suite de la vraie réponse de GET /api/moments : en garder 14 vrais
 // demanderait 14 lieux dans le jeu de données. Le reste (session, lieux,
 // radios, suppression) passe par la vraie API.
-import { test, expect, keepMomentViaApi, registerMember } from '../support/fixtures.js';
+import { test, expect, keepMomentViaApi, registerMember, playedSources } from '../support/fixtures.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -32,11 +32,6 @@ function olderMoments(now) {
     keptAt: new Date(now - (index + 2) * DAY).toISOString(),
     localTime: '2026-11-20T10:00:00',
   }));
-}
-
-// Les adresses de flux demandées par le lecteur (son simulé, fixtures.js).
-function playedSources(page) {
-  return page.evaluate(() => window.__e2eAudio.sources);
 }
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {

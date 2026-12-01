@@ -2,10 +2,12 @@
 // (ELS-99), dans un vrai navigateur, en 1280 × 800 et en 1440 × 900, comparés
 // à la maquette docs/design/atlas/ecran-principal.html.
 // Preuve attendue :
-// - une seule ligne au-dessus de la carte : « Elsewhere », le champ
-//   arrondi, puis les puces de thèmes ; la page ne défile pas ;
-// - les puces font au moins 44 px de haut et ne passent jamais à la ligne :
-//   à 1280 px, la rangée défile horizontalement ;
+// - au-dessus de la carte : « Elsewhere » et le champ arrondi sur une
+//   ligne, puis les puces de thèmes ; la page ne défile pas ;
+// - les puces font au moins 44 px de haut. Depuis ELS-107 (décision du
+//   coordinateur, 1er décembre 2026), elles ne défilent plus : quand elles
+//   ne tiennent pas à côté du champ, elles passent dessous et vont à la
+//   ligne, toutes visibles, quel que soit le nombre de thèmes ;
 // - la recherche se manipule au clavier (flèches, Entrée, Échap), et son
 //   texte est en 16 px ;
 // - un thème sans radio le dit sur la carte, sans aucune ville.
@@ -45,15 +47,17 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
       // Les onze thèmes de la liste fermée, après « Tout ».
       await expect(chips.getByRole('button')).toHaveCount(12);
 
-      await test.step('« Elsewhere », le champ, puis les puces, sur une ligne au-dessus de la carte', async () => {
+      await test.step('« Elsewhere » et le champ sur une ligne, puis les puces, au-dessus de la carte', async () => {
         const brandBox = await boxOf(brand);
         const searchBox = await boxOf(search.locator('..'));
         const chipsBox = await boxOf(chips);
         const map = await boxOf(page.locator('.places-map'));
         expect(brandBox.x + brandBox.width).toBeLessThanOrEqual(searchBox.x);
-        expect(searchBox.x + searchBox.width).toBeLessThanOrEqual(chipsBox.x);
         expect(Math.abs(middle(brandBox) - middle(searchBox))).toBeLessThanOrEqual(4);
-        expect(Math.abs(middle(searchBox) - middle(chipsBox))).toBeLessThanOrEqual(4);
+        // Les onze thèmes ne tiennent pas à côté du champ, à 1280 comme à
+        // 1440 px : les puces passent dessous (ELS-107).
+        expect(chipsBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+        expect(chipsBox.x).toBeCloseTo(brandBox.x, 0);
         expect(chipsBox.y + chipsBox.height).toBeLessThanOrEqual(map.y);
         // Le champ arrondi de la maquette : 44 px de haut, 320 px au plus.
         expect(searchBox.height).toBeCloseTo(44, 0);
@@ -64,20 +68,23 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
         expect(overflow).toBeLessThanOrEqual(0);
       });
 
-      await test.step('les puces : 44 px de haut au moins, jamais à la ligne ; la rangée défile si elle déborde', async () => {
+      await test.step('les puces : 44 px de haut au moins, aucune cachée ni défilante, toutes au-dessus de la carte', async () => {
+        // Vrai quel que soit le nombre de thèmes : elles vont à la ligne
+        // autant qu'il le faut, au lieu de défiler (ELS-107).
+        const map = await boxOf(page.locator('.places-map'));
         const boxes = [];
         for (const chip of await chips.getByRole('button').all()) boxes.push(await boxOf(chip));
-        for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
-        // Toutes sur la même ligne.
-        for (const box of boxes) expect(Math.abs(box.y - boxes[0].y)).toBeLessThanOrEqual(1);
-        const { scrollWidth, clientWidth, overflowX } = await chips.evaluate((row) => ({
+        for (const box of boxes) {
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+          expect(box.y + box.height).toBeLessThanOrEqual(map.y);
+        }
+        const { scrollWidth, clientWidth } = await chips.evaluate((row) => ({
           scrollWidth: row.scrollWidth,
           clientWidth: row.clientWidth,
-          overflowX: getComputedStyle(row).overflowX,
         }));
-        expect(overflowX).toBe('auto');
-        // À 1280 px, les onze thèmes ne tiennent pas : la rangée défile.
-        if (viewport.width === 1280) expect(scrollWidth).toBeGreaterThan(clientWidth);
+        expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
         // « Tout » est la puce active, pleine (encre).
         await expect(chips.getByRole('button', { name: 'Tout' })).toHaveAttribute('aria-pressed', 'true');
       });

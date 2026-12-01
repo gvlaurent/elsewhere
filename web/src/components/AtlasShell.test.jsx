@@ -270,3 +270,78 @@ describe('Ordinateur : la lecture ne s’arrête jamais', () => {
     expect(playToggles()).toHaveLength(1)
   })
 })
+
+// ELS-107 : la vérification au clavier de la refonte Atlas. Un lien de la
+// vue (« Tout le passeport », « Tous mes moments ») disparaît avec elle :
+// sans règle, le focus retombait sur <body>, invisible, et le lecteur
+// d'écran ne disait rien du changement de vue.
+describe('Ordinateur : un changement de vue ne perd pas le focus et s’annonce', () => {
+  // La zone annoncée de la colonne (aria-live), qui dit le nom de la vue.
+  const announcer = () => within(column()).getByTestId('view-announcer')
+
+  it('un lien de la vue qui disparaît : le focus va à la zone de la vue, et la vue est annoncée', async () => {
+    const user = userEvent.setup()
+    openDesktop('/lieux', CONNECTED)
+    const link = await within(column()).findByRole('link', { name: 'Tout le passeport' })
+    expect(announcer()).toHaveAttribute('aria-live', 'polite')
+    expect(announcer()).toHaveTextContent('')
+
+    link.focus()
+    await user.keyboard('{Enter}')
+
+    await within(column()).findByRole('heading', { level: 1, name: 'Passeport' })
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+    expect(announcer()).toHaveTextContent('Passeport')
+
+    await user.click(await within(column()).findByRole('link', { name: 'Tous mes moments' }))
+    await within(column()).findByRole('heading', { level: 1, name: 'Mes moments' })
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+    expect(announcer()).toHaveTextContent('Mes moments')
+  })
+
+  it('focus sur <body> (un clic de souris sans focus, comme sur Safari) : la vue change sans prendre le focus', async () => {
+    stubMedia({ desktop: true, finePointer: true })
+    stubApi({ ...API, ...CONNECTED })
+    renderAppInBrowser('/passeport')
+    await within(column()).findByRole('heading', { level: 1, name: 'Passeport' })
+    document.activeElement.blur()
+    const focusView = vi.spyOn(screen.getByRole('main'), 'focus')
+
+    // Un changement de vue qui ne vient pas d'un élément de la colonne (la
+    // carte, cliquée à la souris, choisit une ville et ouvre l'Écoute).
+    act(() => {
+      window.history.pushState({}, '', '/lieux')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+
+    await within(column()).findByRole('region', { name: 'En écoute' })
+    expect(announcer()).toHaveTextContent('Écoute')
+    // La page ne défile pas vers la colonne : le focus reste où il était.
+    expect(focusView).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('le bouton rond reste là : il garde le focus, et la vue Compte est annoncée', async () => {
+    const user = userEvent.setup()
+    openDesktop('/lieux', CONNECTED)
+    const avatar = await within(column()).findByRole('link', { name: 'Mon compte' })
+    await user.click(avatar)
+
+    await within(column()).findByRole('heading', { level: 1, name: 'Mon compte' })
+    expect(document.activeElement).toBe(avatar)
+    expect(announcer()).toHaveTextContent('Mon compte')
+  })
+
+  it('une radio choisie dans la recherche depuis une autre vue : le focus reste dans la recherche', async () => {
+    stubAudio()
+    const user = userEvent.setup()
+    openDesktop('/moments', CONNECTED)
+    await within(column()).findByRole('heading', { level: 1, name: 'Mes moments' })
+
+    await listenToCoolFm(user)
+
+    await within(column()).findByRole('region', { name: 'En écoute' })
+    expect(document.activeElement).toBe(within(map()).getByRole('combobox', { name: 'Chercher une ville ou une radio' }))
+    expect(announcer()).toHaveTextContent('Écoute')
+  })
+})

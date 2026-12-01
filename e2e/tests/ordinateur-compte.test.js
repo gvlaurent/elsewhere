@@ -7,15 +7,10 @@
 // la silhouette, et le son continue sans nouveau flux.
 // Captures jointes au rapport, à 1280 et 1440 px de large
 // (docs/images/els-105-compte-*.png).
-import { test, expect, passEntryScreen, keepMomentViaApi, registerMember } from '../support/fixtures.js';
+import { test, expect, passEntryScreen, keepMomentViaApi, registerMember, playedSources } from '../support/fixtures.js';
 
 // Un écran d'ordinateur : pas de toucher, une souris et un clavier.
 test.use({ isMobile: false, hasTouch: false });
-
-// Les adresses de flux demandées par le lecteur (son simulé, fixtures.js).
-function playedSources(page) {
-  return page.evaluate(() => window.__e2eAudio.sources);
-}
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
   test(`à ${viewport.width} px : la page d’identité du compte, puis la déconnexion sans couper le son`, async ({ page }, testInfo) => {

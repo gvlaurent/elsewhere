@@ -32,25 +32,67 @@ const ATLAS_COLORS = {
   '--tampon-ocre': '#f2c94c',
 }
 
-// Les couples texte/fond prévus par le ticket ELS-96 (colonne « Usage »)
-// et relevés dans les maquettes docs/design/atlas/ecran-principal.html (carte et
-// colonne, ordinateur) et telephone-ecoute.html (tiroir, téléphone), avec
-// seulement les couleurs des jetons.
+// Les couples texte/fond de la refonte Atlas, avec seulement les couleurs
+// des jetons. ELS-96 a posé ceux des maquettes ; ELS-107 (vérification) les
+// a complétés avec tous ceux que index.css emploie vraiment, état par état
+// (survol, choisi, désactivé, erreurs, tampons), relevés dans le
+// navigateur par e2e/tests/contrastes-ordinateur.test.js. La colonne
+// « Usage » dit où chacun se voit ; docs/accessibilite.md en fait le
+// tableau. Règle : 4,5:1 pour tout texte (la règle du ticket, plus stricte
+// que les 3:1 permis au-delà de 24 px).
 const TEXT_PAIRS = [
-  ['--encre', '--papier', 'texte sur la carte'],
-  ['--encre-claire', '--papier', 'texte secondaire sur la carte, dont le message sous la recherche (ELS-99)'],
-  ['--tampon-magenta', '--papier', 'ville sélectionnée sur la carte'],
-  ['--encre', '--page-passeport', 'texte sur une carte claire de la colonne'],
-  ['--encre-claire', '--page-passeport', 'texte secondaire sur une carte claire'],
-  ['--page-passeport', '--encre', 'texte de la colonne'],
-  ['--texte-colonne-2', '--encre', 'texte secondaire de la colonne'],
-  ['--tampon-rose', '--encre', 'tampon rose dans la colonne'],
-  ['--tampon-ciel', '--encre', 'lien et tampon ciel dans la colonne'],
-  ['--tampon-ocre', '--encre', 'tampon ocre dans la colonne'],
-  ['--encre', '--tampon-rose', 'texte du bouton principal'],
+  ['--encre', '--papier', 'texte sur la carte : « Elsewhere », nom de ville des étiquettes, suggestion survolée ou active de la recherche'],
+  ['--encre-claire', '--papier', 'texte secondaire sur la carte : légende, message sous la recherche (ELS-99)'],
+  ['--tampon-magenta', '--papier', 'ville choisie, « Choisis-la encore » sur la carte (ELS-98)'],
+  ['--encre', '--page-passeport', 'texte d’une page claire : puce de thème, champ de recherche, info-bulle, vue Écoute, Compte, bouton « Écouter … » de la couverture'],
+  ['--encre-claire', '--page-passeport', 'texte secondaire d’une page claire : pays et heure, titre en cours, état du lecteur, info-bulle, « Titulaire »'],
+  ['--tampon-magenta', '--page-passeport', 'ville choisie dans la liste d’un point groupé (ELS-98)'],
+  ['--page-passeport', '--encre', 'texte de la colonne : titres, puce de thème choisie, nom des radios de Mes moments, « Se déconnecter », messages d’erreur'],
+  ['--texte-colonne-2', '--encre', 'texte secondaire de la colonne : phrase de la couverture, étiquettes des champs, lieux de Mes moments, compteurs'],
+  ['--tampon-rose', '--encre', 'tampon rose, et erreur d’un champ (Connexion, ELS-106)'],
+  ['--tampon-ciel', '--encre', 'liens de la colonne (« Retour… », « Tout le passeport »), « Annuler », consigne de la couverture, tampon ciel'],
+  ['--tampon-ocre', '--encre', 'tampon ocre, et sa date'],
+  ['--encre', '--tampon-rose', 'texte du bouton principal (« Se connecter », « Créer mon passeport »)'],
   ['--page-passeport', '--bordure-colonne', 'texte sur un séparateur de la colonne'],
-  ['--page-passeport', '--tampon-magenta', 'pastille « En direct » de la vue Écoute (ELS-100)'],
-  ['--tampon-magenta-texte', '--page-passeport', 'texte de « Tamponner ce moment » (ELS-100)'],
+  ['--page-passeport', '--tampon-magenta', 'pastille « En direct » (ELS-100), nombre d’un point groupé choisi (ELS-98)'],
+  ['--tampon-magenta-texte', '--page-passeport', 'texte de « Tamponner ce moment » et « Moment tamponné » (ELS-100)'],
+]
+
+// Les contours de focus (WCAG 1.4.11 : 3:1 contre le fond où ils sont
+// dessinés), relevés par ELS-107 et vérifiés dans le navigateur à chaque
+// arrêt de la touche Tab (e2e/tests/clavier-ordinateur.test.js).
+const FOCUS_PAIRS = [
+  ['--tampon-ciel', '--encre', 'contour dans la colonne (en-tête, vues, mini-lecteur), et autour de la vue elle-même (ELS-107)'],
+  ['--tampon-magenta', '--papier', 'contour sur la carte : villes, champ de recherche, puces de thèmes'],
+  ['--tampon-magenta', '--page-passeport', 'contour d’une ville dans la liste d’un point groupé'],
+  ['--primaire', '--page-passeport', 'contour sur une page claire de la colonne (vue Écoute, détail d’un pays)'],
+  ['--primaire', '--papier', 'contour du lien d’évitement, posé sur la carte'],
+]
+
+// Les formes qui portent une information sans être du texte (WCAG 1.4.11,
+// 3:1) : cercles des villes, trait du survol, icône de la corbeille.
+const SHAPE_PAIRS = [
+  ['--encre', '--papier', 'cercle d’une ville en direct sur la carte'],
+  ['--tampon-magenta', '--papier', 'ville choisie, ville déjà tamponnée (pointillé)'],
+  ['--tampon-ciel', '--encre', 'trait du survol d’une ligne de Mes moments (ELS-107) et de « Se déconnecter »'],
+  ['--page-passeport', '--encre-claire', 'icône de la corbeille survolée (Mes moments)'],
+  ['--tampon-magenta', '--page-passeport', 'pointillé de « Tamponner ce moment »'],
+]
+
+// Des couleurs de l'habillage pixel art (index.css, ELS-78) encore
+// affichées dans la colonne, en attendant le ticket qui les remplace : la
+// note « Crée ton passeport » d'un visiteur qui tamponne (vue Écoute), et
+// le détail d'un pays (/passeport/:pays). Elles doivent aussi se lire.
+const LEGACY_PAIRS = [
+  ['--texte', '--primaire-clair', 'titre de la note « Crée ton passeport pour tamponner… »'],
+  ['--texte-secondaire', '--primaire-clair', 'texte de cette note'],
+  ['--primaire', '--primaire-clair', 'lien « Se connecter » de cette note'],
+  ['--sur-primaire', '--primaire', 'bouton « Crée ton passeport », lien d’évitement'],
+  ['--primaire', '--page-passeport', 'lien « Passeport » du détail d’un pays'],
+  ['--texte-secondaire', '--page-passeport', 'nombre de moments du détail d’un pays'],
+  ['--encre', '--surface', 'nom de la radio d’un moment du détail d’un pays'],
+  ['--texte-secondaire', '--surface', 'lieu d’un moment du détail d’un pays'],
+  ['--erreur', '--surface', '« Supprimer » d’un moment du détail d’un pays'],
 ]
 
 /**
@@ -128,6 +170,36 @@ describe('jetons de design Atlas (ELS-96)', () => {
   it('calcule le contraste comme les WCAG (noir sur blanc = 21:1)', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5)
     expect(contrastRatio('#10343f', '#eef2f4')).toBeCloseTo(11.76, 2)
+  })
+})
+
+describe('contrastes de tout ce qu’affiche la refonte Atlas (ELS-107)', () => {
+  // Les jetons d'Atlas et les variables de l'habillage (index.css), pour
+  // les couples qui mêlent les deux (contour bleu sur une page claire).
+  const colors = { ...readRootVariables(INDEX_CSS), ...ATLAS_COLORS }
+
+  it.each(FOCUS_PAIRS)('contour %s sur %s (%s) atteint 3:1', (outline, background) => {
+    expect(contrastRatio(colors[outline], colors[background])).toBeGreaterThanOrEqual(3)
+  })
+
+  it.each(SHAPE_PAIRS)('forme %s sur %s (%s) atteint 3:1', (shape, background) => {
+    expect(contrastRatio(colors[shape], colors[background])).toBeGreaterThanOrEqual(3)
+  })
+
+  it.each(LEGACY_PAIRS)('habillage : %s sur %s (%s) atteint 4,5:1', (text, background) => {
+    expect(colors[text], `${text} absente de index.css`).toMatch(/^#[0-9a-f]{6}$/i)
+    expect(contrastRatio(colors[text], colors[background])).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('chaque couleur de texte des blocs Atlas d’index.css a au moins un couple vérifié', () => {
+    // Les blocs Atlas commencent à « Coquille Atlas » (ELS-97). Une couleur
+    // de texte nouvelle, sans couple dans TEXT_PAIRS, fait échouer ce test :
+    // il faut alors mesurer son contraste et l'ajouter au tableau.
+    const atlasCss = INDEX_CSS.slice(INDEX_CSS.search(/Coquille Atlas de l.ordinateur/))
+    const textColors = new Set([...atlasCss.matchAll(/[\s;{]color:\s*var\((--[\w-]+)\)/g)].map((match) => match[1]))
+    const covered = new Set(TEXT_PAIRS.map(([text]) => text))
+    expect([...textColors].filter((name) => !covered.has(name))).toEqual([])
+    expect(textColors.size).toBeGreaterThanOrEqual(8)
   })
 })
 

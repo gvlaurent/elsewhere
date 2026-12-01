@@ -14,7 +14,7 @@
 // Club (Lagos) et Lisboa Jazz (Lisbonne). Ces tests n'écoutent que des
 // radios Jazz : le titre relevé de Lagos Groove, qu'attend un autre test
 // (parcours-principal), n'est jamais touché.
-import { test, expect, passEntryScreen, registerMember } from '../support/fixtures.js';
+import { test, expect, passEntryScreen, registerMember, playedSources } from '../support/fixtures.js';
 
 // La boîte (position et taille, en pixels) d'un élément de la page.
 // Reçoit un « locator » Playwright ; renvoie { x, y, width, height }.
@@ -27,11 +27,6 @@ async function boxOf(locator) {
 // Combien la page dépasse de la fenêtre, en hauteur (0 : pas de défilement).
 function verticalOverflow(page) {
   return page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-}
-
-// Les adresses de flux demandées par le lecteur (son simulé, fixtures.js).
-function playedSources(page) {
-  return page.evaluate(() => window.__e2eAudio.sources);
 }
 
 // La puce d'un thème, au-dessus de la carte (ELS-99). Reçoit la page et

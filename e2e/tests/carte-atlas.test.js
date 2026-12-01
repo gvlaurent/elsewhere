@@ -14,14 +14,8 @@
 //   atteignables.
 // Les captures sont jointes au rapport (et reprises dans la PR, dans
 // docs/images/els-98-…).
-import { test, expect, passEntryScreen } from '../support/fixtures.js';
+import { test, expect, passEntryScreen, playedSources } from '../support/fixtures.js';
 import { ALL_PLACES, stubAllPlaces } from '../support/all-places.js';
-
-// Les adresses de flux demandées par le lecteur depuis le chargement de la
-// page (son simulé, voir support/fixtures.js).
-function playedSources(page) {
-  return page.evaluate(() => window.__e2eAudio.sources);
-}
 
 // La boîte (position et taille, en pixels) d'un élément de la page.
 async function boxOf(locator) {

@@ -5,18 +5,13 @@
 // l'adresse ; la radio continue pendant toute l'inscription (aucun flux
 // redemandé) ; après le succès, on revient à la vue d'où l'on venait, et
 // le bouton rond montre l'initiale de l'e-mail.
-import { test, expect } from '../support/fixtures.js';
+import { test, expect, playedSources } from '../support/fixtures.js';
 import { TEST_PASSWORD, uniqueEmail } from '../support/test-data.js';
 
 const WIDE = { width: 1280, height: 800 };
 
 // Un écran d'ordinateur : pas de toucher, une souris et un clavier.
 test.use({ viewport: WIDE, isMobile: false, hasTouch: false });
-
-// Les adresses de flux demandées par le lecteur (son simulé, fixtures.js).
-function playedSources(page) {
-  return page.evaluate(() => window.__e2eAudio.sources);
-}
 
 test('sur ordinateur, on crée son passeport dans la colonne sans couper la radio', async ({ page }) => {
   const column = page.getByRole('region', { name: 'Passeport' });

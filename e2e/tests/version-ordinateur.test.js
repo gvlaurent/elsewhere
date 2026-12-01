@@ -11,7 +11,7 @@
 // revient à la vue précédente. En dessous de 1024 px (fenêtre étroite, ou
 // zoom du navigateur à 200 %), l'interface redevient celle du téléphone,
 // sans rien couper.
-import { test, expect, passEntryScreen } from '../support/fixtures.js';
+import { test, expect, passEntryScreen, playedSources } from '../support/fixtures.js';
 
 const WIDE = { width: 1280, height: 800 };
 
@@ -24,11 +24,6 @@ async function boxOf(locator) {
   const box = await locator.boundingBox();
   expect(box, 'l’élément doit être affiché').not.toBeNull();
   return box;
-}
-
-// Les adresses de flux demandées par le lecteur (son simulé, fixtures.js).
-function playedSources(page) {
-  return page.evaluate(() => window.__e2eAudio.sources);
 }
 
 test('en grand écran : la carte à gauche, la colonne passeport à droite, de l’accueil à la pause', async ({ page }) => {
