@@ -71,6 +71,20 @@ Seul, le travail « API » dure environ 200 s. Avec cinq CI poussées ensemble, 
 
 Les travaux « Interface » (environ 45 s) et « Bout en bout » (environ 150 s) ne changent pas : une PR qui ne touche pas à l'API a ses deux autres réponses aussi vite qu'avant.
 
+### Premier essai en CI, le 1er décembre 2026
+
+Trois CI du même commit, poussées sur trois branches à quelques secondes d'écart (12:41 UTC) :
+
+| Run | Branche | Travail « API » (UTC) | Résultat |
+| --- | --- | --- | --- |
+| 46648695114 | branche du ticket | 12:41:50 → 12:47:23 | réussi |
+| 46648713592 | `els-117-preuve-file-a` | 12:47:26 → 13:08:49 | échoué : 115 tests sur 393 en `ECHECKOUTTIMEOUT` |
+| 46648713607 | `els-117-preuve-file-b` | 13:08:52 → 13:27 | annulé à la main, pour libérer la base |
+
+**La file a fait ce qu'on attendait d'elle** : chaque travail « API » a démarré trois secondes après la fin du précédent, aucun n'a été annulé par la file, aucun `EMAXCONNSESSION`. « Interface » et « Bout en bout » ont tourné tous les trois en même temps, dès 12:41.
+
+**L'échec du deuxième ne vient pas de la file**, mais de tests qui ne passaient pas par elle. `ECHECKOUTTIMEOUT` veut dire que le relais de Supabase n'a pas trouvé de connexion libre en 15 secondes : ses 15 connexions étaient prises ailleurs. Le travail « API » de la PR #76 (run 46649129158, 12:57:41 → 13:26:41) tournait en même temps : sa branche partait de l'ancien `main`, sans la file. Les lenteurs commencent dès 12:47, avant lui : des séries lancées à la main par d'autres agents (tests de l'API ou de bout en bout) chargeaient sans doute aussi la base. Ce sont les deux cas que les conséquences ci-dessous laissaient hors de la file. L'essai a été refait la base au calme (voir la PR d'ELS-117).
+
 ## Options écartées
 
 - **`concurrency` sans `queue: max`** (le réglage par défaut). Avec trois CI, la deuxième, qui attend, est annulée à l'arrivée de la troisième. Si la deuxième est celle de `main`, la mise en ligne ne part pas. Un nouveau push remplace de toute façon l'ancien sur une **même** branche (c'est déjà le rôle du groupe d'ensemble), mais pas entre **branches différentes** : chaque branche a besoin de son résultat. Écarté : c'est exactement la perte de run que le ticket interdit.
@@ -88,4 +102,5 @@ Les travaux « Interface » (environ 45 s) et « Bout en bout » (environ 150 s)
 - Au-delà de **100** travaux « API » en attente, les suivants seraient annulés. Avec un seul développeur et quelques agents, on en est loin.
 - Si quelqu'un renomme le groupe avec la branche (`api-${{ github.ref }}`), retire `queue: max` ou passe `cancel-in-progress` à `true`, le test lu plus haut échoue.
 - Deux séries de bout en bout lancées **dans le même dossier** se gêneraient encore (même dossier `web/dist`, même rapport `playwright-report/`) : les ports réglables servent à deux dossiers différents, un par worktree, ce qui est le cas des agents.
-- Les commandes à la main qui touchent la base (`npm test` dans `api/` sur son ordinateur, l'import) ne passent pas par la file : elles comptent toujours dans les 15 connexions, comme le dit l'ADR-0024.
+- Les commandes à la main qui touchent la base (`npm test` dans `api/` sur son ordinateur, l'import) ne passent pas par la file : elles comptent toujours dans les 15 connexions, comme le dit l'ADR-0024. Le premier essai l'a montré : avec plusieurs agents qui testent en même temps sur leur ordinateur, une CI peut encore échouer.
+- Une branche créée avant la fusion de ce réglage garde l'ancien `ci.yml` : sa CI ne rejoint la file qu'une fois mise à jour depuis `main`. Jusque-là, elle charge la base en même temps que la file, comme la PR #76 lors du premier essai.
