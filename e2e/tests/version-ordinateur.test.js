@@ -62,6 +62,9 @@ test('en grand écran : la carte à gauche, la colonne passeport à droite, de l
       const { y, height } = await boxOf(column);
       return [Math.round(y), Math.round(height)];
     }).toEqual([0, WIDE.height]);
+    // La carte est dans le même zoom : on attend aussi la fin de son
+    // animation (classe screen--arrive retirée, Layout.jsx).
+    await expect(page.locator('.screen--arrive')).toHaveCount(0);
     const box = await boxOf(column);
     expect(box.width).toBeGreaterThanOrEqual(320);
     expect(box.width).toBeLessThanOrEqual(420);

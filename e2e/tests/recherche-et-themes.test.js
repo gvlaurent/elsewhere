@@ -35,6 +35,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
       await page.route('**/api/stations/*/now-playing', (route) => route.abort());
       await page.goto('/');
       await passEntryScreen(page);
+      // L'écran arrive en zoom (classe screen--arrive, Layout.jsx) : on
+      // attend la fin de l'animation avant de mesurer quoi que ce soit.
+      await expect(page.locator('.screen--arrive')).toHaveCount(0);
       const brand = page.locator('.places-desktop__brand');
       const search = page.getByRole('combobox', { name: 'Chercher une ville ou une radio' });
       const chips = page.getByRole('group', { name: 'Thèmes' });

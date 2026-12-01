@@ -46,6 +46,12 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
         const station = { id: 1, name: 'Radio de test', streamUrl: 'https://flux.e2e.invalid/test', homepageUrl: null, title: null };
         return route.fulfill({ json: { place, stations: [station] } });
       });
+      // Choisir une ville dans la recherche lance sa radio simulée (ELS-99).
+      // Elle porte le numéro 1, celui d'une vraie radio de la base de test
+      // (Lagos Groove) : sans cette coupure, le lecteur demanderait son
+      // titre, l'API le relèverait, et parcours-principal.test.js, qui
+      // attend « Titre non transmis par la radio », échouerait.
+      await page.route('**/api/stations/*/now-playing', (route) => route.abort());
       await page.goto('/');
       await passEntryScreen(page);
 
