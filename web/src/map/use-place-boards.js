@@ -13,8 +13,9 @@
 //
 // Les tableaux lus sont gardés en mémoire (une demande par ville et par
 // thème), 5 minutes au plus : la liste des radios d'une ville peut changer.
-// Le même cache sert le menu « Radio » : la ville choisie n'est pas
-// redemandée.
+// Le même cache sert la recherche au-dessus de la carte (ELS-99) : ses
+// radios suggérées viennent des villes déjà lues, et une ville choisie
+// n'est pas redemandée.
 import { useCallback, useRef } from 'react'
 import { getPlaceBoard } from '../api/places-api.js'
 
@@ -80,7 +81,7 @@ export function usePlaceBoards() {
   )
 
   // catch : une lecture d'avance qui échoue ne dit rien ici ; l'erreur sera
-  // montrée si la ville est choisie (menu « Radio », LoadError).
+  // montrée si la ville est choisie (LoadError, sous la recherche).
   const prefetch = useCallback((key) => void load(key).catch(() => {}), [load])
 
   const peek = useCallback((key) => (key === null ? null : (freshEntry(key)?.board ?? null)), [freshEntry])

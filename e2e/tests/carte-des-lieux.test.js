@@ -6,13 +6,14 @@
 // - la carte Atlas (ELS-98) tient dans sa zone sans faire défiler la page,
 //   avec un bouton par ville qui a une position, son info-bulle au survol
 //   (le détail de la carte est dans carte-atlas.test.js) ;
-// - un clic sur Lagos choisit Lagos dans le menu « Lieu » ;
-// - choisir une radio dans le menu ne lance aucun son, « Écouter » la lance et fait
-//   apparaître le lecteur dans la vue Écoute de la colonne passeport
+// - un clic sur Lagos choisit Lagos et lance une de ses radios ;
+// - dans la recherche au-dessus de la carte (ELS-99), les flèches
+//   parcourent les suggestions sans aucun son, Entrée lance la radio et
+//   fait apparaître le lecteur dans la vue Écoute de la colonne passeport
 //   (ELS-97) ;
-// - « Surprends-moi » lance une radio ;
-// - plus aucun lien vers le tableau du direct (ELS-86, ADR-0021) :
-//   « Écouter » et « Surprends-moi » sont seuls, au centre de leur ligne.
+// - plus de menus « Thème », « Lieu », « Radio », ni « Écouter », ni
+//   « Surprends-moi » (« Ailleurs » le remplace, ELS-100), ni aucun lien
+//   vers le tableau du direct (ELS-86, ADR-0021).
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
 
 const WIDE = { width: 1280, height: 800 };
@@ -34,15 +35,13 @@ function playedSources(page) {
   return page.evaluate(() => window.__e2eAudio.sources);
 }
 
-test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les menus, « Écouter » et « Surprends-moi »', async ({ page }) => {
-  const placeMenu = page.getByRole('combobox', { name: 'Lieu' });
-  const radioMenu = page.getByRole('combobox', { name: 'Radio' });
+test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, la recherche au clavier', async ({ page }) => {
+  const search = page.getByRole('combobox', { name: 'Chercher une ville ou une radio' });
   // Le lecteur : la vue Écoute de la colonne passeport (ELS-97).
   const bar = page.getByRole('region', { name: 'En écoute' });
 
   // Ce test ne lit aucun titre : on coupe la demande du titre en cours.
-  // Sinon l'API relèverait en base le titre de la radio jouée (et
-  // « Surprends-moi » peut tomber sur n'importe laquelle), et un test lancé
+  // Sinon l'API relèverait en base le titre de la radio jouée, et un test lancé
   // après, qui attend « Titre non transmis par la radio » sur une radio encore jamais
   // écoutée (parcours-principal.test.js), échouerait selon le tirage.
   await page.route('**/api/stations/*/now-playing', (route) => route.abort());
@@ -56,12 +55,18 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     await passEntryScreen(page);
   });
 
-  await test.step('la carte est à gauche de la colonne passeport, au-dessus de la barre de choix ; la page ne défile pas', async () => {
+  await test.step('la carte est à gauche de la colonne passeport, sous la recherche et les thèmes ; la page ne défile pas', async () => {
     const map = await boxOf(page.locator('.places-map'));
-    const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
+    const searchBox = await boxOf(search);
     // 1280 px moins la colonne passeport (ELS-97) et les marges.
     expect(map.width).toBeGreaterThan(800);
-    expect(picker.y).toBeGreaterThanOrEqual(map.y + map.height);
+    expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(map.y);
+    // Plus de barre « Lieux en direct » sous la carte (ELS-99).
+    await expect(page.getByRole('region', { name: 'Lieux en direct' })).toHaveCount(0);
+    for (const name of ['Thème', 'Lieu', 'Radio']) {
+      await expect(page.getByRole('combobox', { name, exact: true })).toHaveCount(0);
+    }
+    await expect(page.getByRole('button', { name: 'Surprends-moi' })).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(0);
   });
@@ -87,7 +92,6 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
   await test.step('un clic sur Lagos choisit Lagos et lance une de ses radios', async () => {
     const lagos = page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' });
     await lagos.click();
-    await expect(placeMenu.locator('option:checked')).toHaveText('Nigeria — Lagos');
     await expect.poll(async () => (await playedSources(page)).length).toBe(1);
     await expect(bar).toContainText('Lagos');
     await expect(lagos).toHaveAttribute('aria-pressed', 'true');
@@ -97,52 +101,29 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     await expect(page).toHaveURL(/\/lieux$/);
     // Plus de lien vers le tableau du direct : tout se fait ici (ELS-86).
     await expect(page.getByRole('link', { name: /Voir tout le direct/ })).toHaveCount(0);
-    // « Écouter » et « Surprends-moi » sont centrés dans la barre de choix.
-    const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
-    const listen = await boxOf(page.getByRole('button', { name: 'Écouter' }));
-    const surprise = await boxOf(page.getByRole('button', { name: 'Surprends-moi' }));
-    const left = listen.x - picker.x;
-    const right = picker.x + picker.width - (surprise.x + surprise.width);
-    expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
   });
 
-  await test.step('choisir une radio ne lance aucun son ; « Écouter » la lance dans la vue Écoute', async () => {
-    // Le texte de l'option dépend du titre en cours (montré seulement s'il
-    // est récent) : on choisit la radio par sa valeur.
-    const jazz = radioMenu.locator('option', { hasText: 'Lagos Jazz Club' });
-    await radioMenu.selectOption(await jazz.getAttribute('value'));
-    // Les flèches du clavier parcourent les options : aucun son non plus.
-    await radioMenu.press('ArrowUp');
-    await radioMenu.selectOption(await jazz.getAttribute('value'));
+  await test.step('recherche : les flèches ne lancent aucun son ; Entrée lance la radio dans la vue Écoute', async () => {
+    // Les radios de Lagos sont déjà lues (survol) : la recherche les trouve
+    // par leur nom.
+    await search.fill('jazz club');
+    const listbox = page.getByRole('listbox', { name: 'Suggestions' });
+    await expect(listbox.getByRole('option', { name: 'Lagos Jazz Club — Lagos, Nigeria' })).toBeVisible();
+    await search.press('ArrowDown');
+    await search.press('ArrowDown');
+    await search.press('ArrowUp');
     // Toujours le seul son lancé par le clic sur Lagos.
     expect(await playedSources(page)).toHaveLength(1);
+    await expect(search).toHaveAttribute('aria-activedescendant', /station/);
 
-    await page.getByRole('button', { name: 'Écouter' }).click();
+    await search.press('Enter');
     await expect(bar).toContainText('Lagos Jazz Club');
     expect((await playedSources(page)).at(-1)).toBe('https://flux.e2e.invalid/lagos-jazz-club');
+    await expect(listbox).toHaveCount(0);
     // La radio suivante reste dans le lieu, comme depuis le tableau du direct.
     await expect(bar.getByRole('button', { name: 'Radio suivante' })).toBeVisible();
     // Avec le lecteur, la page ne défile toujours pas.
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(0);
-  });
-
-  await test.step('« Surprends-moi » choisit un lieu et une radio, et lance l’écoute', async () => {
-    const before = (await playedSources(page)).length;
-    // Le bouton attend la lecture d'avance d'un tirage de l'API (ELS-70).
-    const surprise = page.getByRole('button', { name: 'Surprends-moi' });
-    await expect(surprise).not.toHaveAttribute('aria-disabled', 'true');
-    await surprise.click();
-    await expect.poll(async () => (await playedSources(page)).length).toBe(before + 1);
-    // Les deux menus montrent ce qui a été tiré, et la vue Écoute le joue.
-    await expect(placeMenu.locator('option:checked')).not.toHaveText('Choisir un lieu');
-    // Le menu « Radio » lit le tableau du lieu tiré : il montre un court
-    // instant « Chargement des radios… » (valeur vide). On attend la radio
-    // au lieu de lire le menu une seule fois (échec intermittent vu le
-    // 29/11/2026, ELS-30).
-    await expect
-      .poll(async () => Number(await radioMenu.locator('option:checked').getAttribute('value')))
-      .toBeGreaterThan(0);
-    await expect(bar).toBeVisible();
   });
 });

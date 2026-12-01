@@ -58,11 +58,12 @@ test('sur téléphone, on tape « dak » : Dakar apparaît seul, et on l’ouvre
 test.describe('sur ordinateur, en 1280 × 800', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-  test('pas de champ de recherche : le menu « Lieu » ne change pas', async ({ page }) => {
+  test('pas ce champ : la recherche au-dessus de la carte (ELS-99) trouve « dak » avec la même règle', async ({ page }) => {
     await stubAllPlaces(page);
     await page.goto('/');
     await passEntryScreen(page);
-    await expect(page.getByRole('combobox', { name: 'Lieu' })).toBeVisible();
-    await expect(page.getByRole('searchbox')).toHaveCount(0);
+    await expect(page.getByRole('searchbox', { name: 'Chercher un lieu' })).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'Chercher une ville ou une radio' }).fill('dak');
+    await expect(page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option')).toHaveText(['Dakar, Sénégal']);
   });
 });

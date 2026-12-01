@@ -1252,124 +1252,6 @@ html:has(.entry--leaving) {
 }
 
 /* ==========================================================================
-   Page des lieux sur ordinateur (ELS-80, ADR-0017)
-   Ces éléments n'existent que dans la version ordinateur (PlacesDesktop.jsx,
-   dans la coquille Atlas, affichée par useDesktop au-delà de 64rem) : le
-   téléphone ne les reçoit jamais. La carte (bloc « Carte Atlas », ELS-98,
-   plus bas) prend toute la hauteur libre ; sous elle, la barre « Lieux en
-   direct », jusqu'à ELS-99.
-   ========================================================================== */
-
-.places-desktop {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-/* La barre « Lieux en direct », sous la carte : une carte blanche. */
-.place-picker {
-  padding: 20px 28px 22px;
-  border: 1px solid var(--bordure-douce);
-  border-radius: var(--rayon-carte);
-  background: var(--surface);
-  box-shadow: var(--ombre-carte);
-}
-
-.place-picker h2 {
-  margin: 0 0 12px;
-  font-size: 22px;
-}
-
-/* Trois menus côte à côte : Thème, Lieu, Radio (ELS-86). Le thème est
-   plus court. */
-.place-picker__menus {
-  display: grid;
-  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px 20px;
-}
-
-.place-picker .field-input:disabled {
-  background: var(--gris-eteint);
-  color: var(--texte-secondaire);
-  cursor: not-allowed;
-}
-
-/* « Écouter » et « Surprends-moi », seuls sur leur ligne, au centre
-   (ELS-86). */
-.place-picker__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 12px 16px;
-  margin-top: 18px;
-}
-
-.place-picker__actions .button-primary,
-.place-picker__surprise {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.place-picker__actions .button-primary:disabled {
-  box-shadow: none;
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.pixel-dice {
-  display: block;
-  image-rendering: pixelated;
-}
-
-.place-picker__surprise[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-/* La raison pour laquelle « Surprends-moi » attend (lecture d'avance des
-   radios des lieux), écrite à côté du bouton. */
-.place-picker__wait {
-  color: var(--texte-secondaire);
-  font-size: 14px;
-}
-
-.place-picker__message {
-  margin: 12px 0 0;
-  color: var(--texte-secondaire);
-}
-
-/* Vide, le message ne prend pas de place, mais reste dans la page : le
-   lecteur d'écran annonce ce qui s'y écrit (role="status"). */
-.place-picker__message:empty {
-  margin: 0;
-}
-
-.place-picker .load-error {
-  margin-top: 16px;
-}
-
-
-/* ELS-85 (ADR-0020) : le drapeau du lieu choisi, posé juste devant le menu
-   « Lieu » (un <select> ne peut pas montrer d'image). Les drapeaux de la
-   carte sont dans le bloc de la carte Atlas (ELS-98), plus bas. */
-.place-picker__place {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.place-picker__place .field-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.place-picker__place img {
-  flex: none;
-}
-
-/* ==========================================================================
    Coquille Atlas de l'ordinateur (ELS-97, refonte Atlas)
    La carte à gauche, la colonne passeport à droite (AtlasShell.jsx,
    PassportColumn.jsx). Ces éléments n'existent qu'au-delà de 64rem de large
@@ -1393,7 +1275,10 @@ html:has(.entry--leaving) {
   padding: 28px 36px;
 }
 
+/* « Elsewhere », en tête de la ligne au-dessus de la carte (ELS-99) : il
+   garde sa taille, la recherche et les puces prennent le reste. */
 .places-desktop__brand {
+  flex: none;
   margin: 0;
   font-family: var(--police-titre);
   font-size: 30px;
@@ -1477,7 +1362,7 @@ html:has(.entry--leaving) {
   margin-bottom: 8px;
 }
 
-/* --- ELS-100 : la vue Écoute (ListenView.jsx), maquette Atlas
+/* La vue Écoute (ListenView.jsx, ELS-100), maquette Atlas
    docs/design/atlas/ecran-principal.html. La page claire est la carte
    .listen-view__card, qui s'arrête après le lecteur ; la zone de la vue,
    elle, devient transparente : dessous, le fond encre de la colonne. */
@@ -1677,7 +1562,6 @@ html:has(.entry--leaving) {
   opacity: 1;
   cursor: default;
 }
-/* --- fin ELS-100 */
 
 /* --- ELS-103 : la vue Passeport (PassportView.jsx) et ses tampons
    (Stamp.jsx), maquette Atlas docs/design/atlas/ecran-principal.html. Comme
@@ -2327,16 +2211,19 @@ html:has(.entry--leaving) {
    Couleurs et polices : seulement les jetons d'ELS-96 (atlas-tokens.css).
    ========================================================================== */
 
-/* La zone de la carte remplit toute la hauteur de la fenêtre : la marque
-   en haut, la carte au milieu (tout l'espace libre), la barre « Lieux en
-   direct » en bas, jusqu'à ELS-99. */
+/* La zone de la carte remplit toute la hauteur de la fenêtre : la ligne
+   du haut (marque, recherche, thèmes, ELS-99), puis la carte, qui prend
+   tout l'espace libre. */
 .atlas__map {
   display: flex;
   flex-direction: column;
 }
 
 .places-desktop {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 24px;
   min-height: 0;
 }
 
@@ -2673,4 +2560,202 @@ html:has(.entry--leaving) {
   .map-point__button::before {
     transition: none;
   }
+}
+
+/* ==========================================================================
+   Recherche et thèmes au-dessus de la carte (ELS-99)
+   La ligne du haut de PlacesDesktop.jsx : « Elsewhere », la recherche
+   (PlaceSearch.jsx, motif combobox) et les puces de thèmes
+   (ThemeChips.jsx), maquette docs/design/atlas/ecran-principal.html. Comme
+   la carte, ces éléments n'existent qu'au-delà de 64rem de large.
+   Couleurs et polices : seulement les jetons d'ELS-96 (atlas-tokens.css).
+   ========================================================================== */
+
+/* Une seule ligne : la marque (.places-desktop__brand, plus haut, avec la
+   coquille) et la recherche gardent leur taille, les puces prennent le
+   reste et défilent si elles débordent. */
+.places-desktop__bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Le message annoncé (ville remise à vide, filtre revenu à « Tout »). Vide,
+   il ne prend pas de place, mais reste dans la page : le lecteur d'écran
+   annonce ce qui s'y écrit (role="status"). */
+.places-desktop__notice {
+  margin: -12px 0 0;
+  color: var(--encre-claire);
+  font-size: 14px;
+}
+
+.places-desktop__notice:empty {
+  display: none;
+}
+
+/* La recherche : un champ arrondi de 320 px, et sa liste dessous, posée
+   par-dessus la carte. */
+.atlas-search {
+  position: relative;
+  flex: 0 1 320px;
+  min-width: 220px;
+}
+
+.atlas-search__field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--trait);
+  border-radius: 999px;
+  background: var(--page-passeport);
+  color: var(--encre-claire);
+}
+
+/* Le contour du focus entoure tout le champ arrondi, pas seulement le
+   texte. */
+.atlas-search__field:focus-within {
+  outline: 2px solid var(--tampon-magenta);
+  outline-offset: 2px;
+}
+
+/* 16 px : la taille de texte sous laquelle Safari agrandit la page au
+   focus d'un champ. */
+.atlas-search__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--encre);
+  font: 400 16px var(--police-texte);
+}
+
+.atlas-search__input:focus {
+  outline: none;
+}
+
+.atlas-search__input::placeholder {
+  color: var(--encre-claire);
+}
+
+.atlas-search__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  width: max(100%, 340px);
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--trait);
+  border-radius: 12px;
+  background: var(--page-passeport);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--encre) 12%, transparent);
+  list-style: none;
+}
+
+/* Chaque suggestion : 44 px de haut au moins, le drapeau devant. La
+   suggestion active (flèches) est soulignée par un fond et un trait. */
+.atlas-search__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--encre);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.atlas-search__option img {
+  flex: none;
+}
+
+.atlas-search__option:hover,
+.atlas-search__option[aria-selected='true'] {
+  background: var(--papier);
+}
+
+.atlas-search__option[aria-selected='true'] {
+  box-shadow: inset 3px 0 0 var(--tampon-magenta);
+}
+
+.atlas-search__name {
+  font-weight: 600;
+}
+
+.atlas-search__where {
+  color: var(--encre-claire);
+}
+
+/* Les puces de thèmes : une rangée qui défile horizontalement si elle
+   déborde (à 1280 px, les onze thèmes ne tiennent pas). */
+.theme-chips {
+  display: flex;
+  flex: 1 1 0;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 4px 2px;
+  scrollbar-width: thin;
+}
+
+/* 44 px de haut : la zone de toucher minimale. La puce active est pleine
+   (encre), les autres blanches avec un trait. */
+.theme-chips__chip {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--trait);
+  border-radius: 999px;
+  background: var(--page-passeport);
+  color: var(--encre);
+  font: 500 14px var(--police-texte);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.theme-chips__chip:hover {
+  border-color: var(--encre-claire);
+}
+
+.theme-chips__chip[aria-pressed='true'] {
+  border-color: var(--encre);
+  background: var(--encre);
+  color: var(--page-passeport);
+  font-weight: 600;
+}
+
+.theme-chips__chip:focus-visible {
+  outline: 2px solid var(--tampon-magenta);
+  outline-offset: 2px;
+}
+
+.theme-chips__note {
+  align-self: center;
+  color: var(--encre-claire);
+  font-size: 14px;
+}
+
+/* Le message au milieu de la carte quand elle n'a aucune ville à montrer
+   (thème sans radio, règle d'ELS-24). Vide, il ne se voit pas. */
+.places-map__message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  margin: 0;
+  padding: 10px 16px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--trait);
+  border-radius: 10px;
+  background: var(--page-passeport);
+  color: var(--encre);
+  font-weight: 600;
+  text-align: center;
+}
+
+.places-map__message:empty {
+  display: none;
 }

@@ -44,6 +44,15 @@ function openDesktop(path, overrides = {}) {
   return fetchMock
 }
 
+// Lance Cool FM depuis la recherche au-dessus de la carte (ELS-99), qui
+// remplace les menus « Lieu », « Radio » et « Écouter » : taper « lagos »,
+// puis choisir la radio dans les suggestions (ses radios sont lues d'avance
+// pendant la frappe). Reçoit l'utilisateur simulé ; ne renvoie rien.
+async function listenToCoolFm(user) {
+  await user.type(await screen.findByRole('combobox', { name: 'Chercher une ville ou une radio' }), 'lagos')
+  await user.click(await screen.findByRole('option', { name: 'Cool FM — Lagos, Nigeria' }))
+}
+
 const column = () => screen.getByRole('region', { name: 'Passeport' })
 const identityPage = () => within(column()).getByRole('region', { name: 'Mon compte' })
 
@@ -116,9 +125,7 @@ describe('Ordinateur : la vue Compte, une page d’identité du passeport', () =
     const user = userEvent.setup()
     stubAudio()
     openDesktop('/lieux')
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lieu' }), 'Nigeria — Lagos')
-    await within(screen.getByRole('combobox', { name: 'Radio' })).findByRole('option', { name: 'Cool FM' })
-    await user.click(screen.getByRole('button', { name: 'Écouter' }))
+    await listenToCoolFm(user)
 
     await user.click(within(column()).getByRole('link', { name: 'Mon compte' }))
     const mini = await within(column()).findByRole('region', { name: 'Mini-lecteur' })
@@ -131,9 +138,7 @@ describe('Ordinateur : se déconnecter depuis la vue Compte', () => {
     const { play, pause } = stubAudio()
     const user = userEvent.setup()
     const fetchMock = openDesktop('/lieux')
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lieu' }), 'Nigeria — Lagos')
-    await within(screen.getByRole('combobox', { name: 'Radio' })).findByRole('option', { name: 'Cool FM' })
-    await user.click(screen.getByRole('button', { name: 'Écouter' }))
+    await listenToCoolFm(user)
     fireEvent(theAudio(), new Event('playing'))
     const audio = theAudio()
 

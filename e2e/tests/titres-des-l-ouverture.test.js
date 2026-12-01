@@ -12,8 +12,10 @@
 // faux client ICY du serveur de test.
 //
 // Preuve attendue (ticket) : on ouvre Lisbonne sans rien écouter, et le
-// titre simulé de la station « oui » apparaît ; sur ordinateur, il apparaît
-// dans le menu « Radio ». Captures : docs/images/els-90-titres-*.png.
+// titre simulé de la station « oui » apparaît. Sur ordinateur, le menu
+// « Radio » qui le montrait a été retiré par ELS-99 (recherche et thèmes
+// au-dessus de la carte) : le titre s'y lit dans la vue Écoute, une fois la
+// radio lancée. Captures : docs/images/els-90-titres-*.png.
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
 
 const LISBOA_JAZZ_TITLE = 'Miles Davis – So What';
@@ -62,29 +64,4 @@ test('sur téléphone, on ouvre Lisbonne sans rien écouter : le titre de la rad
   const capture = testInfo.outputPath('els-90-titres-telephone.png');
   await page.screenshot({ path: capture });
   await testInfo.attach('capture', { path: capture, contentType: 'image/png' });
-});
-
-test.describe('sur ordinateur', () => {
-  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
-
-  test('dès le choix de Lisbonne, le menu « Radio » montre le titre de la radio « oui » à côté de son nom', async ({ page }, testInfo) => {
-    await startWithoutTitles(page);
-    const asked = recordTitleRequests(page);
-    await page.goto('/');
-    await passEntryScreen(page);
-
-    const radioMenu = page.getByRole('combobox', { name: 'Radio' });
-    await page.getByRole('combobox', { name: 'Lieu' }).selectOption({ label: 'Portugal — Lisbonne' });
-
-    await expect(radioMenu.locator('option')).toHaveText(['Fado Alfama', `Lisboa Jazz — ${LISBOA_JAZZ_TITLE}`]);
-    expect(asked).toHaveLength(1);
-    expect(await page.evaluate(() => window.__e2eAudio.sources)).toEqual([]);
-
-    // Pour la capture, la radio « oui » est choisie : son titre se lit
-    // dans le menu fermé.
-    await radioMenu.selectOption({ index: 1 });
-    const capture = testInfo.outputPath('els-90-titres-ordinateur.png');
-    await page.screenshot({ path: capture });
-    await testInfo.attach('capture', { path: capture, contentType: 'image/png' });
-  });
 });

@@ -18,7 +18,6 @@
 // sont permis par la politique de contenu (img-src 'self' data:).
 import antennaIslandUrl from '../assets/pixel/antenna-island.webp'
 import antennaUrl from '../assets/pixel/antenna.svg'
-import diceUrl from '../assets/pixel/dice.svg'
 import waveLogoUrl from '../assets/pixel/wave-logo.svg'
 import worldMapUrl from '../assets/pixel/world-map.svg'
 import { FLAG_CODES } from './flag-codes.js'
@@ -89,11 +88,4 @@ export function PixelFlag({ countryCode, size }) {
 // renvoie l'image.
 export function WaveLogo() {
   return <img src={waveLogoUrl} alt="" className="wave-logo" width="25" height="11" />
-}
-
-// Le dé en pixels du bouton « Surprends-moi » (ELS-80), comme sur le
-// prototype. Ne reçoit rien ; renvoie l'image (12 × 12 pixels, affichée au
-// double). Décorative : le texte du bouton suit.
-export function PixelDice() {
-  return <img src={diceUrl} alt="" className="pixel-dice" width="24" height="24" />
 }
