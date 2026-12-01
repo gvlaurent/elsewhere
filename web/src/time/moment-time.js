@@ -36,3 +36,17 @@ export function formatMomentLocalTime(localTime) {
   if (!parts) return null
   return `${formatMomentLocalDate(localTime)} à ${parts.hour} h ${String(parts.minute).padStart(2, '0')}`
 }
+
+// Le jour et le mois courts (« 30 nov. »), écrits en UTC pour la même
+// raison que formatMomentLocalDate : le jour donné reste le jour écrit.
+const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+// Reçoit une heure locale de l'API. Renvoie le texte court d'un tampon du
+// passeport (ELS-103), « 30 nov., 22 h 05 », ou null si le texte est
+// illisible.
+export function formatMomentShortTime(localTime) {
+  const parts = parseLocalTime(localTime)
+  if (!parts) return null
+  const day = SHORT_DAY.format(Date.UTC(parts.year, parts.month - 1, parts.day))
+  return `${day}, ${parts.hour} h ${String(parts.minute).padStart(2, '0')}`
+}

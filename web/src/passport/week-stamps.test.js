@@ -1,0 +1,58 @@
+// Tests des tampons de la semaine (ELS-103) : les villes des moments gardés
+// pendant les 7 derniers jours, une seule fois chacune, de la plus récente
+// à la plus ancienne.
+import { describe, expect, it } from 'vitest'
+import { WEEK_MS, cityKey, weekStamps } from './week-stamps.js'
+
+const NOW = Date.parse('2026-12-01T12:00:00Z')
+const DAY = 24 * 60 * 60 * 1000
+
+// Un moment comme l'API le renvoie, gardé « daysAgo » jours avant NOW.
+function moment(id, placeName, countryCode, daysAgo, localTime = '2026-11-30T22:05:00') {
+  return {
+    id, placeName, countryCode, countryName: 'Pays', stationName: `Radio ${id}`,
+    keptAt: new Date(NOW - daysAgo * DAY).toISOString(), localTime,
+  }
+}
+
+describe('weekStamps', () => {
+  it('garde les moments des 7 derniers jours, un tampon par ville, le plus récent d’abord', () => {
+    const moments = [
+      moment(5, 'Dakar', 'SN', 0.5, '2026-12-01T11:30:00'),
+      moment(4, 'Lisbonne', 'PT', 2),
+      moment(3, 'Dakar', 'SN', 3),
+      moment(2, 'Tokyo', 'JP', 6.9),
+      moment(1, 'Lima', 'PE', 7.1),
+    ]
+    const stamps = weekStamps(moments, NOW)
+    expect(stamps.map((stamp) => stamp.placeName)).toEqual(['Dakar', 'Lisbonne', 'Tokyo'])
+    // Dakar : l'heure du moment le plus récent dans cette ville.
+    expect(stamps[0]).toMatchObject({ key: 'SN:Dakar', countryCode: 'SN', localTime: '2026-12-01T11:30:00', momentId: 5 })
+  })
+
+  it('la limite est exactement 7 × 24 heures avant maintenant', () => {
+    expect(WEEK_MS).toBe(7 * DAY)
+    expect(weekStamps([moment(1, 'Lima', 'PE', 7)], NOW)).toHaveLength(1)
+    expect(weekStamps([moment(1, 'Lima', 'PE', 7.0001)], NOW)).toHaveLength(0)
+  })
+
+  it('deux villes du même nom dans deux pays font deux tampons', () => {
+    const stamps = weekStamps([moment(2, 'Santiago', 'CL', 1), moment(1, 'Santiago', 'ES', 2)], NOW)
+    expect(stamps.map((stamp) => stamp.key)).toEqual(['CL:Santiago', 'ES:Santiago'])
+  })
+
+  it('ignore un moment sans date lisible, et rend une liste vide sans moments', () => {
+    expect(weekStamps([{ ...moment(1, 'Lima', 'PE', 1), keptAt: 'pas une date' }], NOW)).toEqual([])
+    expect(weekStamps([], NOW)).toEqual([])
+  })
+
+  it('un moment daté dans le futur (horloge de l’appareil en retard) compte dans la semaine', () => {
+    expect(weekStamps([moment(1, 'Lima', 'PE', -0.1)], NOW)).toHaveLength(1)
+  })
+})
+
+describe('cityKey', () => {
+  it('relie le code du pays et le nom de la ville', () => {
+    expect(cityKey('SN', 'Dakar')).toBe('SN:Dakar')
+  })
+})

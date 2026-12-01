@@ -80,7 +80,7 @@ describe('Ordinateur : la carte à gauche, une colonne passeport à droite', () 
       ['/passeport', CONNECTED, () => within(column()).getByRole('heading', { level: 1, name: 'Passeport' })],
       ['/moments', CONNECTED, () => within(column()).getByRole('heading', { level: 1, name: 'Mes moments' })],
       ['/compte', CONNECTED, () => within(column()).getByRole('heading', { level: 1, name: 'Mon compte' })],
-      ['/compte', null, () => within(column()).getByRole('heading', { level: 1, name: 'Se connecter' })],
+      ['/compte', null, () => within(column()).getByRole('heading', { level: 1, name: 'Fais tamponner ton passeport' })],
     ]
     for (const [path, overrides, view] of cases) {
       openDesktop(path, overrides ?? {})
@@ -95,8 +95,14 @@ describe('Ordinateur : la carte à gauche, une colonne passeport à droite', () 
   })
 
   it('un seul titre de niveau 1 dans la page : celui de la vue ; « Elsewhere » est une marque', async () => {
-    openDesktop('/passeport', CONNECTED)
-    const title = await within(column()).findByRole('heading', { level: 1, name: 'Passeport' })
+    openDesktop('/passeport', {
+      ...CONNECTED,
+      'GET /moments': { status: 200, body: { moments: [] } },
+      'GET /passport': { status: 200, body: { countries: [] } },
+    })
+    // La vue chargée (ELS-103) : son titre remplace celui de l'attente.
+    await within(column()).findByRole('heading', { level: 2, name: 'Cette semaine, aucune ville' })
+    const title = within(column()).getByRole('heading', { level: 1, name: 'Passeport' })
     expect(screen.getAllByRole('heading', { level: 1 })).toEqual([title])
     expect(within(map()).getByText('Elsewhere')).toBeInTheDocument()
   })

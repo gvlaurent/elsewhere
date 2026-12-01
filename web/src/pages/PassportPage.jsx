@@ -2,6 +2,11 @@
 // /passeport. Les moments du membre rangés par pays, du pays le plus
 // récemment visité au plus ancien, avec leur nombre de moments. Privé :
 // sans compte, rien n'est montré ni demandé à l'API (MembersOnly).
+//
+// Sur ordinateur, depuis la refonte Atlas (ELS-103), /passeport ouvre la
+// vue Passeport de la colonne (PassportView.jsx : tampons de la semaine,
+// tous les pays, compteurs). Le téléphone garde cet écran jusqu'au tiroir
+// (ELS-113).
 import { Link } from 'react-router'
 import { getPassport } from '../api/passport-api.js'
 import { EmptyMoments } from '../components/EmptyMoments.jsx'
@@ -9,15 +14,25 @@ import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { PixelFlag } from '../components/PixelArt.jsx'
 import { MembersOnly } from '../components/MembersOnly.jsx'
+import { PassportView } from '../components/PassportView.jsx'
+import { useDesktop } from '../hooks/use-desktop.js'
 import { useMemberData } from '../hooks/use-member-data.js'
 import { formatMomentLocalDate } from '../time/moment-time.js'
 import { formatMomentCount } from './passport-text.js'
 
 const TITLE = 'Passeport'
 
-// Ne reçoit rien. Renvoie l'écran du passeport, ou le message « connectez-
-// vous » sans compte.
+// Ne reçoit rien. Sur ordinateur, renvoie la vue Passeport de la colonne ;
+// sur téléphone, l'écran du passeport, ou le message « connectez-vous »
+// sans compte. La largeur est suivie : agrandir la fenêtre passe d'une
+// forme à l'autre.
 export function PassportPage() {
+  return useDesktop() ? <PassportView /> : <PhonePassportPage />
+}
+
+// L'écran du passeport du téléphone. Ne reçoit rien ; renvoie l'écran, ou
+// le message « connectez-vous » sans compte.
+function PhonePassportPage() {
   return (
     <MembersOnly title={TITLE}>
       <PassportContent />

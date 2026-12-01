@@ -202,8 +202,13 @@ describe('Ordinateur : se déconnecter depuis la vue Compte', () => {
     expect(within(column()).getByRole('link', { name: 'Mon compte' })).toBeInTheDocument()
   })
 
-  it('sans compte, /compte ouvre toujours la connexion dans la colonne', async () => {
+  it('sans compte, /compte ouvre toujours la vue Connexion dans la colonne (ELS-106)', async () => {
     openDesktop('/compte', { 'GET /auth/me': { status: 401, body: { error: { message: 'Connexion requise', details: [] } } } })
-    expect(await within(column()).findByRole('heading', { level: 1, name: 'Se connecter' })).toBeInTheDocument()
+    expect(
+      await within(column()).findByRole('heading', { level: 1, name: 'Fais tamponner ton passeport' }),
+    ).toBeInTheDocument()
+    // La vue Connexion a son rendu Atlas : son propre « Retour à l'écoute »,
+    // sans celui de la colonne en double.
+    expect(within(column()).getAllByRole('link', { name: 'Retour à l’écoute' })).toHaveLength(1)
   })
 })
