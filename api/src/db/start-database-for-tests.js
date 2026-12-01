@@ -6,7 +6,8 @@
 // Son nom évite le motif « test-*.js » que node --test exécuterait.
 //
 // Le relais de Supabase n'accepte que 15 connexions à la fois, partagées
-// entre les CI, l'API en ligne et les commandes à la main (ELS-94). Chaque
+// entre l'API en ligne et les commandes à la main (ELS-94) ; la CI a sa
+// propre base PostgreSQL depuis ELS-117 (ADR-0028), le même outil y sert. Chaque
 // schéma jetable n'utilise donc qu'une connexion, et npm test borne le
 // nombre de fichiers lancés à la fois (--test-concurrency dans
 // package.json) : autant de connexions au plus (calcul dans l'ADR-0024).
@@ -21,7 +22,7 @@ export const TEST_POOL_SIZE = 1;
 
 // Options à passer à chaque test qui touche la base :
 // test('…', requiresDatabase, async (t) => { … }).
-// Sans DATABASE_URL (par exemple dans l'intégration continue sans secret),
+// Sans DATABASE_URL (par exemple sur un poste sans api/.env),
 // node --test saute ces tests et affiche la raison, au lieu d'échouer.
 export const requiresDatabase = {
   skip: process.env.DATABASE_URL
@@ -41,7 +42,7 @@ export function explainConnectionLimit(error) {
   // Le relais n'envoie pas de code SQL propre : seul le texte le reconnaît.
   if (!String(error?.message).includes('EMAXCONNSESSION')) return error;
   return new Error(
-    'Base de test indisponible : la limite de 15 connexions de Supabase est atteinte (EMAXCONNSESSION), par d’autres CI, l’API en ligne ou une commande à la main ; ce n’est pas le code, relancez plus tard (ADR-0024).',
+    'Base de test indisponible : la limite de 15 connexions de Supabase est atteinte (EMAXCONNSESSION), par l’API en ligne ou d’autres tests lancés à la main ; ce n’est pas le code, relancez plus tard (ADR-0024).',
     { cause: error },
   );
 }
