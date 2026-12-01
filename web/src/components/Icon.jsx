@@ -52,6 +52,9 @@ const ICONS = {
       <path d="M12 6.5v14" />
     </>
   ),
+  // La corbeille d'une ligne de Mes moments (ELS-104), d'après la maquette
+  // Atlas, agrandie à la grille 24 × 24.
+  trash: <path d="M4.5 6.75h15M9.75 6.75V4.5h4.5v2.25M6.75 6.75l.9 12.75h8.7l.9-12.75" />,
   lock: (
     <>
       <rect x="5" y="11" width="14" height="10" rx="2" />

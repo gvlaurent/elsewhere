@@ -38,6 +38,19 @@ export function groupName(places) {
 export const SECOND_CLICK_HINT = 'Choisis-la encore pour écouter.'
 export const NO_RADIO_HINT = 'Aucune radio en direct ici pour l’instant.'
 
+// Les indices d'une ligne de Mes moments (ELS-104), quand son clic n'a pas
+// pu relancer la radio : son tableau n'est pas encore lu (le geste suivant
+// sur la même ligne jouera : « le », c'est le moment), sa ville n'est plus
+// sur la carte, ou sa radio n'y est plus en direct.
+export const REPLAY_AGAIN_HINT = 'Choisis-le encore pour écouter.'
+export const NOT_LIVE_HINT = 'Cette radio n’est plus en direct.'
+
+// « Lima n'est plus sur la carte. » Reçoit le nom de la ville ; renvoie le
+// texte.
+export function offMapHint(placeName) {
+  return `${placeName} n’est plus sur la carte.`
+}
+
 // La phrase annoncée au lecteur d'écran avec un indice : « Lagos :
 // choisis-la encore pour écouter. ». Reçoit le nom de la ville et l'indice ; renvoie
 // le texte.

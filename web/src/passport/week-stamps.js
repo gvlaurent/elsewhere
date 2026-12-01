@@ -39,6 +39,20 @@ export function cityKey(countryCode, placeName) {
   return `${countryCode}:${placeName}`
 }
 
+// Retrouve un lieu de la carte à partir du pays et du nom d'une ville. Sorti
+// de WeekStamps.jsx par ELS-104 : les lignes de Mes moments s'en servent
+// aussi. Reçoit la liste des lieux (GET /api/places), le code du pays et le
+// nom. Renvoie le lieu, ou null s'il n'est pas sur la carte.
+// Limites connues, assumées (un moment ne garde pas l'identifiant de son
+// lieu, seulement des copies de son nom et de son pays) :
+// - deux lieux du même nom dans un même pays : le premier de la liste
+//   gagne (aucun cas aujourd'hui : un lieu par capitale, ADR-0019) ;
+// - ville renommée depuis le moment, ou sans radio en direct (l'API ne
+//   liste que les lieux qui en ont) : null.
+export function findCityPlace(places, countryCode, placeName) {
+  return places.find((place) => place.countryCode === countryCode && place.name === placeName) ?? null
+}
+
 // Reçoit les moments du membre (du plus récent au plus ancien, comme
 // l'API les renvoie) et l'instant présent en millisecondes. Renvoie les
 // tampons de la semaine, de la ville la plus récente à la plus ancienne :

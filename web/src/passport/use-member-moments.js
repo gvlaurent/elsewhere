@@ -19,7 +19,14 @@
 // liste lue reste donnée : rien ne clignote. Pour l'affichage immédiat,
 // sans attendre la relecture, le crochet donne aussi le moment tout juste
 // gardé (keptMoment) ; la carte, elle, se sert de keptPlaceId.
-import { createContext, useContext, useEffect, useState } from 'react'
+//
+// Depuis ELS-104, la vue Mes moments retire un moment de cette liste dès
+// le clic sur la corbeille (hideMoment), et l'y remet si l'on annule ou si
+// la suppression échoue (showMoment) : la carte, les tampons de la vue
+// Écoute et la vue Passeport suivent aussitôt, sans relire l'API. Le
+// moment est masqué par son identifiant : une relecture pendant les 5 s
+// d'« Annuler » (le serveur l'a encore) ne le fait pas réapparaître.
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { getMoments } from '../api/moments-api.js'
 import { AuthContext } from '../auth/auth-context.js'
 import { useApiData } from '../hooks/use-api-data.js'
@@ -45,7 +52,12 @@ const NO_MOMENTS = {
   retry: () => {},
   keptMoment: null,
   keptPlaceId: null,
+  hideMoment: () => {},
+  showMoment: () => {},
 }
+
+// Aucun moment masqué, toujours le même ensemble.
+const NOTHING_HIDDEN = new Set()
 
 // Lit les moments partagés. Ne reçoit rien ; renvoie ce que renvoie
 // useMemberMomentsReader (voir plus bas), ou NO_MOMENTS hors du
@@ -64,7 +76,9 @@ export function useMemberMoments() {
 //   status vaut 'loading' pendant une relecture, alors que moments garde
 //   la liste précédente ;
 // - keptMoment : le moment tout juste gardé (tel que noté au toucher), ou
-//   null ; keptPlaceId : l'identifiant de son lieu, ou null.
+//   null ; keptPlaceId : l'identifiant de son lieu, ou null ;
+// - hideMoment(id), showMoment(id) : retirent un moment de la liste donnée,
+//   ou l'y remettent à sa place (ELS-104). Rien n'est envoyé à l'API.
 // Hors des fournisseurs de session et de « Garder ce moment », il ne lève
 // pas d'erreur : personne n'est connecté, aucun moment.
 export function useMemberMomentsReader() {
@@ -93,15 +107,39 @@ export function useMemberMomentsReader() {
     setLast({ userId: user.id, moments: result.data })
   }
 
+  // Les identifiants des moments masqués (ELS-104). Un Set neuf à chaque
+  // changement : React voit ainsi que la valeur a changé.
+  const [hiddenIds, setHiddenIds] = useState(NOTHING_HIDDEN)
+  const hideMoment = useCallback((id) => setHiddenIds((ids) => new Set(ids).add(id)), [])
+  const showMoment = useCallback(
+    (id) =>
+      setHiddenIds((ids) => {
+        const next = new Set(ids)
+        next.delete(id)
+        return next
+      }),
+    [],
+  )
+  const ownList = user && last.userId === user.id ? last.moments : null
+  // useMemo : la même liste tant que rien ne change, pour que la carte ne
+  // recalcule pas ses villes tamponnées à chaque affichage. L'ordre de
+  // l'API est gardé : un moment remis revient à sa place.
+  const moments = useMemo(
+    () => (ownList && hiddenIds.size > 0 ? ownList.filter((moment) => !hiddenIds.has(moment.id)) : ownList),
+    [ownList, hiddenIds],
+  )
+
   const isKept = Boolean(user) && keeping?.status === 'kept'
   return {
     user,
-    moments: user && last.userId === user.id ? last.moments : null,
+    moments,
     status: result.status,
     error: result.error,
     retry: result.retry,
     keptMoment: isKept ? keeping.moment : null,
     keptPlaceId: isKept ? (keeping.keptPlaceId ?? null) : null,
+    hideMoment,
+    showMoment,
   }
 }
 

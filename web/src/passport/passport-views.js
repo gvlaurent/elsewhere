@@ -12,6 +12,11 @@
 // ramènent déjà à /lieux sur ordinateur (desktop-redirects.jsx) : elles
 // comptent comme la vue Écoute.
 //
+// Depuis ELS-104, les cinq vues ont toutes leur rendu Atlas : chacune pose
+// elle-même son lien de retour et ses pages claires sur le fond encre de la
+// colonne. La liste des vues « déjà converties » (hasAtlasPage) a donc
+// disparu avec la dernière, Mes moments.
+//
 // Fonction pure (sans React ni navigateur) : testée seule
 // (passport-views.test.js).
 
@@ -42,23 +47,4 @@ export function viewForPath(pathname, { isSignedIn }) {
   const segment = pathname.split('/')[1] ?? ''
   if (segment === 'compte') return isSignedIn ? 'account' : 'login'
   return Object.hasOwn(VIEW_BY_SEGMENT, segment) ? VIEW_BY_SEGMENT[segment] : null
-}
-
-// Les vues qui ont déjà reçu leur rendu Atlas (refonte ELS-95) : elles
-// posent elles-mêmes leurs pages claires sur le fond encre de la colonne,
-// et leur propre lien de retour. Les autres reprennent encore un ancien
-// écran : la colonne les pose sur une page claire, sous « Retour à
-// l'écoute ». Il ne reste que Mes moments, qui s'ajoutera ici en une
-// ligne avec ELS-104 ; alors cette liste et hasAtlasPage disparaîtront.
-const ATLAS_PAGE_VIEWS = new Set([
-  'listen', // ELS-100
-  'account', // ELS-105
-  'passport', // ELS-103 (la liste des pays et le détail d'un pays)
-  'login', // ELS-106
-])
-
-// Reçoit le nom d'une vue (celui que renvoie viewForPath, ou null).
-// Renvoie true si la vue a déjà son rendu Atlas, false sinon.
-export function hasAtlasPage(view) {
-  return ATLAS_PAGE_VIEWS.has(view)
 }

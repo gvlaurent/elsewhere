@@ -1,7 +1,9 @@
 // Tests de la seule définition de « cette radio joue déjà »
 // (use-choose-or-play.js, ELS-99) : la carte et la recherche s'en servent
 // pour ne jamais relancer un son qui joue. Le reste du hook (son dans le
-// geste, second geste) est vérifié par PlacesDesktop.test.jsx, dans la page.
+// geste, second geste) est vérifié par PlacesDesktop.test.jsx, dans la page,
+// et la relance de la radio d'un moment (replayStation, ELS-104) par
+// MomentsView.test.jsx.
 import { describe, expect, it } from 'vitest'
 import { isPlayingNow } from './use-choose-or-play.js'
 

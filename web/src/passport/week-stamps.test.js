@@ -2,9 +2,10 @@
 // pendant les 7 derniers jours, une seule fois chacune, de la plus récente
 // à la plus ancienne. Depuis ELS-116 : le moment tout juste tamponné
 // placé en tête sans attendre la relecture (withJustKept), et la clé de
-// ville unique, partagée avec la carte.
+// ville unique, partagée avec la carte. Depuis ELS-104 : findCityPlace,
+// partagé avec les lignes de Mes moments.
 import { describe, expect, it } from 'vitest'
-import { WEEK_MS, cityKey, weekStamps, withJustKept } from './week-stamps.js'
+import { WEEK_MS, cityKey, findCityPlace, weekStamps, withJustKept } from './week-stamps.js'
 
 const NOW = Date.parse('2026-12-01T12:00:00Z')
 const DAY = 24 * 60 * 60 * 1000
@@ -93,5 +94,22 @@ describe('withJustKept (ELS-116)', () => {
     const list = stamps()
     expect(withJustKept(list, { ...kept, placeName: null })).toBe(list)
     expect(withJustKept(list, { ...kept, countryCode: null })).toBe(list)
+  })
+})
+
+describe('findCityPlace (ELS-104)', () => {
+  const PLACES = [
+    { id: 1, name: 'Santiago', countryCode: 'CL' },
+    { id: 2, name: 'Santiago', countryCode: 'ES' },
+  ]
+
+  it('retrouve le lieu par son pays et son nom : deux villes de même nom restent distinctes', () => {
+    expect(findCityPlace(PLACES, 'ES', 'Santiago')).toBe(PLACES[1])
+    expect(findCityPlace(PLACES, 'CL', 'Santiago')).toBe(PLACES[0])
+  })
+
+  it('ville absente de la carte : null, sans erreur', () => {
+    expect(findCityPlace(PLACES, 'PE', 'Lima')).toBeNull()
+    expect(findCityPlace([], 'CL', 'Santiago')).toBeNull()
   })
 })

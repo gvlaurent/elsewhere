@@ -1338,15 +1338,23 @@ html:has(.entry--leaving) {
   text-decoration: none;
 }
 
-/* La vue : une page claire du passeport, posée dans la colonne. Les écrans
-   repris tels quels (passeport, moments) y gardent leurs couleurs sur
-   fond clair, en attendant leur nouveau rendu (ELS-103 et ELS-104). */
+/* La zone de la vue, sur le fond encre de la colonne. Depuis ELS-104,
+   les cinq vues ont leur rendu Atlas : chacune pose ses pages claires
+   (classes passport-column__view--listen, --passport, --moments,
+   --account, --login, plus bas). Elle défile à l'intérieur : l'en-tête et
+   le mini-lecteur restent visibles. */
 .passport-column__view {
   flex: 1;
   min-height: 0;
   margin: 0 16px 16px;
-  padding: 20px;
   overflow-y: auto;
+  color: var(--page-passeport);
+}
+
+/* Une adresse sans vue (la page « introuvable ») : la seule qui reçoit de
+   la colonne une page claire, sous « Retour à l'écoute ». */
+.passport-column__view--page {
+  padding: 20px;
   border-radius: 16px;
   background: var(--page-passeport);
   color: var(--encre);
@@ -1358,6 +1366,7 @@ html:has(.entry--leaving) {
   outline: none;
 }
 
+/* « Retour à l'écoute » de la page introuvable. */
 .passport-column__back {
   margin-bottom: 8px;
 }
@@ -1368,9 +1377,6 @@ html:has(.entry--leaving) {
    elle, devient transparente : dessous, le fond encre de la colonne. */
 .passport-column__view--listen {
   padding: 0;
-  border-radius: 0;
-  background: none;
-  color: var(--page-passeport);
 }
 
 .listen-view {
@@ -1568,10 +1574,8 @@ html:has(.entry--leaving) {
    la vue Écoute, la vue n'a pas de page claire : elle est posée sur le fond
    encre de la colonne, où les tampons rose, ciel et ocre gardent un
    contraste d'au moins 4,5:1 (atlas-tokens.test.js).
-   La vue est dans la liste des vues Atlas (hasAtlasPage,
-   passport/passport-views.js) : la colonne donne à sa zone la classe
-   passport-column__view--passport, sans page claire ni « Retour à
-   l'écoute » (la vue pose le sien). Le détail d'un pays
+   La colonne donne à sa zone la classe passport-column__view--passport,
+   sans page claire ni « Retour à l'écoute » (la vue pose le sien). Le détail d'un pays
    (/passeport/:countryCode), même vue, pose lui-même sa page claire
    (.passport-country, plus bas). */
 .passport-column__view--passport {
@@ -1579,9 +1583,6 @@ html:has(.entry--leaving) {
   display: flex;
   flex-direction: column;
   padding: 0 10px;
-  border-radius: 0;
-  background: none;
-  color: var(--page-passeport);
 }
 
 /* Le détail d'un pays : l'ancien écran, sur sa page claire, avec ses
@@ -1858,6 +1859,212 @@ html:has(.entry--leaving) {
 }
 /* --- fin ELS-116 */
 
+/* --- ELS-104 : la vue Mes moments (MomentsView.jsx), maquette Atlas
+   docs/design/atlas/moments.html. Comme la vue Passeport, elle est posée
+   sur le fond encre de la colonne (classe passport-view reprise pour son
+   lien de retour et ses messages) ; les tampons rose, ciel et ocre y
+   gardent un contraste d'au moins 4,5:1 (atlas-tokens.test.js).
+   Défilement : seule la liste défile. La vue remplit la hauteur libre de
+   la colonne (flex), le titre reste en haut, et le mini-lecteur, frère de
+   la vue dans la colonne, reste dessous : il ne recouvre jamais la
+   dernière ligne, et la page ne défile pas. */
+.passport-column__view--moments {
+  --focus-couleur: var(--tampon-ciel);
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px;
+}
+
+.moments-view {
+  min-height: 0;
+  gap: 6px;
+}
+
+.moments-view__header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.moments-view__title {
+  margin: 4px 0 0;
+  font-family: var(--police-titre);
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.moments-view__title:focus {
+  outline: none;
+}
+
+.moments-view__lead,
+.moments-view__empty {
+  margin: 0;
+  color: var(--texte-colonne-2);
+  font-size: 13px;
+}
+
+.moments-view__empty {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+/* « Moment supprimé · Annuler », pendant 5 secondes. */
+.moments-view__toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0 4px 0 14px;
+  border: 1px solid var(--bordure-colonne);
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.moments-view__undo {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--tampon-ciel);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Une suppression qui a échoué : même dessin que dans la vue Connexion. */
+.moments-view .form-alert {
+  margin-top: 8px;
+  border-left-color: var(--tampon-rose);
+  background: none;
+  color: var(--page-passeport);
+  box-shadow: none;
+}
+
+/* La liste : elle prend la hauteur qui reste et défile seule. */
+.moments-view__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 0 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.moment-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--bordure-colonne);
+}
+
+/* La ligne entière est un bouton (réécouter) : le tampon et le texte. */
+.moment-line__replay {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.moment-line__replay:hover {
+  background: var(--encre-claire);
+}
+
+/* Le tampon rond : le code du pays, Big Shoulders Display 800. Couleur
+   (classes stamp--rose, --ciel, --ocre du bloc ELS-103), trait et angle
+   viennent de stampStyle, comme les tampons de la semaine. */
+.moment-stamp {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 46px;
+  height: 46px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-family: var(--police-titre);
+  font-size: 17px;
+  font-weight: 800;
+  transform: rotate(var(--stamp-angle, 0deg));
+}
+
+.moment-stamp--dashed {
+  border-style: dashed;
+}
+
+.moment-line__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.moment-line__station {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.moment-line__meta,
+.moment-line__title {
+  color: var(--texte-colonne-2);
+  font-size: 12px;
+}
+
+/* Un titre long tient sur une ligne, coupé par « … ». */
+.moment-line__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* La corbeille : 44 px, ronde. */
+.moment-line__delete {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--texte-colonne-2);
+  cursor: pointer;
+}
+
+.moment-line__delete:hover {
+  background: var(--encre-claire);
+  color: var(--page-passeport);
+}
+
+/* L'indice d'une ligne (« Choisis-le encore pour écouter. ») : sous elle,
+   sur toute la largeur. Vide, il ne prend pas de place. */
+.moment-line__hint {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 62px;
+  color: var(--tampon-ocre);
+  font-size: 12px;
+}
+
+.moment-line__hint:not(:empty) {
+  padding-bottom: 4px;
+}
+/* --- fin ELS-104 */
+
 /* Le mini-lecteur de la colonne (PassportMiniPlayer.jsx), en bas. */
 .passport-mini {
   display: flex;
@@ -1910,9 +2117,6 @@ html:has(.entry--leaving) {
    seule la carte d'identité est une page claire. */
 .passport-column__view--account {
   padding: 4px 10px 0;
-  border-radius: 0;
-  background: none;
-  color: var(--page-passeport);
 }
 
 /* L'anneau rose du bouton rond quand la vue Compte est ouverte
@@ -2039,13 +2243,10 @@ html:has(.entry--leaving) {
   --focus-couleur: var(--tampon-ciel); /* le contour de focus se voit sur l'encre */
   margin: 0;
   padding: 4px 26px 24px;
-  border-radius: 0;
-  background: none;
-  color: var(--page-passeport);
 }
 
 /* Le lien de retour de la vue, posé par SignInView elle-même (la vue a
-   son rendu Atlas, hasAtlasPage) : bleu ciel sur le fond encre. */
+   son rendu Atlas) : bleu ciel sur le fond encre. */
 .sign-in__back {
   align-self: flex-start;
   color: var(--tampon-ciel);

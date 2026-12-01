@@ -9,11 +9,12 @@
 //
 // La vue affichée est celle de l'adresse (passport/passport-views.js) :
 // changer de vue, c'est naviguer, sans recharger la page ni couper le son,
-// et le bouton retour du navigateur revient à la vue précédente. Pour
-// l'instant, les vues reprennent les écrans existants (PassportPage,
-// MomentsPage) ; leur nouveau rendu viendra avec ELS-103 et 104 (la vue
-// Écoute a le sien depuis ELS-100, la vue Compte depuis ELS-105, la vue
-// Connexion, SignInView, depuis ELS-106).
+// et le bouton retour du navigateur revient à la vue précédente. Depuis
+// ELS-104, les cinq vues ont leur rendu Atlas (Écoute ELS-100, Passeport
+// ELS-103, Compte ELS-105, Connexion ELS-106, Mes moments ELS-104) : chacune
+// pose son lien de retour et ses pages claires sur le fond encre. Seule
+// une adresse sans vue (la page « introuvable ») reçoit encore de la
+// colonne une page claire et « Retour à l'écoute ».
 //
 // « Garder ce moment » est fourni une seule fois, par KeepMomentProvider
 // (qui appelle useKeepMoment), et lu par la vue Écoute avec
@@ -28,7 +29,7 @@
 import { useEffect } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
-import { hasAtlasPage, viewForPath } from '../passport/passport-views.js'
+import { viewForPath } from '../passport/passport-views.js'
 import { Icon } from './Icon.jsx'
 import { PassportMiniPlayer } from './PassportMiniPlayer.jsx'
 
@@ -47,11 +48,10 @@ export function PassportColumn({ mainRef }) {
   // rond pour y revenir après le succès. Déjà dans la vue Connexion, on
   // garde celle d'avant (sinon on reviendrait à la connexion elle-même).
   const from = view === 'login' ? state?.from : pathname + search
-  // Les vues qui ont reçu leur rendu Atlas (passport-views.js) posent
-  // elles-mêmes leurs pages claires sur le fond encre, avec leur propre
-  // lien de retour : la colonne ne leur ajoute ni page claire ni « Retour
-  // à l'écoute ».
-  const isAtlasPage = hasAtlasPage(view)
+  // Une adresse sans vue (la page « introuvable ») : la seule à qui la
+  // colonne pose une page claire et « Retour à l'écoute ». Les cinq vues
+  // posent les leurs.
+  const isNotFound = view === null
   const shouldFocusView = Boolean(state?.focusView)
 
   // Une vue qui vient de remplacer la précédente après un clic (la
@@ -73,18 +73,16 @@ export function PassportColumn({ mainRef }) {
       </header>
       {/* tabIndex -1 : la vue peut recevoir le focus par le lien
           d'évitement, sans devenir une étape de la touche Tab. */}
-      {/* ELS-100 : dans la vue Écoute, la page claire s'arrête après le
-          lecteur (la carte claire de ListenView) ; dessous, le fond encre
-          de la colonne. Les autres vues gardent leur page claire entière. */}
       <main
         id="contenu"
         ref={mainRef}
         tabIndex={-1}
-        // Une classe par vue au rendu Atlas (--listen, --account, --login) :
-        // chaque vue y pose son rendu (ELS-100, ELS-105, ELS-106).
-        className={isAtlasPage ? `passport-column__view passport-column__view--${view}` : 'passport-column__view'}
+        // Une classe par vue (--listen, --passport, --moments, --account,
+        // --login) : chaque vue y pose son rendu. --page : la page claire de
+        // l'adresse sans vue.
+        className={`passport-column__view passport-column__view--${isNotFound ? 'page' : view}`}
       >
-        {!isAtlasPage && (
+        {isNotFound && (
           <Link className="back-link passport-column__back" to="/lieux">
             <Icon name="back" />
             Retour à l’écoute

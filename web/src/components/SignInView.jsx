@@ -70,8 +70,8 @@ export function SignInView({ tab }) {
 
   return (
     <div className="sign-in">
-      {/* La vue a son rendu Atlas (hasAtlasPage, passport-views.js) : elle
-          pose elle-même son lien de retour, la colonne n'en ajoute pas. */}
+      {/* La vue a son rendu Atlas : elle pose elle-même son lien de
+          retour, la colonne n'en ajoute pas. */}
       <Link className="back-link sign-in__back" to="/lieux">
         <Icon name="back" />
         Retour à l’écoute

@@ -98,7 +98,7 @@ describe('Ordinateur : la vue Connexion dans la colonne, sans quitter la carte',
     expect(within(column()).getByLabelText('E-mail')).toHaveAttribute('autocomplete', 'email')
     expect(within(column()).getByLabelText('Mot de passe')).toHaveAttribute('autocomplete', 'current-password')
     expect(within(column()).getByRole('button', { name: 'Se connecter' })).toHaveAttribute('type', 'submit')
-    // La vue a son rendu Atlas (hasAtlasPage) : un seul « Retour à
+    // La vue a son rendu Atlas : un seul « Retour à
     // l'écoute », le sien, et pas celui de la colonne en double.
     const backLinks = within(column()).getAllByRole('link', { name: 'Retour à l’écoute' })
     expect(backLinks).toHaveLength(1)
