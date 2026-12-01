@@ -1737,6 +1737,131 @@ html:has(.entry--leaving) {
   white-space: nowrap;
 }
 
+/* --- ELS-105 : la vue Compte (AccountView.jsx), la page d'identité du
+   passeport, maquette Atlas docs/design/atlas/compte.html. Comme pour la
+   vue Écoute, la zone de la vue devient transparente : le lien de retour
+   et le bouton « Se déconnecter » sont sur le fond encre de la colonne,
+   seule la carte d'identité est une page claire. */
+.passport-column__view--account {
+  padding: 4px 10px 0;
+  border-radius: 0;
+  background: none;
+  color: var(--page-passeport);
+}
+
+/* L'anneau rose du bouton rond quand la vue Compte est ouverte
+   (aria-current="page", PassportColumn.jsx). Un trait plus épais que le
+   contour ordinaire, pour qu'on le voie sans compter sur la seule
+   couleur. */
+.passport-column__account[aria-current='page'] {
+  border: 2px solid var(--tampon-rose);
+}
+
+.account-view {
+  --focus-couleur: var(--tampon-ciel);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* « Retour au passeport » : un lien bleu ciel, haut de 44 px pour le
+   doigt et la souris. */
+.account-view__back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  color: var(--tampon-ciel);
+  font-size: 14px;
+}
+
+.account-view__card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--page-passeport);
+  color: var(--encre);
+}
+
+/* « Mon compte » : Big Shoulders Display 800, 34 px. */
+.account-view__title {
+  margin: 0;
+  font-family: var(--police-titre);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Les champs : « Titulaire » sur toute la largeur, puis « Délivré le » et
+   « Tampons » en deux colonnes égales, sous un pointillé. minmax(0, 1fr) :
+   une colonne ne s'élargit jamais au-delà de sa moitié, même avec un mot
+   long. Pas d'espace entre les colonnes : le pointillé reste d'un seul
+   tenant ; c'est la seconde colonne qui prend sa marge. */
+.account-view__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 0;
+  margin: 0;
+}
+
+.account-view__holder {
+  grid-column: 1 / -1;
+}
+
+.account-view__field {
+  padding-top: 14px;
+  border-top: 1px dashed var(--trait);
+}
+
+.account-view__field + .account-view__field {
+  padding-left: 12px;
+}
+
+.account-view__fields dt {
+  color: var(--encre-claire);
+  font-size: 12px;
+}
+
+.account-view__fields dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Un e-mail long passe à la ligne n'importe où plutôt que de déborder de
+   la carte : une adresse n'a souvent ni espace ni tiret où couper. */
+.account-view__email {
+  overflow-wrap: anywhere;
+}
+
+.account-view__consent {
+  margin: 0;
+  color: var(--encre-claire);
+  font-size: 13px;
+}
+
+/* « Se déconnecter » : un bouton à contour sur le fond encre. */
+.account-view__logout {
+  min-height: 46px;
+  border: 1px solid var(--bordure-colonne);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--page-passeport);
+  font: 600 15px var(--police-texte);
+  cursor: pointer;
+}
+
+.account-view__logout:hover {
+  border-color: var(--tampon-ciel);
+}
+
+.account-view__logout[aria-disabled='true'] {
+  cursor: default;
+}
+/* --- fin ELS-105 */
+
 /* ==========================================================================
    Carte Atlas de l'ordinateur (ELS-98, ADR-0027)
    La carte en pointillé, ses villes, l'étiquette de la ville choisie, les
