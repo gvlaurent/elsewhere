@@ -8,14 +8,15 @@
 // - /themes ramène à /lieux, et /themes/:slug à /lieux avec ce thème
 //   choisi dans le filtre des thèmes (ELS-87 ; les puces au-dessus de la
 //   carte depuis ELS-99).
-// Sur téléphone, rien ne change : l'écran d'origine s'affiche. La largeur
+// Sur téléphone, l'écran d'origine s'affiche, sauf pour /lecteur : depuis
+// ELS-110, le lecteur est la vue Écoute du tiroir du passeport, et
+// /lecteur ramène à /lieux avec le tiroir ouvert à mi-hauteur. La largeur
 // est suivie (useDesktop) : si la fenêtre passe de téléphone à ordinateur
 // sur l'une de ces adresses, le même renvoi s'applique.
 import { Navigate, useParams } from 'react-router'
 import { isThemeSlug } from '../api/themes-api.js'
 import { useDesktop } from '../hooks/use-desktop.js'
 import { PlaceBoardPage } from './PlaceBoardPage.jsx'
-import { PlayerPage } from './PlayerPage.jsx'
 import { ThemePage } from './ThemePage.jsx'
 import { ThemesPage } from './ThemesPage.jsx'
 
@@ -35,14 +36,15 @@ export function PlaceBoardRoute() {
   return <Navigate to="/lieux" replace state={state} />
 }
 
-// /lecteur. Ne reçoit rien. Sur ordinateur, renvoie un renvoi vers
-// /lieux ; sur téléphone, l'écran Lecteur. Le renvoi arrive avant que
-// l'écran Lecteur ne s'affiche : seule la colonne passeport envoie alors
-// un moment en attente (useKeepMoment), jamais les deux.
+// /lecteur. Ne reçoit rien. Renvoie un renvoi vers /lieux : sur
+// ordinateur, la vue Écoute de la colonne ; sur téléphone, la même vue
+// dans le tiroir, à mi-hauteur (state.drawer, ELS-110, ADR-0030). replace :
+// le retour arrière ne ramène pas à l'adresse qui renvoie. Le renvoi
+// arrive avant tout écran : seul KeepMomentProvider, toujours monté dans
+// la coquille, envoie un moment en attente, une seule fois.
 export function PlayerRoute() {
   const isDesktop = useDesktop()
-  if (!isDesktop) return <PlayerPage />
-  return <Navigate to="/lieux" replace />
+  return <Navigate to="/lieux" replace state={isDesktop ? null : { drawer: 'half' }} />
 }
 
 // /themes. Ne reçoit rien. Sur ordinateur, renvoie un renvoi vers /lieux,

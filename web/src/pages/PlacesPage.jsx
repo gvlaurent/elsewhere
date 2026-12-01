@@ -17,14 +17,18 @@
 // (AtlasShell.jsx) et reste visible sous toutes les vues : l'adresse
 // /lieux n'ouvre plus que la vue Écoute de la colonne passeport
 // (ListenView.jsx). La recherche de cet écran ne vise que le téléphone.
+//
+// Sur téléphone, depuis le tiroir (ELS-110), cet écran est la page de
+// derrière le tiroir du passeport (PhoneShell.jsx), et celle qu'il montre
+// quand on ouvre directement une vue plein écran. Il n'y a plus de barre
+// d'onglets : « Écouter par thème » mène aux thèmes, en attendant les
+// thèmes flottants d'ELS-112.
 import { useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { getPlaces } from '../api/places-api.js'
+import { Link, useOutletContext } from 'react-router'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { LoadingStatus } from '../components/LoadingStatus.jsx'
 import { PixelFlag, WaveLogo, WorldMap } from '../components/PixelArt.jsx'
-import { useApiData } from '../hooks/use-api-data.js'
 import { useDesktop } from '../hooks/use-desktop.js'
 import { filterPlaces } from '../places/match-place.js'
 import { placeSummary } from '../time/place-summary.js'
@@ -33,18 +37,31 @@ import { ListenView } from '../components/ListenView.jsx'
 
 // Ne reçoit rien. Sur ordinateur, renvoie la vue Écoute de la colonne
 // passeport (la carte est déjà dans la coquille, qui lit elle-même la
-// liste des lieux). Sur téléphone, renvoie l'écran des lieux.
-// La largeur est suivie : agrandir la fenêtre passe d'une forme à l'autre.
+// liste des lieux). Sur téléphone, renvoie l'écran des lieux, avec la
+// liste lue par la coquille du téléphone (PhoneShell.jsx), qui la passe
+// par le contexte de l'emplacement de l'écran (useOutletContext) : une
+// seule lecture pour la page et le tiroir. La largeur est suivie :
+// agrandir la fenêtre passe d'une forme à l'autre.
 export function PlacesPage() {
-  return useDesktop() ? <ListenView /> : <PhonePlacesPage />
+  const placesResult = useOutletContext()
+  const isDesktop = useDesktop()
+  // Contournement : quand la fenêtre passe sous 64rem, cet écran peut être
+  // redessiné une dernière fois dans la colonne de l'ordinateur, juste
+  // avant que Layout ne la remplace par la coquille du téléphone. Là, il
+  // n'y a pas de liste partagée (placesResult vaut undefined) : on garde
+  // la vue Écoute pour ce dernier affichage.
+  if (isDesktop || !placesResult) return <ListenView />
+  return <PhonePlacesPage placesResult={placesResult} />
 }
 
 // L'écran des lieux du téléphone. Ne reçoit rien ; renvoie l'en-tête (logo
-// en onde et carte du monde en pixels, décoratifs, ELS-78), puis la liste
-// des lieux, ou l'état du chargement ou de l'erreur. La liste n'est lue
-// qu'ici : sur ordinateur, la coquille la lit déjà.
-function PhonePlacesPage() {
-  const { status, data: places, error, retry } = useApiData(getPlaces)
+// en onde et carte du monde en pixels, décoratifs, ELS-78) avec le lien
+// vers les thèmes, puis la liste des lieux, ou l'état du chargement ou de
+// l'erreur. Reçoit placesResult : la lecture de la liste des lieux
+// ({ status, data, error, retry }, useApiData), faite par la coquille.
+// Exporté pour la coquille du téléphone (PhoneShell.jsx).
+export function PhonePlacesPage({ placesResult }) {
+  const { status, data: places, error, retry } = placesResult
 
   return (
     <div className="places-layout">
@@ -57,6 +74,11 @@ function PhonePlacesPage() {
         </h1>
         <WorldMap className="world-map--hero" />
         <p className="lead">Écoutez ce qui passe ailleurs, maintenant. Sans compte.</p>
+        {/* L'accès aux thèmes, qui avaient un onglet avant le tiroir. */}
+        <Link className="places-layout__themes" to="/themes">
+          <Icon name="music" size={18} />
+          Écouter par thème
+        </Link>
       </header>
       <section className="section" aria-labelledby="places-title">
         <h2 id="places-title">Lieux en direct</h2>

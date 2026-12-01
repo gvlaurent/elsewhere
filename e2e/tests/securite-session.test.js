@@ -38,7 +38,8 @@ test('après la déconnexion, l’ancien cookie ne donne plus accès (401)', asy
 
   await page.goto('/compte');
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
-  await expect(page).toHaveURL(/\/connexion$/);
+  // Comme sur ordinateur, retour à l'écoute (ELS-110).
+  await expect(page).toHaveURL(/\/lieux$/);
 
   // Un attaquant qui aurait copié le cookie avant la déconnexion le renvoie
   // depuis un autre client : la session a été supprimée en base.

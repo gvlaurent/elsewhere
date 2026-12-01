@@ -2,6 +2,10 @@
 // thèmes, chacun avec son nombre de radios ; un thème vide reste visible,
 // sa page dira honnêtement qu'il n'a pas de radio. On affiche le nombre de
 // radios du thème, sans prétendre qu'elles le jouent en ce moment.
+//
+// Depuis ELS-110, le téléphone n'a plus de barre d'onglets : on arrive ici
+// par « Écouter par thème » de la liste des lieux, et « ← Lieux » y
+// ramène. La recherche et les thèmes flottants viendront avec ELS-112.
 import { Link } from 'react-router'
 import { getThemes } from '../api/themes-api.js'
 import { useApiData } from '../hooks/use-api-data.js'
@@ -14,6 +18,10 @@ export function ThemesPage() {
 
   return (
     <>
+      <Link className="back-link back-link--anchor" to="/lieux">
+        <Icon name="back" />
+        Lieux
+      </Link>
       <header className="screen-header">
         <h1>Thèmes</h1>
         <p className="lead">Une liste fermée, choisie par les curateurs. Les radios de plusieurs lieux s'y mélangent.</p>

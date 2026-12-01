@@ -18,20 +18,23 @@ test('un thème montre ses stations, et « Radio suivante » ne quitte jamais le
   await expect(stations.nth(1)).toContainText('Lisboa Jazz');
 
   await page.getByRole('button', { name: 'Écouter Lagos Jazz Club' }).click();
-  await page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('link').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Lagos Jazz Club' })).toBeVisible();
-  // Le retour du lecteur mène au thème d'où l'on vient.
-  await expect(page.getByRole('link', { name: 'Jazz' })).toBeVisible();
+  // Le lecteur : la vue Écoute du tiroir à mi-hauteur (ELS-110). Derrière,
+  // la page du thème reste là.
+  const drawer = page.getByRole('region', { name: 'Passeport' });
+  await drawer.getByRole('region', { name: 'Mini-lecteur' }).getByRole('button', { name: /^Ouvrir l’écoute/ }).click();
+  const listening = drawer.getByRole('region', { name: 'En écoute' });
+  await expect(listening.getByText('Lagos Jazz Club', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Jazz' })).toBeVisible();
 
-  const next = page.getByRole('button', { name: 'Radio suivante' });
+  const next = listening.getByRole('button', { name: 'Radio suivante' });
   await next.click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Lisboa Jazz' })).toBeVisible();
-  await expect(page.getByText('Miles Davis – So What')).toBeVisible();
+  await expect(listening.getByText('Lisboa Jazz', { exact: true })).toBeVisible();
+  await expect(listening.getByText('Miles Davis – So What')).toBeVisible();
 
   // Après la dernière station du thème, on revient à la première : jamais
   // une station d'un autre thème ou d'un autre lieu (Eko Highlife, Fado…).
   await next.click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Lagos Jazz Club' })).toBeVisible();
+  await expect(listening.getByText('Lagos Jazz Club', { exact: true })).toBeVisible();
 
   const sources = await page.evaluate(() => window.__e2eAudio.sources);
   expect(sources).toEqual([

@@ -25,6 +25,10 @@ const NIGERIA = {
   ],
 }
 
+// Sur téléphone, la vue est dans le tiroir en plein écran (ELS-110) :
+// on y cherche les messages (derrière, la liste des lieux a les siens).
+const drawer = () => screen.getByRole('region', { name: 'Passeport' })
+
 describe("Écran d'un pays du passeport", () => {
   it('montre les moments du pays, du plus récent au plus ancien, avec titre ou « Titre non transmis par la radio »', async () => {
     stubApi({ ...CONNECTED, 'GET /passport/NG': { status: 200, body: NIGERIA } })
@@ -109,7 +113,7 @@ describe("Écran d'un pays du passeport", () => {
     await user.click(await screen.findByRole('button', { name: 'Supprimer le moment Cool FM' }))
     await user.click(screen.getByRole('button', { name: 'Oui, supprimer' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur interne du serveur')
+    expect(await within(drawer()).findByRole('alert')).toHaveTextContent('Erreur interne du serveur')
     expect(screen.getByText('Cool FM')).toBeInTheDocument()
   })
 
@@ -148,7 +152,7 @@ describe("Écran d'un pays du passeport", () => {
 
     expect(await screen.findByText(/Connectez-vous pour retrouver vos moments/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/connexion')
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(drawer()).queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('session expirée pendant une suppression (401) : le même message de connexion, et plus aucun moment affiché', async () => {
@@ -166,6 +170,6 @@ describe("Écran d'un pays du passeport", () => {
     expect(await screen.findByText(/Connectez-vous pour retrouver vos moments/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription')
     expect(screen.queryByText('Cool FM')).not.toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(drawer()).queryByRole('alert')).not.toBeInTheDocument()
   })
 })

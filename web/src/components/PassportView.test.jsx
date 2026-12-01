@@ -290,12 +290,12 @@ describe('Vue Passeport (ordinateur) : clé du tampon du visiteur', () => {
 })
 
 describe('Vue Passeport : le téléphone ne change pas', () => {
-  it('sur téléphone, /passeport garde l’écran actuel, sans tampons', async () => {
+  it('sur téléphone, /passeport ouvre la même vue Passeport, dans le tiroir en plein écran (ELS-110)', async () => {
     stubMedia({ desktop: false })
     stubApi(MEMBER_API())
     renderApp('/passeport')
-    expect(await screen.findByRole('list', { name: 'Pays de mon passeport' })).toBeInTheDocument()
-    expect(screen.getByText('Privé : vous seul le voyez.')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: /^Cette semaine/ })).not.toBeInTheDocument()
+    const drawer = await screen.findByRole('region', { name: 'Passeport' })
+    expect(drawer).toHaveClass('drawer--full')
+    expect(await within(drawer).findByRole('region', { name: /^Cette semaine/ })).toBeInTheDocument()
   })
 })

@@ -1,65 +1,61 @@
-// Tests de la mise en page commune : la barre d'onglets suit l'état
-// « qui est connecté », lu par GET /api/auth/me au chargement. ELS-79 :
-// une seule navigation pour le téléphone et l'ordinateur (la même barre
-// d'onglets, qui devient un menu latéral par le CSS), lue avant le contenu.
+// Tests de la mise en page commune, sur téléphone : depuis le tiroir
+// (ELS-110), plus de barre d'onglets ; la page de l'adresse, puis le
+// tiroir du passeport, dans cet ordre de lecture. Le lien d'évitement mène
+// au contenu. Le tiroir lui-même est testé dans PassportDrawer.test.jsx.
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { MEMBER, callsTo, renderApp, stubApi } from '../test-utils.jsx'
 
-describe('Mise en page commune', () => {
-  it("demande qui est connecté au chargement, et l'onglet Compte mène à la connexion si personne", async () => {
+describe('Mise en page commune (téléphone)', () => {
+  it('demande une fois qui est connecté, et le bouton rond mène à la connexion si personne', async () => {
     const fetchMock = stubApi()
+    const user = userEvent.setup()
     renderApp('/lieux')
 
     expect(await screen.findByRole('heading', { name: 'Elsewhere' })).toBeInTheDocument()
     expect(callsTo(fetchMock, 'GET', '/auth/me')).toHaveLength(1)
-    const tabs = screen.getByRole('navigation', { name: 'Navigation principale' })
-    expect(within(tabs).getByRole('link', { name: 'Lieux' })).toHaveAttribute('aria-current', 'page')
-    expect(within(tabs).getByRole('link', { name: 'Compte' })).toHaveAttribute('href', '/connexion')
+    // Le bouton rond est dans l'en-tête du tiroir ouvert.
+    await user.click(screen.getByRole('button', { name: 'Ouvrir l’écoute' }))
+    const drawer = screen.getByRole('region', { name: 'Passeport' })
+    expect(within(drawer).getByRole('link', { name: 'Me connecter' })).toHaveAttribute('href', '/connexion')
   })
 
-  it("l'onglet Compte mène au compte quand le membre est connecté", async () => {
+  it('le bouton rond mène au compte quand le membre est connecté', async () => {
     stubApi({ 'GET /auth/me': { status: 200, body: { user: MEMBER } } })
-    renderApp('/lieux')
+    renderApp('/passeport')
 
-    const tabs = await screen.findByRole('navigation', { name: 'Navigation principale' })
-    expect(await within(tabs).findByRole('link', { name: 'Compte' })).toHaveAttribute('href', '/compte')
+    const drawer = await screen.findByRole('region', { name: 'Passeport' })
+    expect(await within(drawer).findByRole('link', { name: 'Mon compte' })).toHaveAttribute('href', '/compte')
   })
 
-  it("renvoie vers la connexion qui ouvre la page du compte sans être connecté", async () => {
+  it('sans être connecté, /compte ouvre la vue Connexion', async () => {
     stubApi()
     renderApp('/compte')
 
-    expect(await screen.findByRole('heading', { name: 'Se connecter' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fais tamponner ton passeport' })).toBeInTheDocument()
   })
 
-  it('montre une page claire pour une adresse inconnue', async () => {
+  it('montre une page claire pour une adresse inconnue, tiroir replié', async () => {
     stubApi()
     renderApp('/nulle-part')
 
     expect(await screen.findByRole('heading', { name: 'Page introuvable' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ouvrir l’écoute' })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('sur téléphone, une seule navigation, un seul jeu de liens, lue avant le contenu (ELS-79)', async () => {
+  it('plus de barre d’onglets : aucune navigation principale, la page puis le tiroir dans l’ordre de lecture', async () => {
     stubApi()
     renderApp('/themes')
 
     await screen.findByRole('heading', { name: 'Thèmes' })
-    // Une seule navigation lue par un lecteur d'écran.
-    const navigations = screen.getAllByRole('navigation')
-    expect(navigations).toHaveLength(1)
-    const links = within(navigations[0]).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['Lieux', 'Thèmes', 'Passeport', 'Compte'])
-    // L'entrée courante est annoncée « page actuelle », et elle seule.
-    expect(links.filter((link) => link.getAttribute('aria-current') === 'page')).toEqual([links[1]])
-
-    // Ordre de lecture : menu, puis contenu.
+    expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).not.toBeInTheDocument()
     const main = screen.getByRole('main')
-    expect(navigations[0].compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const drawer = screen.getByRole('region', { name: 'Passeport' })
+    expect(main.compareDocumentPosition(drawer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it("le lien d'évitement mène le focus au contenu, sans passer par le menu (ELS-79)", async () => {
+  it("le lien d'évitement mène le focus au contenu", async () => {
     stubApi()
     const user = userEvent.setup()
     renderApp('/themes')

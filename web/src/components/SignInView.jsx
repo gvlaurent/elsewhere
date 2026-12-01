@@ -30,6 +30,7 @@ import { useEffect, useRef } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { returnPathAfterSignIn } from '../passport/return-to.js'
+import { readPendingMoment } from '../player/pending-moment.js'
 import { Icon } from './Icon.jsx'
 import { LoginForm } from './LoginForm.jsx'
 import { PendingMomentNote } from './PendingMomentNote.jsx'
@@ -64,7 +65,15 @@ export function SignInView({ tab }) {
   if (isLoading) return <p role="status">Chargement…</p>
   // replace : la connexion ne reste pas dans l'historique, le bouton retour
   // ne ramène pas à un formulaire devenu inutile.
-  if (user) return <Navigate to={returnPathAfterSignIn(from)} replace />
+  // Un moment attend d'être tamponné (ADR-0011) : sur téléphone, le retour
+  // ouvre le tiroir à mi-hauteur (state.drawer, ELS-110), sur la vue
+  // Écoute qui en affiche la confirmation. L'ordinateur ignore cet état.
+  // Lu ici, pendant l'affichage : le moment n'est envoyé qu'après, par
+  // KeepMomentProvider.
+  if (user) {
+    const state = readPendingMoment() ? { drawer: 'half' } : null
+    return <Navigate to={returnPathAfterSignIn(from)} replace state={state} />
+  }
 
   const isLogin = tab === 'login'
 

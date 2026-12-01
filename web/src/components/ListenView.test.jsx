@@ -3,8 +3,9 @@
 // d'ELS-86 (ADR-0021) : ville, heure locale, radio, titre (jamais de faux
 // titre), commandes, état annoncé, « Garder ce moment » et problèmes du
 // flux. Aucun lien ne mène à /lecteur ni à /lieux/:id, et ces deux
-// adresses ramènent à /lieux, vue Écoute. Sur téléphone, rien ne change
-// (voir aussi MiniPlayer.test.jsx et PlayerPage.test.jsx, inchangés).
+// adresses ramènent à /lieux, vue Écoute. Sur téléphone, la même vue
+// s'affiche dans le tiroir (ELS-110, voir PassportDrawer.test.jsx et
+// PhonePlayer.test.jsx).
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -339,19 +340,26 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
     await vi.waitFor(() => expect(lagosPoint()).toHaveAttribute('aria-pressed', 'true'))
   })
 
-  it('sur téléphone, /lecteur et /lieux/:id gardent leur écran', async () => {
+  it('sur téléphone, /lecteur ouvre la vue Écoute dans le tiroir à mi-hauteur (ELS-110), et /lieux/:id garde son écran', async () => {
     stubMedia({ desktop: false })
     stubApi(API)
     renderApp('/lecteur')
-    expect(await screen.findByRole('heading', { name: 'Lecteur' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'En écoute' })).not.toBeInTheDocument()
+    const drawer = await screen.findByRole('region', { name: 'Passeport' })
+    expect(await within(drawer).findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
+    expect(drawer).toHaveClass('drawer--half')
+    cleanup()
+
+    stubMedia({ desktop: false })
+    stubApi(API)
+    renderApp('/lieux/2')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lagos' })).toBeInTheDocument()
   })
 })
 
-describe('Vue Écoute : prête pour un autre conteneur (tiroir d’ELS-110)', () => {
+describe('Vue Écoute : hors de la colonne (comme dans le tiroir d’ELS-110)', () => {
   it('s’affiche hors de la colonne passeport, avec « Garder ce moment » fourni par KeepMomentProvider', async () => {
     stubApi(API)
-    // Pas de colonne ni d'Outlet : un conteneur quelconque, comme le futur
+    // Pas de colonne ni d'Outlet : un conteneur quelconque, comme le
     // tiroir du téléphone.
     render(
       <MemoryRouter>

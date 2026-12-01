@@ -13,12 +13,20 @@
 import { test, expect, registerMember, keepMomentViaApi } from '../support/fixtures.js';
 
 test('sans compte, le passeport et « Mes moments » ne montrent rien de privé, et l’API répond 401', async ({ page }) => {
-  for (const path of ['/passeport', '/passeport/NG', '/moments']) {
+  // Sur téléphone, ces vues s'ouvrent dans le tiroir en plein écran
+  // (ELS-110) : c'est là qu'on regarde.
+  // La vue Passeport d'un visiteur est la même que sur ordinateur : la
+  // semaine vide et l'invitation à créer son passeport, sans rien de privé.
+  const drawer = page.getByRole('region', { name: 'Passeport' });
+  await page.goto('/passeport');
+  await expect(drawer.getByRole('link', { name: 'Crée ton passeport pour les garder' })).toBeVisible();
+  await expect(drawer.getByRole('list', { name: 'Pays de mon passeport' })).toHaveCount(0);
+  for (const path of ['/passeport/NG', '/moments']) {
     await page.goto(path);
-    await expect(page.getByText('Votre passeport est privé.')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Se connecter' })).toBeVisible();
+    await expect(drawer.getByText('Votre passeport est privé.')).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'Se connecter' })).toBeVisible();
     // Aucune liste de pays ni de moments n'est affichée.
-    await expect(page.getByRole('list')).toHaveCount(1); // seulement les onglets
+    await expect(drawer.getByRole('list')).toHaveCount(0);
   }
 
   for (const path of ['/api/passport', '/api/passport/NG', '/api/moments']) {
@@ -41,12 +49,14 @@ test('un membre B ne voit jamais le passeport ni les moments d’un membre A, ni
   await registerMember(pageB.request, 'membre-b');
 
   await test.step('à l’écran, B ne voit rien de A', async () => {
+    // Les vues du passeport, dans le tiroir en plein écran (ELS-110).
+    const drawerB = pageB.getByRole('region', { name: 'Passeport' });
     await pageB.goto('/passeport');
-    await expect(pageB.getByText('Votre passeport est encore vide.')).toBeVisible();
+    await expect(drawerB.getByText('Ton passeport est encore vide.')).toBeVisible();
     await pageB.goto('/passeport/NG');
-    await expect(pageB.getByRole('heading', { level: 1, name: 'Pays absent de votre passeport' })).toBeVisible();
+    await expect(drawerB.getByRole('heading', { level: 1, name: 'Pays absent de votre passeport' })).toBeVisible();
     await pageB.goto('/moments');
-    await expect(pageB.getByText('Aucun moment gardé pour l’instant.')).toBeVisible();
+    await expect(drawerB.getByText('Ton passeport est vierge. Tamponne un moment depuis la vue Écoute.')).toBeVisible();
     await expect(pageB.getByText('Lagos Groove')).toHaveCount(0);
   });
 

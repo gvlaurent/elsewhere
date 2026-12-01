@@ -1,5 +1,9 @@
-// Tests de l'écran d'inscription (ELS-21) et de son consentement (ELS-18, C2).
-import { screen } from '@testing-library/react'
+// Tests de l'inscription sur téléphone (ELS-21) et de son consentement
+// (ELS-18, C2). Depuis le tiroir (ELS-110), /inscription ouvre la vue
+// Connexion de la refonte Atlas (SignInView.jsx), onglet « Créer mon
+// passeport », en plein écran : la même que dans la colonne de
+// l'ordinateur. Les autres cas sont dans SignInView.test.jsx.
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { MEMBER, callsTo, renderApp, stubApi, stubApiWithPendingMe } from '../test-utils.jsx'
@@ -11,27 +15,32 @@ async function fillForm(user, { consent = true } = {}) {
   if (consent) await user.click(screen.getByRole('checkbox'))
 }
 
-describe("Écran d'inscription", () => {
+// Le titre de la vue Connexion, et le tiroir qui la porte.
+const title = () => screen.findByRole('heading', { level: 1, name: 'Fais tamponner ton passeport' })
+const drawer = () => screen.getByRole('region', { name: 'Passeport' })
+
+describe('Téléphone : l’inscription dans le tiroir', () => {
   it("montre les champs avec leur étiquette, l'aide du mot de passe et une case non cochée", async () => {
     stubApi()
     renderApp('/inscription')
 
-    expect(await screen.findByRole('heading', { name: 'Créer un compte' })).toBeInTheDocument()
+    expect(drawer()).toContainElement(await title())
     expect(screen.getByLabelText('E-mail')).toHaveAttribute('type', 'email')
     const password = screen.getByLabelText('Mot de passe')
     expect(password).toHaveAttribute('type', 'password')
     expect(password).toHaveAccessibleDescription(/12 caractères au moins/)
-    const consent = screen.getByRole('checkbox', { name: /J'accepte qu'Elsewhere conserve mon e-mail/ })
+    const consent = screen.getByRole('checkbox', { name: 'J’accepte qu’Elsewhere conserve mes moments.' })
     expect(consent).not.toBeChecked()
-    expect(screen.getByRole('link', { name: "J'ai déjà un compte" })).toHaveAttribute('href', '/connexion')
+    expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/connexion')
   })
 
   it("dit clairement ce qui est gardé, sans rien promettre de plus, et ne demande rien sur l'origine", async () => {
     stubApi()
     renderApp('/inscription')
 
-    await screen.findByRole('heading', { name: 'Créer un compte' })
-    const consentText = screen.getByRole('checkbox').labels[0].textContent
+    await title()
+    // Le texte complet de l'accord, relié à la case (« Ce qu’on garde »).
+    const consentText = document.getElementById('consent-details').textContent
     expect(consentText).toMatch(/mon e-mail/)
     expect(consentText).toMatch(/la date de cet accord/)
     expect(consentText).toMatch(/moments et les listes/)
@@ -46,32 +55,31 @@ describe("Écran d'inscription", () => {
     const fetchMock = stubApi()
     const user = userEvent.setup()
     renderApp('/inscription')
-    await screen.findByRole('heading', { name: 'Créer un compte' })
+    await title()
 
     await fillForm(user, { consent: false })
-    await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
+    await user.click(screen.getByRole('button', { name: 'Créer mon passeport' }))
 
     expect(callsTo(fetchMock, 'POST', '/auth/register')).toHaveLength(0)
     const consent = screen.getByRole('checkbox')
     expect(consent).toHaveAttribute('aria-invalid', 'true')
-    expect(consent).toHaveAccessibleDescription(/Cochez la case/)
+    expect(consent).toHaveAccessibleDescription(/Coche la case/)
     expect(consent).toHaveFocus()
-    expect(screen.getByRole('alert')).toHaveTextContent(/corrigez le ou les champs signalés/i)
+    expect(within(drawer()).getByRole('alert')).toHaveTextContent(/corrige le ou les champs signalés/i)
   })
 
-  it('envoie e-mail, mot de passe et consentement, puis montre le compte connecté', async () => {
+  it('envoie e-mail, mot de passe et consentement, puis replie le tiroir sur l’écoute, connecté', async () => {
     const fetchMock = stubApi({ 'POST /auth/register': { status: 201, body: { user: MEMBER } } })
     const user = userEvent.setup()
     renderApp('/inscription')
-    await screen.findByRole('heading', { name: 'Créer un compte' })
+    await title()
 
     await fillForm(user)
-    await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
+    await user.click(screen.getByRole('button', { name: 'Créer mon passeport' }))
 
     const [[, options]] = callsTo(fetchMock, 'POST', '/auth/register')
     expect(JSON.parse(options.body)).toEqual({ email: MEMBER.email, password: 'un-long-mot-de-passe', consent: true })
-    expect(await screen.findByRole('heading', { name: 'Mon compte' })).toBeInTheDocument()
-    expect(screen.getByText(MEMBER.email)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Ouvrir l’écoute' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it("affiche chaque erreur 400 de l'API sous son champ", async () => {
@@ -88,10 +96,10 @@ describe("Écran d'inscription", () => {
     })
     const user = userEvent.setup()
     renderApp('/inscription')
-    await screen.findByRole('heading', { name: 'Créer un compte' })
+    await title()
 
     await fillForm(user)
-    await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
+    await user.click(screen.getByRole('button', { name: 'Créer mon passeport' }))
 
     const password = screen.getByLabelText('Mot de passe')
     expect(await screen.findByText('Trop petit : 12 caractères au minimum')).toBeInTheDocument()
@@ -109,10 +117,10 @@ describe("Écran d'inscription", () => {
     })
     const user = userEvent.setup()
     renderApp('/inscription')
-    await screen.findByRole('heading', { name: 'Créer un compte' })
+    await title()
 
     await fillForm(user)
-    await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
+    await user.click(screen.getByRole('button', { name: 'Créer mon passeport' }))
 
     const email = await screen.findByLabelText('E-mail')
     expect(await screen.findByText('Un compte existe déjà avec cet e-mail')).toBeInTheDocument()
@@ -126,38 +134,38 @@ describe("Écran d'inscription", () => {
     })
     const user = userEvent.setup()
     renderApp('/inscription')
-    await screen.findByRole('heading', { name: 'Créer un compte' })
+    await title()
 
     await fillForm(user)
-    await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
+    await user.click(screen.getByRole('button', { name: 'Créer mon passeport' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur interne du serveur')
+    expect(await within(drawer()).findByRole('alert')).toHaveTextContent('Erreur interne du serveur')
   })
 
   it("n'affiche pas le formulaire tant que l'API n'a pas dit qui est connecté", async () => {
     const { answerMe } = stubApiWithPendingMe()
     renderApp('/inscription')
 
-    expect(screen.getByRole('status')).toHaveTextContent('Chargement…')
-    expect(screen.queryByRole('heading', { name: 'Créer un compte' })).not.toBeInTheDocument()
+    expect(within(drawer()).getByText('Chargement…')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Fais tamponner ton passeport' })).not.toBeInTheDocument()
 
     answerMe({ status: 200, body: { user: MEMBER } })
 
-    expect(await screen.findByRole('heading', { name: 'Mon compte' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Ouvrir l’écoute' })).toBeInTheDocument()
   })
 
   it("retire l'erreur de la case dès qu'elle est cochée", async () => {
     stubApi()
     const user = userEvent.setup()
     renderApp('/inscription')
-    await screen.findByRole('heading', { name: 'Créer un compte' })
+    await title()
 
     await fillForm(user, { consent: false })
-    await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
+    await user.click(screen.getByRole('button', { name: 'Créer mon passeport' }))
     await user.click(screen.getByRole('checkbox'))
 
-    expect(screen.queryByText(/Cochez la case/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Coche la case/)).not.toBeInTheDocument()
     expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-invalid')
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(drawer()).queryByRole('alert')).not.toBeInTheDocument()
   })
 })

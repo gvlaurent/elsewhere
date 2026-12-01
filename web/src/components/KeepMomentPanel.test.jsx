@@ -1,6 +1,9 @@
 // Tests de « Garder ce moment » (ELS-26, F5) sur l'application entière,
 // avec une fausse API et un faux son. Preuve du ticket : le parcours sans
 // compte → inscription → moment conservé, sans rien ressaisir.
+// Sur téléphone, depuis le tiroir (ELS-110), l'action est « Tamponner ce
+// moment » de la vue Écoute, dans le tiroir à mi-hauteur : les mêmes mots
+// et le même composant que dans la colonne de l'ordinateur.
 import { cleanup, render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -31,8 +34,10 @@ function keptMoment(stationId) {
   return { status: 201, body: { moment: { id: 1, stationId, trackTitle: null } } }
 }
 
-// Routes d'un thème Highlife dont la radio transmet un titre.
+// Routes d'un thème Highlife dont la radio transmet un titre. Les moments
+// du membre (tampons de la semaine sous la vue Écoute, ELS-116) : aucun.
 const HIGHLIFE_ROUTES = {
+  'GET /moments': { status: 200, body: { moments: [] } },
   'GET /themes/highlife/stations': { status: 200, body: HIGHLIFE },
   'GET /stations/9/now-playing': {
     status: 200,
@@ -40,14 +45,23 @@ const HIGHLIFE_ROUTES = {
   },
 }
 
-// Lance Joy FM depuis le thème Highlife, attend son titre, puis ouvre
-// l'écran Lecteur. Reçoit l'utilisateur simulé (userEvent).
+// Le tiroir du passeport (ELS-110).
+const drawer = () => screen.getByRole('region', { name: 'Passeport' })
+
+// Ouvre la vue Écoute du tiroir à mi-hauteur, par le mini-lecteur replié.
+async function openListening(user) {
+  const mini = within(drawer()).getByRole('region', { name: 'Mini-lecteur' })
+  await user.click(within(mini).getByRole('button', { name: /Ouvrir l’écoute/ }))
+  return within(drawer()).findByRole('region', { name: 'En écoute' })
+}
+
+// Lance Joy FM depuis le thème Highlife, ouvre la vue Écoute du tiroir,
+// puis attend son titre. Reçoit l'utilisateur simulé (userEvent).
 async function listenToJoyFm(user) {
   await user.click(await screen.findByRole('button', { name: 'Écouter Joy FM' }))
   fireEvent(theAudio(), new Event('playing'))
-  await screen.findByText(IRON_BOY)
-  await user.click(screen.getByRole('link', { name: /Joy FM/ }))
-  await screen.findByRole('heading', { level: 1, name: 'Joy FM' })
+  const listening = await openListening(user)
+  await within(listening).findByText(IRON_BOY)
 }
 
 // Corps JSON envoyé au premier POST /api/moments.
@@ -67,13 +81,13 @@ describe('Garder ce moment', () => {
     renderApp('/themes/highlife')
     await listenToJoyFm(user)
 
-    await user.click(screen.getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(screen.getByRole('button', { name: 'Tamponner ce moment' }))
 
-    const confirmation = await screen.findByText('Moment gardé : Joy FM, Accra.')
+    const confirmation = await screen.findByText('Moment tamponné : Joy FM, Accra.')
     expect(confirmation).toHaveAttribute('role', 'status')
-    // Sur le téléphone, la confirmation reste dessinée (ELS-100 ne la cache
-    // que dans la vue Écoute, où le bouton dit déjà « Moment tamponné »).
-    expect(confirmation).not.toHaveClass('visually-hidden')
+    // Le bouton dit déjà « Moment tamponné » : la confirmation est lue par
+    // le lecteur d'écran, sans être dessinée en double (ELS-100).
+    expect(screen.getByRole('button', { name: 'Moment tamponné' })).toBeInTheDocument()
     expect(sentMoment(fetchMock)).toEqual({ stationId: 9, themeSlug: 'highlife', seenTitle: IRON_BOY })
   })
 
@@ -88,11 +102,11 @@ describe('Garder ce moment', () => {
     const user = userEvent.setup()
     renderApp('/lieux/3')
     await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
-    await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
+    await openListening(user)
 
-    await user.click(await screen.findByRole('button', { name: 'Garder ce moment' }))
+    await user.click(within(drawer()).getByRole('button', { name: 'Tamponner ce moment' }))
 
-    expect(await screen.findByText('Moment gardé : Radio Teranga, Dakar.')).toBeInTheDocument()
+    expect(await screen.findByText('Moment tamponné : Radio Teranga, Dakar.')).toBeInTheDocument()
     expect(sentMoment(fetchMock)).toEqual({ stationId: 1, themeSlug: null, seenTitle: null })
   })
 
@@ -108,9 +122,9 @@ describe('Garder ce moment', () => {
     await listenToJoyFm(user)
 
     // 1. Sans compte : rien n'est envoyé, le moment attend, le compte est proposé.
-    await user.click(screen.getByRole('button', { name: 'Garder ce moment' }))
-    const proposal = screen.getByRole('region', { name: 'Créez un compte pour garder ce moment' })
-    expect(within(proposal).getByText(/Joy FM, Accra vous attend/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tamponner ce moment' }))
+    const proposal = screen.getByRole('region', { name: 'Crée ton passeport pour tamponner ce moment' })
+    expect(within(proposal).getByText(/Joy FM, Accra t’attend/)).toBeInTheDocument()
     expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(0)
     expect(JSON.parse(sessionStorage.getItem('elsewhere.pendingMoment'))).toMatchObject({
       stationId: 9,
@@ -119,22 +133,24 @@ describe('Garder ce moment', () => {
     })
 
     // 2. L'inscription rappelle le moment ; le consentement n'est pas pré-coché.
-    await user.click(within(proposal).getByRole('link', { name: 'Créer un compte' }))
-    expect(await screen.findByRole('heading', { name: 'Créer un compte' })).toBeInTheDocument()
-    expect(screen.getByText(/Votre moment vous attend : Joy FM, Accra/)).toBeInTheDocument()
+    await user.click(within(proposal).getByRole('link', { name: 'Crée ton passeport' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fais tamponner ton passeport' })).toBeInTheDocument()
+    expect(screen.getByText(/Ton moment t’attend : Joy FM, Accra/)).toBeInTheDocument()
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     await user.type(screen.getByLabelText('E-mail'), MEMBER.email)
     await user.type(screen.getByLabelText('Mot de passe'), 'un-long-mot-de-passe')
     await user.click(screen.getByRole('checkbox'))
-    await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
+    await user.click(within(drawer()).getByRole('button', { name: 'Créer mon passeport' }))
 
-    // 3. Retour au lecteur : le moment part tout seul, une seule fois, puis
-    // il est effacé du navigateur et l'écran le confirme.
-    expect(await screen.findByText('Moment gardé : Joy FM, Accra.')).toHaveAttribute('role', 'status')
+    // 3. Retour à l'écoute, tiroir à mi-hauteur : le moment part tout seul,
+    // une seule fois, puis il est effacé du navigateur et la vue le
+    // confirme.
+    expect(await screen.findByText('Moment tamponné : Joy FM, Accra.')).toHaveAttribute('role', 'status')
     expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(1)
     expect(sentMoment(fetchMock)).toEqual({ stationId: 9, themeSlug: 'highlife', seenTitle: IRON_BOY })
     expect(sessionStorage.getItem('elsewhere.pendingMoment')).toBeNull()
-    expect(screen.getByRole('heading', { level: 1, name: 'Joy FM' })).toBeInTheDocument()
+    expect(drawer()).toHaveClass('drawer--half')
+    expect(within(drawer()).getByRole('heading', { level: 2, name: 'Accra' })).toBeInTheDocument()
   })
 
   it('sans compte → connexion → moment conservé', async () => {
@@ -148,18 +164,19 @@ describe('Garder ce moment', () => {
     renderApp('/themes/highlife')
     await listenToJoyFm(user)
 
-    await user.click(screen.getByRole('button', { name: 'Garder ce moment' }))
-    await user.click(screen.getByRole('link', { name: 'J’ai déjà un compte' }))
-    expect(await screen.findByText(/Votre moment vous attend : Joy FM, Accra/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tamponner ce moment' }))
+    const proposal = screen.getByRole('region', { name: 'Crée ton passeport pour tamponner ce moment' })
+    await user.click(within(proposal).getByRole('link', { name: 'Se connecter' }))
+    expect(await screen.findByText(/Ton moment t’attend : Joy FM, Accra/)).toBeInTheDocument()
     await user.type(screen.getByLabelText('E-mail'), MEMBER.email)
     await user.type(screen.getByLabelText('Mot de passe'), 'un-long-mot-de-passe')
-    await user.click(screen.getByRole('button', { name: 'Se connecter' }))
+    await user.click(within(drawer()).getByRole('button', { name: 'Se connecter' }))
 
-    expect(await screen.findByText('Moment gardé : Joy FM, Accra.')).toBeInTheDocument()
+    expect(await screen.findByText('Moment tamponné : Joy FM, Accra.')).toBeInTheDocument()
     expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(1)
   })
 
-  it('un moment en attente est envoyé à l’ouverture du lecteur, même après un rechargement', async () => {
+  it('un moment en attente est envoyé à l’ouverture de /lecteur (l’Écoute à mi-hauteur), même après un rechargement', async () => {
     sessionStorage.setItem(
       'elsewhere.pendingMoment',
       JSON.stringify({ stationId: 9, stationName: 'Joy FM', placeName: 'Accra', themeSlug: 'highlife', seenTitle: null }),
@@ -170,8 +187,8 @@ describe('Garder ce moment', () => {
     })
     renderApp('/lecteur')
 
-    expect(await screen.findByText('Moment gardé : Joy FM, Accra.')).toBeInTheDocument()
-    expect(screen.getByText(/Aucune radio en cours/)).toBeInTheDocument()
+    expect(await screen.findByText('Moment tamponné : Joy FM, Accra.')).toBeInTheDocument()
+    expect(within(drawer()).getByText(/pour l’écouter/)).toBeInTheDocument()
     expect(sentMoment(fetchMock)).toEqual({ stationId: 9, themeSlug: 'highlife', seenTitle: null })
   })
 
@@ -186,12 +203,12 @@ describe('Garder ce moment', () => {
     renderApp('/themes/highlife')
     await listenToJoyFm(user)
 
-    await user.click(screen.getByRole('button', { name: 'Garder ce moment' }))
-    const alert = await screen.findByRole('alert')
+    await user.click(screen.getByRole('button', { name: 'Tamponner ce moment' }))
+    const alert = await within(drawer()).findByRole('alert')
     expect(alert).toHaveTextContent('Le moment n’a pas pu être gardé : Service indisponible')
 
     await user.click(within(alert).getByRole('button', { name: 'Réessayer' }))
-    await screen.findByRole('alert')
+    await within(drawer()).findByRole('alert')
     expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(2)
   })
 
@@ -206,9 +223,9 @@ describe('Garder ce moment', () => {
     renderApp('/themes/highlife')
     await listenToJoyFm(user)
 
-    await user.click(screen.getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(screen.getByRole('button', { name: 'Tamponner ce moment' }))
 
-    expect(await screen.findByRole('region', { name: 'Créez un compte pour garder ce moment' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Crée ton passeport pour tamponner ce moment' })).toBeInTheDocument()
     expect(sessionStorage.getItem('elsewhere.pendingMoment')).not.toBeNull()
   })
 })
