@@ -46,14 +46,15 @@
 // Layout.jsx, au-dessus des versions ordinateur et téléphone. Passer de
 // l'une à l'autre ne recrée jamais l'élément audio.
 //
-// Le passeport fermé (ELS-101) : à l'ouverture par « / », EntryRoute
-// renvoie ici avec state.closedPassport, et la colonne montre la couverture
-// (ClosedPassport.jsx) au lieu de la vue. La carte est déjà là. La coquille
-// garde « la couverture est ouverte » et la ferme dès qu'une radio joue,
-// quel que soit le geste (bouton de la couverture, ville de la carte,
-// recherche) : la colonne passe alors sur la vue Écoute, et le focus va à
-// son premier contrôle (le bouton lecture/pause).
-import { useEffect, useRef, useState } from 'react'
+// Le passeport fermé (ELS-101) : à l'ouverture par « / », Layout le dit
+// ouvert (isCoverOpen), et la colonne montre la couverture
+// (ClosedPassport.jsx) au lieu de la vue. La carte est déjà là, et
+// l'adresse reste « / ». La coquille ferme la couverture dès qu'une radio
+// joue, quel que soit le geste (bouton de la couverture, ville de la carte,
+// recherche) : la colonne affiche alors la vue de « / », qui renvoie vers
+// /lieux en remplaçant « / » dans l'historique (EntryRoute), puis le focus
+// va au premier contrôle de la vue Écoute (le bouton lecture/pause).
+import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
 import { useApiData } from '../hooks/use-api-data.js'
@@ -71,34 +72,41 @@ import { PassportColumn } from './PassportColumn.jsx'
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled])'
 
 // Reçoit mainRef (la référence de la zone de contenu, que le lien
-// d'évitement de Layout.jsx met au focus). Renvoie la carte et la colonne.
-export function AtlasShell({ mainRef }) {
+// d'évitement de Layout.jsx met au focus), isCoverOpen (le passeport fermé
+// est-il ouvert ?) et onCoverClose, qui le ferme : l'état vit dans Layout,
+// qui reste en place si la fenêtre change de largeur. Renvoie la carte et
+// la colonne.
+export function AtlasShell({ mainRef, isCoverOpen = false, onCoverClose = () => {} }) {
   const { status, data: places, error, retry } = useApiData(getPlaces)
-  const location = useLocation()
+  const { pathname } = useLocation()
   const player = usePlayer()
-  // Lu une seule fois, au premier affichage : Layout efface aussitôt
-  // closedPassport de l'historique, et un rechargement ne le remontre pas.
-  const [isCoverOpen, setIsCoverOpen] = useState(() => Boolean(location.state?.closedPassport))
   const wasCoverOpen = useRef(isCoverOpen)
+  // Le focus attend la vue Écoute : après la fermeture, « / » doit d'abord
+  // renvoyer vers /lieux.
+  const focusAwaited = useRef(false)
 
   // Une radio est lancée (player.station existe dès le play() du clic) :
-  // la couverture se ferme. Ajusté pendant l'affichage (le modèle « ajuster
-  // l'état quand une donnée change » de React), sans attendre un effet.
-  if (isCoverOpen && player.station) setIsCoverOpen(false)
-
-  // Après la fermeture, le focus va au premier contrôle de la vue Écoute :
-  // le bouton cliqué a disparu, et sans cela le focus retomberait sur
-  // <body>. Pas sur le titre « En écoute » : il est masqué à l'écran, et son
-  // contour de focus ne se verrait pas. À défaut de contrôle, la zone de la
-  // vue elle-même. Dans un effet : la vue doit être affichée pour recevoir le
-  // focus.
+  // la couverture se ferme. Dans un effet : l'état appartient à Layout, et
+  // React refuse qu'on change l'état d'un parent pendant l'affichage.
   useEffect(() => {
-    if (wasCoverOpen.current && !isCoverOpen) {
+    if (isCoverOpen && player.station) onCoverClose()
+  }, [isCoverOpen, player.station, onCoverClose])
+
+  // Après la fermeture, le focus va au premier contrôle de la vue Écoute,
+  // une fois l'adresse passée à /lieux : le bouton cliqué a disparu, et
+  // sans cela le focus retomberait sur <body>. Pas sur le titre « En
+  // écoute » : il est masqué à l'écran, et son contour de focus ne se
+  // verrait pas. À défaut de contrôle, la zone de la vue elle-même. Dans un
+  // effet : la vue doit être affichée pour recevoir le focus.
+  useEffect(() => {
+    if (wasCoverOpen.current && !isCoverOpen) focusAwaited.current = true
+    wasCoverOpen.current = isCoverOpen
+    if (focusAwaited.current && !isCoverOpen && pathname === '/lieux') {
+      focusAwaited.current = false
       const view = mainRef.current
       ;(view?.querySelector(FOCUSABLE) ?? view)?.focus()
     }
-    wasCoverOpen.current = isCoverOpen
-  }, [isCoverOpen, mainRef])
+  }, [isCoverOpen, pathname, mainRef])
 
   return (
     <KeepMomentProvider>

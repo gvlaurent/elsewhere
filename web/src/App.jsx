@@ -23,10 +23,12 @@ import { PlaceBoardRoute, PlayerRoute, ThemeRoute, ThemesRoute } from './pages/d
 function App() {
   return (
     <Routes>
-      {/* « / » : l'écran d'entrée du prototype, une fois par séance, hors
-          de la mise en page commune ; sinon, les lieux (ELS-78, ADR-0015). */}
-      <Route index element={<EntryRoute />} />
       <Route element={<Layout />}>
+        {/* « / » : l'entrée (ELS-78, ADR-0015 ; ELS-101, ADR-0026 §9). Dans
+            la mise en page commune, pour garder le même lecteur après le
+            premier son : Layout montre l'antenne seule sur téléphone, et le
+            passeport fermé sur ordinateur. Sinon, renvoi vers les lieux. */}
+        <Route index element={<EntryRoute />} />
         <Route path="lieux" element={<PlacesPage />} />
         {/* Sur ordinateur, ramène à /lieux avec ce lieu choisi (ELS-86). */}
         <Route path="lieux/:id" element={<PlaceBoardRoute />} />

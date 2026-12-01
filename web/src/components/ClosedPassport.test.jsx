@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.jsx'
 import { AuthProvider } from '../auth/AuthProvider.jsx'
 import { SECOND_CLICK_HINT } from '../map/map-text.js'
-import { callsTo, MEMBER, renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
+import {
+  callsTo, MEMBER, renderApp, renderAppInBrowser, stubApi, stubAudio, stubMedia, theAudio,
+} from '../test-utils.jsx'
 
 // 1er décembre 2026, 09 h 24 à Greenwich : 18 h 24 à Séoul (le soir),
 // 10 h 24 à Lagos (pas le soir).
@@ -247,6 +249,53 @@ describe('Ordinateur : le passeport fermé à l’entrée', () => {
 
     // 0,9 × 2 villes → la seconde, Lagos ; sa seule radio.
     expect(await within(column()).findByRole('button', { name: 'Écouter Lagos, 16 h 00' })).toBeInTheDocument()
+  })
+
+  it('l’adresse reste « / » tant qu’aucune radio n’a joué : un rechargement remontre la couverture', async () => {
+    stubAudio()
+    stubMedia({ desktop: true, finePointer: true })
+    stubApi(API)
+    const first = renderAppInBrowser('/')
+    await within(column()).findByRole('button', LISTEN_SEOUL)
+    expect(window.location.pathname).toBe('/')
+    first.unmount()
+
+    // Rechargement de la page sur « / » : nouvelle ouverture, la couverture revient.
+    renderAppInBrowser(window.location.pathname)
+    expect(await within(column()).findByRole('button', LISTEN_SEOUL)).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('au premier son, l’adresse passe à /lieux en remplaçant « / » : le retour ne ramène pas à la couverture', async () => {
+    stubAudio()
+    stubMedia({ desktop: true, finePointer: true })
+    stubApi(API)
+    renderAppInBrowser('/')
+    const user = userEvent.setup()
+    const entries = window.history.length
+
+    await user.click(await within(column()).findByRole('button', LISTEN_SEOUL))
+
+    await waitFor(() => expect(window.location.pathname).toBe('/lieux'))
+    // replace : aucune entrée ajoutée, « / » n'est plus dans l'historique.
+    expect(window.history.length).toBe(entries)
+    expect(await within(column()).findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
+  })
+
+  it('au premier son par la carte aussi, /lieux remplace « / »', async () => {
+    const { play } = stubAudio()
+    stubMedia({ desktop: true, finePointer: true })
+    stubApi(API)
+    renderAppInBrowser('/')
+    const user = userEvent.setup()
+    const entries = window.history.length
+    await within(column()).findByRole('button', LISTEN_SEOUL)
+
+    // Séoul est déjà lue : un seul clic sur la carte joue.
+    await user.click(await cityOnMap('Séoul'))
+    expect(play).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(window.location.pathname).toBe('/lieux'))
+    expect(window.history.length).toBe(entries)
   })
 
   it('ELS-80 : la couverture revient à chaque ouverture par « / », même déjà vue dans la séance', async () => {

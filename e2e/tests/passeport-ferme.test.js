@@ -47,6 +47,34 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
       });
     });
 
+    test('l’adresse reste « / » avant le premier son : un rechargement remontre la couverture ; ensuite, le retour n’y ramène pas', async ({ page }) => {
+      const column = page.getByRole('region', { name: 'Passeport' });
+      const cover = column.getByRole('heading', { level: 1, name: 'Elsewhere' });
+      const listenButton = column.getByRole('button', { name: /^Écouter .+, \d{1,2} h \d{2}$/ });
+      await page.route('**/api/stations/*/now-playing', (route) => route.abort());
+
+      await page.goto('/');
+      await expect(listenButton).toBeVisible();
+      await expect(page).toHaveURL(/\/$/);
+
+      await test.step('rechargement avant le premier clic : la couverture revient', async () => {
+        await page.reload();
+        await expect(cover).toBeVisible();
+        await expect(listenButton).toBeVisible();
+        await expect(page).toHaveURL(/\/$/);
+      });
+
+      await test.step('premier son : /lieux remplace « / », et le retour ne ramène pas à la couverture', async () => {
+        const entries = await page.evaluate(() => window.history.length);
+        await listenButton.click();
+        await expect(page).toHaveURL(/\/lieux$/);
+        await expect(column.getByRole('region', { name: 'En écoute' })).toBeVisible();
+        expect(await page.evaluate(() => window.history.length)).toBe(entries);
+        await page.goBack();
+        await expect(cover).toHaveCount(0);
+      });
+    });
+
     test('une ville de la carte, choisie sur la couverture, lance aussi la lecture', async ({ page }) => {
       const column = page.getByRole('region', { name: 'Passeport' });
       await page.route('**/api/stations/*/now-playing', (route) => route.abort());

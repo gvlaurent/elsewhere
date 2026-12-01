@@ -18,9 +18,10 @@
 // Ordre dans la page, qui est aussi l'ordre de lecture et de la touche
 // Tab : le lien d'évitement, puis, sur téléphone, le menu, le contenu et
 // le mini-lecteur ; sur ordinateur, la carte puis la colonne.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useDesktop } from '../hooks/use-desktop.js'
+import { shouldShowEntry } from '../pages/entry-session.js'
 import { PlayerProvider } from '../player/PlayerProvider.jsx'
 import { AtlasShell } from './AtlasShell.jsx'
 import { MiniPlayer } from './MiniPlayer.jsx'
@@ -28,30 +29,53 @@ import { TabBar } from './TabBar.jsx'
 
 // Ne reçoit rien. <Outlet /> est l'emplacement où React Router place l'écran
 // de l'adresse actuelle (voir App.jsx).
-// En arrivant de l'écran d'entrée du téléphone (ELS-78), l'écran apparaît
-// avec la fin du zoom du prototype (classe screen--arrive, index.css). Sur
-// ordinateur, <Outlet /> est dans la colonne passeport (PassportColumn.jsx),
-// et l'entrée est le passeport fermé (ELS-101), sans zoom.
+//
+// L'adresse « / » (l'entrée) est elle aussi dans cette mise en page, depuis
+// ELS-101, pour que le lecteur soit le même avant et après le premier son :
+// - sur téléphone, l'écran d'entrée à l'antenne (EntryPage.jsx) s'affiche
+//   seul, sans barre d'onglets ni mini-lecteur. En le quittant, l'écran des
+//   lieux apparaît avec la fin du zoom du prototype (classe screen--arrive,
+//   index.css) ;
+// - sur ordinateur, la colonne montre le passeport fermé (ELS-101) tant
+//   qu'aucune radio n'a joué. Layout garde cet état (il reste en place
+//   quand la fenêtre change de largeur) ; AtlasShell le ferme au premier
+//   son. L'adresse reste « / » jusque-là : un rechargement remontre la
+//   couverture. Ensuite, « / » renvoie vers /lieux (EntryRoute, replace).
 export function Layout() {
-  const { pathname, state } = useLocation()
+  const { pathname, state, key } = useLocation()
   // La largeur est suivie : agrandir la fenêtre passe d'une version à
   // l'autre, sous le même lecteur.
   const isDesktop = useDesktop()
   const navigate = useNavigate()
-  // L'écran d'entrée est hors de cette mise en page : Layout s'affiche
-  // pour la première fois quand on en sort. On note donc l'arrivée ici,
-  // une fois, à l'affichage.
-  const [isArriving, setIsArriving] = useState(() => Boolean(state?.fromEntry))
-  // fromEntry : la sortie de l'antenne du téléphone ; closedPassport : le
-  // passeport fermé de l'ordinateur, demandé par EntryRoute et lu une fois
-  // par AtlasShell (ELS-101).
-  const cameFromEntry = Boolean(state?.fromEntry || state?.closedPassport)
+  // Le passeport fermé : ouvert à l'ouverture d'Elsewhere par « / » sur
+  // ordinateur (même règle que l'antenne, entry-session.js, ELS-80), décidé
+  // une seule fois, au premier affichage.
+  const [isCoverOpen, setIsCoverOpen] = useState(
+    () => isDesktop && pathname === '/' && shouldShowEntry(key, { isDesktop: true }),
+  )
+  // Ferme le passeport fermé (AtlasShell, au premier son). useCallback : la
+  // même fonction à chaque affichage.
+  const closeCover = useCallback(() => setIsCoverOpen(false), [])
+  const isPhoneEntry = !isDesktop && pathname === '/'
+  const [isArriving, setIsArriving] = useState(false)
+  // La navigation dont l'arrivée a déjà été jouée (location.key).
+  const [arrivalKey, setArrivalKey] = useState(null)
+  // fromEntry : la sortie de l'antenne du téléphone.
+  const cameFromEntry = Boolean(state?.fromEntry)
   const mainRef = useRef(null)
 
-  // On efface aussitôt ces marques de l'historique (même adresse, sans
-  // état) : recharger la page ou y revenir par « retour » ne rejoue ni
-  // l'animation ni la couverture (ELS-80 : seule une ouverture par « / »
-  // la montre).
+  // Une navigation qui sort de l'antenne : l'arrivée en zoom joue, une
+  // fois pour cette navigation. Ajusté pendant l'affichage (le modèle
+  // « ajuster l'état quand une donnée change » de React) : Layout reste en
+  // place en quittant « / », il ne repart pas de zéro.
+  if (cameFromEntry && arrivalKey !== key) {
+    setArrivalKey(key)
+    setIsArriving(true)
+  }
+
+  // On efface aussitôt fromEntry de l'historique (même adresse, sans
+  // état) : recharger la page ou y revenir par « retour » ne rejoue pas
+  // l'animation.
   useEffect(() => {
     if (cameFromEntry) navigate(pathname, { replace: true, state: null })
   }, [cameFromEntry, navigate, pathname])
@@ -86,8 +110,11 @@ export function Layout() {
       {isDesktop ? (
         <>
           {skipLink}
-          <AtlasShell mainRef={mainRef} />
+          <AtlasShell mainRef={mainRef} isCoverOpen={isCoverOpen} onCoverClose={closeCover} />
         </>
+      ) : isPhoneEntry ? (
+        // L'écran d'entrée du téléphone, seul (ou le renvoi vers /lieux).
+        <Outlet />
       ) : (
         <div className="app-shell">
           {skipLink}

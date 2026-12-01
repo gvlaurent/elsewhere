@@ -5,14 +5,14 @@
 // l'antenne ouvre l'écran des lieux, avec la transition en zoom du
 // prototype.
 //
-// Il est placé hors de la mise en page commune (App.jsx) : ni barre
-// d'onglets ni mini-lecteur. Aucun son ne démarre ici (RGAA 4.10) : on
-// écoute seulement après avoir touché une station.
+// Layout.jsx l'affiche seul, sans barre d'onglets ni mini-lecteur. Aucun
+// son ne démarre ici (RGAA 4.10) : on écoute seulement après avoir touché
+// une station.
 //
-// Sur ordinateur, depuis ELS-101, cet écran n'est plus montré : « / » ouvre
-// la carte, et la colonne montre le passeport fermé (ClosedPassport.jsx),
-// dont le premier clic lance une radio. L'antenne reste celle du téléphone,
-// jusqu'à son propre passeport fermé (ELS-114).
+// Sur ordinateur, depuis ELS-101, cet écran n'est plus montré : à « / »,
+// la colonne montre le passeport fermé (ClosedPassport.jsx, état tenu par
+// Layout), dont le premier clic lance une radio. L'antenne reste celle du
+// téléphone, jusqu'à son propre passeport fermé (ELS-114).
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { Icon } from '../components/Icon.jsx'
@@ -35,10 +35,10 @@ const EXIT_FALLBACK_MS = 1500
 // L'élément d'adresse « / ». Ne reçoit rien. La règle d'affichage est
 // dans entry-session.js (à chaque fois sur ordinateur, une fois par séance
 // sur téléphone). Renvoie :
-// - sur ordinateur, un renvoi vers /lieux (la carte et la vue Écoute) qui
-//   demande le passeport fermé (state.closedPassport) quand la règle dit
-//   de montrer l'entrée : AtlasShell le lit une fois, et Layout l'efface de
-//   l'historique (ELS-101) ;
+// - sur ordinateur, un renvoi vers /lieux (la carte et la vue Écoute). Tant
+//   que le passeport fermé est ouvert, la colonne ne montre pas la vue de
+//   l'adresse : cet élément n'est donc affiché, et « / » quitté, qu'après le
+//   premier son, ou quand l'entrée n'a pas à être montrée (ELS-101) ;
 // - sur téléphone, l'écran d'entrée à l'antenne, sinon un renvoi vers les
 //   lieux.
 export function EntryRoute() {
@@ -50,8 +50,7 @@ export function EntryRoute() {
   const [showEntry] = useState(() => shouldShowEntry(location.key, { isDesktop }))
   // replace : le bouton « retour » ne ramène pas à « / », qui renverrait
   // aussitôt vers /lieux.
-  if (isDesktop) return <Navigate to="/lieux" replace state={showEntry ? { closedPassport: true } : null} />
-  if (!showEntry) return <Navigate to="/lieux" replace />
+  if (isDesktop || !showEntry) return <Navigate to="/lieux" replace />
   return <EntryPage />
 }
 

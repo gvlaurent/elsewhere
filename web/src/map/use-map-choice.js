@@ -191,8 +191,10 @@ export function useMapChoiceState({ status, places }) {
   // pendant le geste : changer d'adresse ne touche pas au son. La colonne ne
   // change de vue que si une radio de la ville joue : sinon, l'indice reste
   // sur la carte (relecture d'ELS-98).
+  // Depuis « / » (le passeport fermé, ELS-101), /lieux remplace « / » dans
+  // l'historique : le retour du navigateur ne ramène pas à la couverture.
   function showListenView() {
-    if (location.pathname !== '/lieux') navigate('/lieux')
+    if (location.pathname !== '/lieux') navigate('/lieux', { replace: location.pathname === '/' })
   }
 
   // Choisir une ville ou lancer une radio, depuis la carte, la recherche ou

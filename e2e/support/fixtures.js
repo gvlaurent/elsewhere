@@ -125,14 +125,14 @@ export async function keepMomentViaApi(request, stationName) {
 //   sur » à la souris (ELS-79) : les deux sont acceptées ici.
 // - Sur ordinateur (64rem, soit 1024 px, et plus), depuis ELS-101 : la
 //   carte est déjà là et la colonne montre le passeport fermé, dont le
-//   premier clic lance une radio. Pour partir, comme avant, de la vue
-//   Écoute sans son, on vérifie la couverture puis on rouvre /lieux : une
-//   adresse directe ne la montre pas. Le passeport fermé lui-même est
+//   premier clic lance une radio ; l'adresse reste « / » jusque-là. Pour
+//   partir, comme avant, de la vue Écoute sans son, on vérifie la
+//   couverture puis on ouvre /lieux : une adresse directe ne la montre pas. Le passeport fermé lui-même est
 //   testé dans passeport-ferme.test.js.
 export async function passEntryScreen(page) {
   if ((page.viewportSize()?.width ?? 0) >= 1024) {
     await expect(page.getByRole('heading', { level: 1, name: 'Elsewhere' })).toBeVisible();
-    await expect(page).toHaveURL(/\/lieux$/);
+    await expect(page).toHaveURL(/\/$/);
     await page.goto('/lieux');
     await expect(page.getByRole('region', { name: 'En écoute' })).toBeVisible();
     return;
