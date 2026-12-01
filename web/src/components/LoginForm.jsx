@@ -2,7 +2,9 @@
 // deux tailles d'écran : l'écran du téléphone (LoginPage.jsx) et la vue
 // Connexion de la colonne passeport sur ordinateur (SignInView.jsx,
 // ELS-106). La logique est écrite une seule fois ; seul l'habillage change,
-// par la feuille de style de chaque conteneur.
+// par la feuille de style de chaque conteneur. Les choix « atlas ? … : … »
+// sont provisoires : ils disparaîtront avec le tiroir du téléphone
+// (ELS-113), qui prendra le rendu Atlas.
 //
 // Il envoie POST /api/auth/login par l'état de connexion (useAuth). Les
 // refus de l'API (401 identifiants faux, 429 trop d'essais) s'affichent en

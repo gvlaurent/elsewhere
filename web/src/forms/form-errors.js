@@ -36,7 +36,10 @@ export function focusFirstInvalidField(fields, fieldErrors, refs) {
 // Les phrases écrites par l'interface elle-même (et non par l'API), dans
 // leur version tutoyée, pour la refonte Atlas (ELS-106). Les messages de
 // l'API tutoient déjà (« Réessaie dans 15 minutes. ») : ils ne sont pas ici.
-const FAMILIAR_FORM = {
+// La clé est la phrase vouvoyée exacte : form-errors.test.js vérifie que
+// chacune est réellement produite, pour qu'un changement de texte ne fasse
+// pas disparaître sa version tutoyée sans bruit. Exporté pour ce test.
+export const FAMILIAR_FORM = {
   [FIELD_ERROR_SUMMARY]: 'Le formulaire n’a pas été envoyé : corrige le ou les champs signalés.',
   'Une erreur inattendue est survenue. Réessayez.': 'Une erreur inattendue est survenue. Réessaie.',
   'Impossible de joindre Elsewhere. Vérifiez votre connexion, puis réessayez.':

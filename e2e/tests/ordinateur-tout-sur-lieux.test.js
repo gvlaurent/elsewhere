@@ -151,13 +151,13 @@ test.describe('en 1440 × 900', () => {
 
     await test.step('« Tamponner ce moment » sans compte : l’invitation s’ouvre dans la vue Écoute', async () => {
       await bar.getByRole('button', { name: 'Tamponner ce moment' }).click();
-      const proposal = bar.getByRole('region', { name: 'Créez un compte pour garder ce moment' });
+      const proposal = bar.getByRole('region', { name: 'Crée ton passeport pour tamponner ce moment' });
       await expect(proposal).toBeVisible();
-      await expect(proposal.getByRole('link', { name: 'Créer un compte' })).toBeVisible();
+      await expect(proposal.getByRole('link', { name: 'Crée ton passeport' })).toBeVisible();
       // Dans la colonne, qui défile à l'intérieur : la page, elle, ne
       // défile pas.
-      await proposal.getByRole('link', { name: 'Créer un compte' }).scrollIntoViewIfNeeded();
-      await expect(proposal.getByRole('link', { name: 'Créer un compte' })).toBeInViewport();
+      await proposal.getByRole('link', { name: 'Crée ton passeport' }).scrollIntoViewIfNeeded();
+      await expect(proposal.getByRole('link', { name: 'Crée ton passeport' })).toBeInViewport();
       expect(await verticalOverflow(page)).toBeLessThanOrEqual(0);
       await expect(page).toHaveURL(/\/lieux$/);
 

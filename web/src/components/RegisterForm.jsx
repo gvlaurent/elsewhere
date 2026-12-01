@@ -18,6 +18,10 @@
 //   complet reste à un clic, et il est toujours relié à la case par
 //   aria-describedby, même replié : un lecteur d'écran entend ce que l'on
 //   accepte sans avoir à déplier.
+//
+// Les choix « atlas ? … : … » (ici et dans LoginForm.jsx) sont
+// provisoires : le tiroir du téléphone (ELS-113) prendra le rendu Atlas,
+// et ils disparaîtront alors.
 import { useRef, useState } from 'react'
 import { useAuth } from '../auth/auth-context.js'
 import { FIELD_ERROR_SUMMARY, familiarFormError, splitFormErrors } from '../forms/form-errors.js'
@@ -167,6 +171,9 @@ function ConsentField({ atlas, checked, onChange, error, inputRef }) {
           type="checkbox"
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
+          // Obligatoire : dit au lecteur d'écran, sans la bulle du
+          // navigateur (le formulaire est en noValidate, voir plus haut).
+          aria-required="true"
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
         />

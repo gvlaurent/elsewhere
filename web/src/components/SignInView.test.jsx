@@ -110,6 +110,9 @@ describe('Ordinateur : la vue Connexion dans la colonne, sans quitter la carte',
     expect(within(column()).getByLabelText('Mot de passe')).toHaveAttribute('autocomplete', 'new-password')
     const consent = within(column()).getByRole('checkbox', { name: 'J’accepte qu’Elsewhere conserve mes moments.' })
     expect(consent).not.toBeChecked()
+    // Obligatoire, dit au lecteur d'écran sans la bulle du navigateur (noValidate).
+    expect(consent).toHaveAttribute('aria-required', 'true')
+    expect(consent).toBeRequired()
     expect(within(column()).getByRole('button', { name: 'Créer mon passeport' })).toHaveAttribute('type', 'submit')
   })
 
@@ -299,6 +302,36 @@ describe('Ordinateur : retour à la vue d’où l’on venait, la radio continue
     expect(await within(column()).findByRole('heading', { level: 1, name: 'Mes moments' })).toBeInTheDocument()
   })
 
+  it('depuis le Passeport sans compte, « Se connecter » de l’invitation ramène au Passeport', async () => {
+    const user = userEvent.setup()
+    openDesktop('/passeport', LOGIN_OK)
+
+    // L'invitation des vues privées tutoie, avec les mots de la vue Connexion.
+    expect(await within(column()).findByText('Ton passeport est privé.')).toBeInTheDocument()
+    expect(within(column()).getByText(/Connecte-toi pour retrouver tes moments/)).toBeInTheDocument()
+    expect(within(column()).getByRole('link', { name: 'Crée ton passeport' })).toHaveAttribute('href', '/inscription')
+    await user.click(within(column()).getByRole('link', { name: 'Se connecter' }))
+    await title()
+    await logIn(user)
+
+    expect(await within(column()).findByRole('heading', { level: 1, name: 'Passeport' })).toBeInTheDocument()
+  })
+
+  it('depuis Mes moments sans compte, « Crée ton passeport » de l’invitation ramène à Mes moments', async () => {
+    const user = userEvent.setup()
+    openDesktop('/moments', REGISTER_OK)
+
+    await user.click(await within(column()).findByRole('link', { name: 'Crée ton passeport' }))
+    await title()
+    expect(within(tabs()).getByRole('link', { name: 'Créer mon passeport' })).toHaveAttribute('aria-current', 'page')
+    await user.type(within(column()).getByLabelText('E-mail'), MEMBER.email)
+    await user.type(within(column()).getByLabelText('Mot de passe'), 'un mot de passe solide')
+    await user.click(within(column()).getByRole('checkbox'))
+    await user.click(within(column()).getByRole('button', { name: 'Créer mon passeport' }))
+
+    expect(await within(column()).findByRole('heading', { level: 1, name: 'Mes moments' })).toBeInTheDocument()
+  })
+
   it('/compte sans être connecté : après la connexion, la vue Compte', async () => {
     const user = userEvent.setup()
     openDesktop('/compte', LOGIN_OK)
@@ -342,7 +375,7 @@ describe('Ordinateur : retour à la vue d’où l’on venait, la radio continue
     await listenToCoolFm(user)
     const listen = within(column()).getByRole('region', { name: 'En écoute' })
     await user.click(within(listen).getByRole('button', { name: 'Tamponner ce moment' }))
-    await user.click(within(listen).getByRole('link', { name: 'Créer un compte' }))
+    await user.click(within(listen).getByRole('link', { name: 'Crée ton passeport' }))
 
     await title()
     expect(within(column()).getByText(/Ton moment t’attend : Cool FM, Lagos/)).toBeInTheDocument()

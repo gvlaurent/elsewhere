@@ -25,6 +25,26 @@ describe('returnPathAfterSignIn', () => {
     expect(returnPathAfterSignIn('/inscription?x=1')).toBe('/lieux')
   })
 
+  it('reconnaît la connexion même écrite autrement : majuscules, barre finale', () => {
+    expect(returnPathAfterSignIn('/connexion/')).toBe('/lieux')
+    expect(returnPathAfterSignIn('/Connexion')).toBe('/lieux')
+    expect(returnPathAfterSignIn('/INSCRIPTION//')).toBe('/lieux')
+    expect(returnPathAfterSignIn('/Inscription/?x=1')).toBe('/lieux')
+    expect(returnPathAfterSignIn('/connexion#haut')).toBe('/lieux')
+    // Une vue ordinaire garde son adresse telle quelle.
+    expect(returnPathAfterSignIn('/passeport/NG')).toBe('/passeport/NG')
+  })
+
+  it('refuse une adresse qui contient un espace ou un caractère de contrôle', () => {
+    expect(returnPathAfterSignIn('/\t/ailleurs.example')).toBe('/lieux')
+    expect(returnPathAfterSignIn('/\n/ailleurs.example')).toBe('/lieux')
+    expect(returnPathAfterSignIn('/passeport\r')).toBe('/lieux')
+    expect(returnPathAfterSignIn('/pass port')).toBe('/lieux')
+    expect(returnPathAfterSignIn('/passeport\u0000')).toBe('/lieux')
+    expect(returnPathAfterSignIn('/passeport\u007f')).toBe('/lieux')
+    expect(returnPathAfterSignIn('/passeport\u00a0')).toBe('/lieux')
+  })
+
   it('jamais hors d’Elsewhere : seulement une adresse interne', () => {
     expect(returnPathAfterSignIn('https://ailleurs.example/piege')).toBe('/lieux')
     expect(returnPathAfterSignIn('//ailleurs.example/piege')).toBe('/lieux')

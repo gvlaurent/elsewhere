@@ -66,6 +66,23 @@ test('sur ordinateur, on crée son passeport dans la colonne sans couper la radi
     await expect(column.getByText(/conserve mon e-mail et la date de cet accord/)).toBeVisible();
   });
 
+  await test.step('texte déplié et erreur affichée : la vue défile, le mini-lecteur ne couvre jamais le bouton', async () => {
+    const view = page.locator('#contenu');
+    const submit = column.getByRole('button', { name: 'Créer mon passeport' });
+    // La vue défile jusqu'en bas, à l'intérieur de la colonne.
+    await view.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    await submit.scrollIntoViewIfNeeded();
+    const button = await submit.boundingBox();
+    const mini = await column.getByRole('region', { name: 'Mini-lecteur' }).boundingBox();
+    expect(button.y + button.height).toBeLessThanOrEqual(mini.y);
+    // Au centre du bouton, c'est bien le bouton qui reçoit le clic, pas le mini-lecteur.
+    const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent, {
+      x: button.x + button.width / 2,
+      y: button.y + button.height / 2,
+    });
+    expect(hit).toBe('Créer mon passeport');
+  });
+
   await test.step('inscription réussie : retour à la vue Écoute, la radio n’a pas coupé', async () => {
     await column.getByRole('checkbox').check();
     await column.getByRole('button', { name: 'Créer mon passeport' }).click();
