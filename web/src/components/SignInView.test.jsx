@@ -307,19 +307,20 @@ describe('Ordinateur : retour à la vue d’où l’on venait, la radio continue
     expect(await within(column()).findByRole('heading', { level: 1, name: 'Mes moments' })).toBeInTheDocument()
   })
 
-  it('depuis le Passeport sans compte, « Se connecter » de l’invitation ramène au Passeport', async () => {
+  it('depuis le Passeport sans compte, « Crée ton passeport pour les garder » ramène au Passeport', async () => {
     const user = userEvent.setup()
     openDesktop('/passeport', LOGIN_OK)
 
-    // L'invitation des vues privées tutoie, avec les mots de la vue Connexion.
-    expect(await within(column()).findByText('Ton passeport est privé.')).toBeInTheDocument()
-    expect(within(column()).getByText(/Connecte-toi pour retrouver tes moments/)).toBeInTheDocument()
-    expect(within(column()).getByRole('link', { name: 'Crée ton passeport' })).toHaveAttribute('href', '/inscription')
-    await user.click(within(column()).getByRole('link', { name: 'Se connecter' }))
+    // L'invitation de la vue Passeport (ELS-103) mène à l'onglet
+    // « Créer mon passeport » ; la vue de départ suit d'un onglet à l'autre.
+    await user.click(await within(column()).findByRole('link', { name: 'Crée ton passeport pour les garder' }))
     await title()
+    expect(within(tabs()).getByRole('link', { name: 'Créer mon passeport' })).toHaveAttribute('aria-current', 'page')
+    await user.click(within(tabs()).getByRole('link', { name: 'Se connecter' }))
     await logIn(user)
 
     expect(await within(column()).findByRole('heading', { level: 1, name: 'Passeport' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Fais tamponner ton passeport' })).not.toBeInTheDocument()
   })
 
   it('depuis Mes moments sans compte, « Crée ton passeport » de l’invitation ramène à Mes moments', async () => {

@@ -20,10 +20,15 @@ const NOT_IN_PASSPORT = 'Pays absent de votre passeport'
 // Ne reçoit rien : le code du pays est lu dans l'adresse. Renvoie l'écran
 // du pays, ou le message « connectez-vous » sans compte.
 export function PassportCountryPage() {
+  // Une enveloppe à lui : sur ordinateur, la vue Passeport a son rendu
+  // Atlas (fond encre, ELS-103), et le détail d'un pays y pose sa propre
+  // page claire (.passport-country, index.css). Sans effet sur téléphone.
   return (
-    <MembersOnly title={TITLE}>
-      <CountryContent />
-    </MembersOnly>
+    <div className="passport-country">
+      <MembersOnly title={TITLE}>
+        <CountryContent />
+      </MembersOnly>
+    </div>
   )
 }
 

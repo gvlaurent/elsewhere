@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { keepMoment } from '../api/moments-api.js'
 import { useAuth } from '../auth/auth-context.js'
+import { localDateTimeAt } from '../time/local-time.js'
 import { clearPendingMoment, readPendingMoment, savePendingMoment } from './pending-moment.js'
 
 // Ne reçoit rien. Renvoie { status, moment, message, retryable, stored,
@@ -71,6 +72,11 @@ export function useKeepMoment() {
         // Le lieu (ELS-100) : null quand on l'ignore (page d'un thème).
         placeId: station.placeId ?? null,
         placeName: station.placeName ?? null,
+        // Pour le tampon du visiteur (ELS-103) : le pays et l'heure sur
+        // place au toucher. Jamais envoyés à l'API (keepMoment ne les lit
+        // pas).
+        countryCode: station.countryCode ?? null,
+        localTime: localDateTimeAt(station.timezone, new Date()),
         // Le thème d'entrée, posé par la liste d'entrée (entry-list.js) : la
         // page d'un thème, ou le thème choisi dans le filtre de la page
         // Lieux au lancement de la radio (ELS-87, ADR-0021). Sinon, aucun.

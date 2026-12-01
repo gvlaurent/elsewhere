@@ -48,12 +48,12 @@ export function viewForPath(pathname, { isSignedIn }) {
 // posent elles-mêmes leurs pages claires sur le fond encre de la colonne,
 // et leur propre lien de retour. Les autres reprennent encore un ancien
 // écran : la colonne les pose sur une page claire, sous « Retour à
-// l'écoute ». Chaque vue convertie s'ajoute ici en une ligne (ELS-103 pour
-// Passeport, ELS-104 pour Mes moments) ; quand
-// toutes y seront, cette liste et hasAtlasPage disparaîtront.
+// l'écoute ». Il ne reste que Mes moments, qui s'ajoutera ici en une
+// ligne avec ELS-104 ; alors cette liste et hasAtlasPage disparaîtront.
 const ATLAS_PAGE_VIEWS = new Set([
   'listen', // ELS-100
   'account', // ELS-105
+  'passport', // ELS-103 (la liste des pays et le détail d'un pays)
   'login', // ELS-106
 ])
 

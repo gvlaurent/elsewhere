@@ -205,7 +205,13 @@ describe('Vue Écoute sur ordinateur : « Tamponner ce moment » (l’action « 
     expect(within(proposal).getByText(/Ton moment sur Cool FM, Lagos t’attend : il sera tamponné dès ton passeport créé/)).toBeInTheDocument()
     expect(within(proposal).getByRole('link', { name: 'Crée ton passeport' })).toHaveAttribute('href', '/inscription')
     expect(within(proposal).getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/connexion')
-    expect(JSON.parse(sessionStorage.getItem('elsewhere.pendingMoment'))).toMatchObject({ stationId: 21 })
+    expect(JSON.parse(sessionStorage.getItem('elsewhere.pendingMoment'))).toMatchObject({
+      stationId: 21,
+      // Pour le tampon du visiteur (ELS-103) : le pays et l'heure sur place
+      // au toucher, sans fuseau.
+      countryCode: 'NG',
+      localTime: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00$/),
+    })
     // Dans la colonne, l'invitation ne couvre rien : pas de « Fermer ».
     expect(within(proposal).queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
   })
@@ -278,7 +284,8 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
     // au tableau d'un lieu. (La page d'un thème n'existe plus sur
     // ordinateur depuis ELS-87 : voir pages/desktop-themes.test.jsx.)
     await user.click(screen.getByRole('link', { name: 'Tout le passeport' }))
-    await screen.findByRole('link', { name: 'Se connecter' })
+    // La vue Passeport du visiteur (ELS-103).
+    await screen.findByRole('link', { name: 'Crée ton passeport pour les garder' })
     expect(linksToPlayerOrBoard()).toEqual([])
   })
 

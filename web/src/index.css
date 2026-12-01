@@ -1691,6 +1691,260 @@ html:has(.entry--leaving) {
 }
 /* --- fin ELS-100 */
 
+/* --- ELS-103 : la vue Passeport (PassportView.jsx) et ses tampons
+   (Stamp.jsx), maquette Atlas docs/design/atlas/ecran-principal.html. Comme
+   la vue Écoute, la vue n'a pas de page claire : elle est posée sur le fond
+   encre de la colonne, où les tampons rose, ciel et ocre gardent un
+   contraste d'au moins 4,5:1 (atlas-tokens.test.js).
+   La vue est dans la liste des vues Atlas (hasAtlasPage,
+   passport/passport-views.js) : la colonne donne à sa zone la classe
+   passport-column__view--passport, sans page claire ni « Retour à
+   l'écoute » (la vue pose le sien). Le détail d'un pays
+   (/passeport/:countryCode), même vue, pose lui-même sa page claire
+   (.passport-country, plus bas). */
+.passport-column__view--passport {
+  --focus-couleur: var(--tampon-ciel);
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px;
+  border-radius: 0;
+  background: none;
+  color: var(--page-passeport);
+}
+
+/* Le détail d'un pays : l'ancien écran, sur sa page claire, avec ses
+   couleurs et le focus bleu des écrans actuels. */
+.passport-column__view--passport > .passport-country {
+  --focus-couleur: var(--primaire);
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--page-passeport);
+  color: var(--encre);
+}
+
+/* « Retour à l'écoute », posé par la vue : bleu ciel, 44 px de haut. */
+.passport-view__back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--tampon-ciel);
+}
+
+/* Les liens simples, en bleu ciel. Pas ceux qui ont une classe : le
+   bouton « Se connecter » de la session expirée garde ses couleurs. */
+.passport-view a:not([class]) {
+  color: var(--tampon-ciel);
+}
+
+/* Les messages repris des écrans actuels (attente, session expirée)
+   passent en texte secondaire de la colonne. */
+.passport-view .lead,
+.passport-view .note,
+.passport-view__empty {
+  color: var(--texte-colonne-2);
+}
+
+/* La vue remplit la hauteur : le pied des compteurs reste en bas. */
+.passport-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.passport-view__week-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.passport-view__heading {
+  margin: 0;
+  font-family: var(--police-texte);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.passport-view__week-head a {
+  font-size: 13px;
+}
+
+.passport-view__empty {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* La grille des tampons : 3 colonnes. Un peu d'air autour de chaque
+   tampon, pour que les angles ne se chevauchent pas. */
+.passport-view__stamps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 10px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+/* Le tampon : couleur, forme et trait viennent des classes posées par
+   Stamp.jsx (stampStyle). Le texte et le contour prennent la même couleur
+   (currentColor). */
+.stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 6px;
+  border: 2px solid currentColor;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  text-align: center;
+  transform: rotate(var(--stamp-angle, 0deg));
+}
+
+.stamp--dashed {
+  border-style: dashed;
+}
+
+.stamp--circle {
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.stamp--rose {
+  color: var(--tampon-rose);
+}
+
+.stamp--ciel {
+  color: var(--tampon-ciel);
+}
+
+.stamp--ocre {
+  color: var(--tampon-ocre);
+}
+
+.stamp--button {
+  cursor: pointer;
+}
+
+/* Survol ou focus au clavier : le tampon se redresse, sauf si l'appareil
+   demande moins d'animations (il se redresse alors sans transition). */
+.stamp--button:hover,
+.stamp--button:focus-visible {
+  transform: rotate(0deg);
+}
+
+/* Tampon sans action (ville hors de la carte) : ce n'est pas un bouton, et
+   sa note (« Plus sur la carte ») dit pourquoi. */
+.stamp--static {
+  cursor: default;
+}
+
+.stamp__note {
+  font-style: italic;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stamp--button {
+    transition: transform 0.15s ease-out;
+  }
+}
+
+/* Le nom de la ville : Big Shoulders Display 800, en majuscules par le
+   CSS (le lecteur d'écran lit le vrai nom). Un nom long passe à la ligne. */
+.stamp__name {
+  max-width: 100%;
+  font-family: var(--police-titre);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.stamp__detail {
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.stamp__flag {
+  display: grid;
+  place-items: center;
+}
+
+/* « Tout le passeport » : la liste des pays, sur le fond encre. */
+.passport-view__countries {
+  display: flex;
+  flex-direction: column;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passport-view__country {
+  display: flex;
+  color: var(--page-passeport);
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bordure-colonne);
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.passport-view__country > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.passport-view__country-name {
+  font-weight: 600;
+}
+
+.passport-view__country-meta {
+  color: var(--texte-colonne-2);
+  font-size: 13px;
+}
+
+.passport-view__more,
+.passport-view__create {
+  margin: 12px 0 0;
+}
+
+.passport-view__more a,
+.passport-view__create a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Le pied : « N pays traversés » et « N moments gardés », poussé en bas
+   de la vue (margin-top: auto). */
+.passport-view__counts {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding: 16px 16px 6px;
+  border-top: 1px solid var(--bordure-colonne);
+  color: var(--texte-colonne-2);
+  font-size: 14px;
+}
+
+.passport-view__counts p {
+  margin: 0;
+}
+/* --- fin ELS-103 */
+
 /* Le mini-lecteur de la colonne (PassportMiniPlayer.jsx), en bas. */
 .passport-mini {
   display: flex;
