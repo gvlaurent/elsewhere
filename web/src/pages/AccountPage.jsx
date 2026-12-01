@@ -47,13 +47,14 @@ export function AccountPage() {
     // Sur ordinateur, juste après la déconnexion : la vue Écoute, avec le
     // focus sur la zone de la vue (focusView, PassportColumn.jsx), car le
     // bouton cliqué disparaît. Sinon (téléphone, ou arrivée sans compte) :
-    // la connexion, comme avant.
+    // la connexion. state.from (ELS-106) : sur ordinateur, la vue
+    // Connexion ramène ici après le succès ; le téléphone l'ignore.
     if (hasLoggedOut && isDesktop) return <Navigate to="/lieux" replace state={{ focusView: true }} />
-    return <Navigate to="/connexion" replace />
+    return <Navigate to="/connexion" replace state={{ from: '/compte' }} />
   }
 
   async function handleLogOut() {
-    if (isSending) return // second clic ignoré, voir RegisterPage.jsx
+    if (isSending) return // second clic ignoré, voir RegisterForm.jsx
     setIsSending(true)
     setError('')
     try {

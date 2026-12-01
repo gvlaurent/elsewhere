@@ -24,12 +24,13 @@
 // Sans compte, l'application ne garde pas d'historique des écoutes : le
 // seul tampon possible est le moment en attente (ELS-26, sessionStorage),
 // puis l'invitation « Crée ton passeport pour les garder », vers la vue
-// Connexion (/inscription).
+// Connexion (/inscription), qui ramène à la vue de départ après le succès
+// (state.from, ELS-106) : la vue Passeport ou la vue Écoute.
 //
 // Les deux crochets qui les alimentent (la liste des lieux et le choix sur
 // la carte, le moment en attente) sont dans passport/use-week-stamps.js.
 import { useId } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { formatWeekTitle } from '../pages/passport-text.js'
 import { cityKey } from '../passport/week-stamps.js'
 import { formatMomentShortTime } from '../time/moment-time.js'
@@ -121,6 +122,10 @@ export function VisitorWeekStamps({ pending, withEmptyWeek, places, placesReady,
   // pas la liste des lieux (voir pendingStampKey).
   const place = pending?.placeId ? (places.find((candidate) => candidate.id === pending.placeId) ?? null) : null
   const time = pending ? formatMomentShortTime(pending.localTime) : null
+  // La vue de départ, pour y revenir après l'inscription (ELS-106, comme
+  // KeepMomentPanel). Dans l'état de navigation, pas dans l'adresse ;
+  // passport/return-to.js la vérifie quand même.
+  const { pathname, search } = useLocation()
 
   return (
     <>
@@ -150,7 +155,9 @@ export function VisitorWeekStamps({ pending, withEmptyWeek, places, placesReady,
         )
       )}
       <p className="week-stamps__create">
-        <Link to="/inscription">Crée ton passeport pour les garder</Link>
+        <Link to="/inscription" state={{ from: pathname + search }}>
+          Crée ton passeport pour les garder
+        </Link>
       </p>
     </>
   )

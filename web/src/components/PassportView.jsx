@@ -27,7 +27,8 @@
 //
 // Sans compte, rien de privé n'est demandé à l'API : le moment en attente
 // s'il existe, puis l'invitation « Crée ton passeport pour les garder »
-// (VisitorWeekStamps). Le visiteur n'a ni « Tout le passeport » ni
+// (VisitorWeekStamps) ; après l'inscription, la vue Connexion ramène ici
+// (state.from, ELS-106). Le visiteur n'a ni « Tout le passeport » ni
 // compteurs : il n'a pas de passeport.
 //
 // Sur téléphone, /passeport garde son écran actuel (PassportPage.jsx) ;

@@ -204,9 +204,11 @@ describe('Vue Écoute sur ordinateur : « Tamponner ce moment » (l’action « 
 
     await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
-    const proposal = within(bar()).getByRole('region', { name: 'Créez un compte pour garder ce moment' })
-    expect(within(proposal).getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription')
-    expect(within(proposal).getByRole('link', { name: 'J’ai déjà un compte' })).toHaveAttribute('href', '/connexion')
+    // ELS-106 : tutoiement et mots de la vue Connexion (« Crée ton passeport », « Se connecter »).
+    const proposal = within(bar()).getByRole('region', { name: 'Crée ton passeport pour tamponner ce moment' })
+    expect(within(proposal).getByText(/Ton moment sur Cool FM, Lagos t’attend : il sera tamponné dès ton passeport créé/)).toBeInTheDocument()
+    expect(within(proposal).getByRole('link', { name: 'Crée ton passeport' })).toHaveAttribute('href', '/inscription')
+    expect(within(proposal).getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/connexion')
     expect(JSON.parse(sessionStorage.getItem('elsewhere.pendingMoment'))).toMatchObject({
       stationId: 21,
       // Pour le tampon du visiteur (ELS-103) : le pays et l'heure sur place
@@ -244,7 +246,7 @@ describe('Vue Écoute sur ordinateur : « Tamponner ce moment » (l’action « 
     const user = userEvent.setup()
     await listenToCoolFm(user)
     await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
-    await user.click(within(bar()).getByRole('link', { name: 'J’ai déjà un compte' }))
+    await user.click(within(bar()).getByRole('link', { name: 'Se connecter' }))
 
     await user.type(await screen.findByLabelText('E-mail'), 'julien@exemple.fr')
     await user.type(screen.getByLabelText('Mot de passe'), 'un mot de passe solide')
