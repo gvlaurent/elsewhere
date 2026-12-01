@@ -1,9 +1,17 @@
 // Rôle : les textes des écrans du passeport et des moments (F6, ELS-20),
 // comme theme-text.js pour les thèmes.
 
+// La seule règle de pluriel des textes du passeport : en français, 0 et 1
+// prennent le singulier (« 0 moment », « 1 moment »), 2 et plus le
+// pluriel. Reçoit le nombre, le mot au singulier et au pluriel ; renvoie
+// le bon mot.
+export function plural(count, singular, pluralForm) {
+  return count > 1 ? pluralForm : singular
+}
+
 // Reçoit un nombre de moments ; renvoie « 1 moment » ou « 3 moments ».
 export function formatMomentCount(count) {
-  return count === 1 ? '1 moment' : `${count} moments`
+  return `${count} ${plural(count, 'moment', 'moments')}`
 }
 
 // Reçoit le nombre de villes tamponnées ces 7 derniers jours. Renvoie le
@@ -11,17 +19,17 @@ export function formatMomentCount(count) {
 // 6 villes », « 1 ville », ou « aucune ville ».
 export function formatWeekTitle(count) {
   if (count === 0) return 'Cette semaine, aucune ville'
-  return `Cette semaine, ${count} ${count === 1 ? 'ville' : 'villes'}`
+  return `Cette semaine, ${count} ${plural(count, 'ville', 'villes')}`
 }
 
 // Reçoit un nombre de pays ; renvoie « 1 pays traversé » ou « 42 pays
-// traversés ». En français, 0 prend le singulier, comme 1.
+// traversés ».
 export function formatCountryCount(count) {
-  return `${count} pays ${count > 1 ? 'traversés' : 'traversé'}`
+  return `${count} pays ${plural(count, 'traversé', 'traversés')}`
 }
 
 // Reçoit un nombre de moments ; renvoie « 1 moment gardé » ou « 12 moments
 // gardés ».
 export function formatKeptCount(count) {
-  return count > 1 ? `${count} moments gardés` : `${count} moment gardé`
+  return `${count} ${plural(count, 'moment gardé', 'moments gardés')}`
 }

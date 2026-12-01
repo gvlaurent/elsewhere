@@ -5,9 +5,14 @@
 // tampons sont lus dans l'historique existant (ELS-20).
 //
 // « Cette semaine » = les 7 derniers jours glissants : un moment compte si
-// l'instant où il a été gardé (keptAt, en UTC) date de moins de 7 × 24
-// heures. Ce n'est pas la semaine du calendrier (lundi → dimanche) : le
-// lundi matin, la vue ne se viderait pas d'un coup.
+// l'instant où il a été gardé (keptAt, en UTC) date d'au plus 7 × 24
+// heures (la borne est comprise). Ce n'est pas la semaine du calendrier
+// (lundi → dimanche) : le lundi matin, la vue ne se viderait pas d'un coup.
+//
+// Un moment daté dans le futur compte aussi. Cela arrive quand l'horloge
+// de l'appareil retarde sur celle du serveur, qui date les moments
+// (keptAt). C'est sans risque : la date vient du serveur, jamais du
+// navigateur, et un tel moment est forcément tout récent.
 //
 // Fonction pure (sans React ni navigateur, « maintenant » est reçu) :
 // testée seule (week-stamps.test.js).

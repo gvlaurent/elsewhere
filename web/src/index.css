@@ -1899,7 +1899,10 @@ html:has(.entry--leaving) {
    contraste d'au moins 4,5:1 (atlas-tokens.test.js).
    :has() : la zone de la vue (PassportColumn.jsx) prend ce rendu quand elle
    contient la vue Passeport, sans changer la colonne partagée. Le détail
-   d'un pays (/passeport/:countryCode) garde sa page claire. */
+   d'un pays (/passeport/:countryCode) garde sa page claire.
+   :has() est compris par Safari 15.4+, Chrome 105+ et Firefox 121+ ; un
+   navigateur plus ancien ignore la règle, et la vue reste sur la page
+   claire de la colonne (lisible, seulement moins fidèle à la maquette). */
 .passport-column__view:has(> .passport-view) {
   --focus-couleur: var(--tampon-ciel);
   display: flex;
@@ -2014,10 +2017,21 @@ html:has(.entry--leaving) {
   cursor: pointer;
 }
 
-/* Survol : le tampon se redresse, sauf si l'appareil demande moins
-   d'animations (il se redresse alors sans transition). */
-.stamp--button:hover {
+/* Survol ou focus au clavier : le tampon se redresse, sauf si l'appareil
+   demande moins d'animations (il se redresse alors sans transition). */
+.stamp--button:hover,
+.stamp--button:focus-visible {
   transform: rotate(0deg);
+}
+
+/* Tampon sans action (ville hors de la carte) : ce n'est pas un bouton, et
+   sa note (« Plus sur la carte ») dit pourquoi. */
+.stamp--static {
+  cursor: default;
+}
+
+.stamp__note {
+  font-style: italic;
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -16,6 +16,9 @@
 import { stampStyle } from '../passport/stamp-style.js'
 import { PixelFlag } from './PixelArt.jsx'
 
+// Ce que dit le bouton quand l'appelant ne précise pas son action.
+const DEFAULT_ACTION = 'choisir'
+
 // Reçoit :
 // - stampKey : la clé stable du dessin (« SN:Dakar ») ;
 // - name : le nom de la ville, écrit tel quel (le CSS le met en
@@ -24,12 +27,17 @@ import { PixelFlag } from './PixelArt.jsx'
 // - dateTime (option) : l'heure sur place lisible par une machine ; le
 //   détail est alors un élément <time> ;
 // - countryCode (option) : le pays, pour son drapeau en pixels ;
+// - note (option) : une seconde ligne en petit (« En attente », « Plus sur
+//   la carte »), qui entre aussi dans le nom du bouton ;
 // - onSelect (option) : appelée au clic. Le tampon devient alors un vrai
-//   <button> ; sans elle, ce n'est qu'une image de texte ;
+//   <button> ; sans elle, ce n'est pas un bouton, et il porte la classe
+//   stamp--static (dessiné comme non cliquable). Pour dire pourquoi, passer
+//   une note ;
 // - actionLabel (option) : ce que fait le clic (« choisir sur la carte »),
-//   ajouté au nom du bouton pour le lecteur d'écran.
+//   ajouté au nom du bouton pour le lecteur d'écran ; « choisir » par
+//   défaut, pour que le nom ne dise jamais « undefined ».
 // Renvoie le tampon.
-export function Stamp({ stampKey, name, detail, dateTime, countryCode, onSelect, actionLabel }) {
+export function Stamp({ stampKey, name, detail, dateTime, countryCode, note, onSelect, actionLabel = DEFAULT_ACTION }) {
   const { shape, line, color, angle } = stampStyle(stampKey)
   const className = `stamp stamp--${shape} stamp--${line} stamp--${color}`
   // Une variable CSS, lue par « transform: rotate(var(--stamp-angle)) ».
@@ -43,13 +51,16 @@ export function Stamp({ stampKey, name, detail, dateTime, countryCode, onSelect,
         </span>
       )}
       <span className="stamp__name">{name}</span>
-      <span className="stamp__detail">{dateTime ? <time dateTime={dateTime}>{detail}</time> : detail}</span>
+      {detail && (
+        <span className="stamp__detail">{dateTime ? <time dateTime={dateTime}>{detail}</time> : detail}</span>
+      )}
+      {note && <span className="stamp__detail stamp__note">{note}</span>}
     </>
   )
 
   if (!onSelect) {
     return (
-      <div className={className} style={style}>
+      <div className={`${className} stamp--static`} style={style}>
         {content}
       </div>
     )
@@ -63,7 +74,7 @@ export function Stamp({ stampKey, name, detail, dateTime, countryCode, onSelect,
       // Le nom commence par le texte visible (la ville, la date s'il y en
       // a une), puis dit ce que fait le bouton : on le retrouve à la voix
       // comme à l'œil.
-      aria-label={`${[name, detail].filter(Boolean).join(', ')} : ${actionLabel}`}
+      aria-label={`${[name, detail, note].filter(Boolean).join(', ')} : ${actionLabel}`}
     >
       {content}
     </button>

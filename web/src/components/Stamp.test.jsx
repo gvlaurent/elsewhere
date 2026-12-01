@@ -37,4 +37,23 @@ describe('Stamp', () => {
     await userEvent.setup().click(button)
     expect(onSelect).toHaveBeenCalledTimes(1)
   })
+
+  it('avec une action mais sans actionLabel : un texte par défaut, jamais « undefined » dans le nom', () => {
+    render(<Stamp stampKey="SN:Dakar" name="Dakar" detail="30 nov., 22 h 05" onSelect={() => {}} />)
+    const button = screen.getByRole('button', { name: 'Dakar, 30 nov., 22 h 05 : choisir' })
+    expect(button.getAttribute('aria-label')).not.toMatch(/undefined/)
+  })
+
+  it('une note en petit (« En attente », « Plus sur la carte ») s’affiche et entre dans le nom du bouton', () => {
+    render(<Stamp stampKey="SN:Dakar" name="Dakar" detail="30 nov., 22 h 05" note="En attente" onSelect={() => {}} actionLabel="choisir sur la carte" />)
+    expect(screen.getByText('En attente')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dakar, 30 nov., 22 h 05, En attente : choisir sur la carte' })).toBeInTheDocument()
+  })
+
+  it('sans action, le tampon est marqué comme non cliquable (classe dédiée), sans bouton', () => {
+    const { container } = render(<Stamp stampKey="PE:Lima" name="Lima" detail="hier" note="Plus sur la carte" />)
+    expect(container.firstChild).toHaveClass('stamp--static')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByText('Plus sur la carte')).toBeInTheDocument()
+  })
 })

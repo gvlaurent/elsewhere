@@ -203,7 +203,13 @@ describe('Vue Écoute sur ordinateur : « Tamponner ce moment » (l’action « 
     const proposal = within(bar()).getByRole('region', { name: 'Créez un compte pour garder ce moment' })
     expect(within(proposal).getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription')
     expect(within(proposal).getByRole('link', { name: 'J’ai déjà un compte' })).toHaveAttribute('href', '/connexion')
-    expect(JSON.parse(sessionStorage.getItem('elsewhere.pendingMoment'))).toMatchObject({ stationId: 21 })
+    expect(JSON.parse(sessionStorage.getItem('elsewhere.pendingMoment'))).toMatchObject({
+      stationId: 21,
+      // Pour le tampon du visiteur (ELS-103) : le pays et l'heure sur place
+      // au toucher, sans fuseau.
+      countryCode: 'NG',
+      localTime: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00$/),
+    })
     // Dans la colonne, l'invitation ne couvre rien : pas de « Fermer ».
     expect(within(proposal).queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
   })

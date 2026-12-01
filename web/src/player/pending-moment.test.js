@@ -8,6 +8,10 @@ const MOMENT = {
   stationName: 'Cool FM',
   placeId: 2,
   placeName: 'Lagos',
+  // Le pays et l'heure sur place au toucher (ELS-103), pour le tampon du
+  // visiteur ; jamais envoyés à l'API.
+  countryCode: 'NG',
+  localTime: '2026-12-01T22:05:00',
   themeSlug: 'highlife',
   seenTitle: 'Fela Kuti - Zombie',
 }
@@ -66,5 +70,15 @@ describe('moment en attente', () => {
 
     expect(savePendingMoment(MOMENT)).toBe(false)
     expect(readPendingMoment()).toBeNull()
+  })
+
+  it('remet à null un pays qui n’est pas un code de deux lettres, et une heure locale mal formée (ELS-103)', () => {
+    sessionStorage.setItem('elsewhere.pendingMoment', JSON.stringify({ ...MOMENT, countryCode: '../x', localTime: 'hier' }))
+    expect(readPendingMoment()).toEqual({ ...MOMENT, countryCode: null, localTime: null })
+
+    const { countryCode, localTime, ...before } = MOMENT
+    sessionStorage.setItem('elsewhere.pendingMoment', JSON.stringify(before))
+    expect(readPendingMoment()).toEqual({ ...MOMENT, countryCode: null, localTime: null })
+    expect([countryCode, localTime]).toEqual(['NG', '2026-12-01T22:05:00'])
   })
 })

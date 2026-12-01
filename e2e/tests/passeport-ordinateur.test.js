@@ -5,7 +5,8 @@
 // heure sur place, drapeau), « Tout le passeport » (ses pays), et le pied
 // « 2 pays traversés » / « 2 moments gardés ». Un clic sur un tampon ouvre
 // /lieux avec la ville choisie sur la carte, sans lancer le son. Sans
-// compte, la vue invite à créer son passeport. Les captures sont jointes
+// compte, la vue invite à créer son passeport, et montre le moment en
+// attente en tampon, avec la date et l'heure sur place au toucher. Les captures sont jointes
 // au rapport (et rangées dans docs/images/els-103-passeport-*.png).
 import { test, expect, keepMomentViaApi, registerMember } from '../support/fixtures.js';
 
@@ -87,5 +88,23 @@ test.describe('visiteur, en 1440 × 900', () => {
     await testInfo.attach('capture visiteur', { path: capture, contentType: 'image/png' });
     await column.getByRole('link', { name: 'Crée ton passeport pour les garder' }).click();
     await expect(page).toHaveURL(/\/inscription$/);
+  });
+
+  test('sans compte, avec un moment en attente : son tampon, avec la date et l’heure sur place', async ({ page }, testInfo) => {
+    const column = page.getByRole('region', { name: 'Passeport' });
+    await page.goto('/lieux');
+    await page.getByRole('combobox', { name: 'Lieu' }).selectOption({ label: 'Nigeria — Lagos' });
+    await page.getByRole('button', { name: 'Écouter' }).click();
+    await column.getByRole('button', { name: 'Tamponner ce moment' }).click();
+    await column.getByRole('link', { name: 'Tout le passeport' }).click();
+
+    const week = column.getByRole('region', { name: 'Cette semaine, 1 ville' });
+    const stamp = week.getByRole('button', { name: /^Lagos, \d{1,2} \S+, \d{1,2} h \d{2}, En attente : choisir sur la carte$/ });
+    await expect(stamp).toBeVisible();
+    await expect(stamp.locator('img.pixel-flag')).toHaveAttribute('data-country-code', 'NG');
+    await expect(column.getByRole('link', { name: 'Crée ton passeport pour les garder' })).toBeVisible();
+    const capture = testInfo.outputPath('els-103-passeport-visiteur-en-attente-1440x900.png');
+    await page.screenshot({ path: capture });
+    await testInfo.attach('capture visiteur, moment en attente', { path: capture, contentType: 'image/png' });
   });
 });

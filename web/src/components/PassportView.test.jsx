@@ -155,7 +155,10 @@ describe('Vue Passeport (ordinateur) : membre', () => {
       ...MEMBER_API(),
       'GET /moments': { status: 200, body: { moments: [moment(0, LIMA, 1, '2026-11-30T18:00:00')] } },
     })
-    const stamp = (await within(column()).findAllByRole('listitem'))[0]
+    // La liste des lieux chargée, Lima n'y est pas : le tampon le dit, sans
+    // bouton mort.
+    expect(await within(column()).findByText('Plus sur la carte')).toBeInTheDocument()
+    const stamp = within(week()).getAllByRole('listitem')[0]
     expect(stamp).toHaveTextContent('Lima')
     expect(within(stamp).queryByRole('button')).not.toBeInTheDocument()
   })
@@ -193,11 +196,15 @@ describe('Vue Passeport (ordinateur) : visiteur sans compte', () => {
 
   it('le moment en attente de la séance est montré en tampon, et choisit sa ville sur la carte', async () => {
     const { play } = stubAudio()
-    savePendingMoment({ stationId: 31, stationName: 'Radio Dakar', placeId: 3, placeName: 'Dakar', themeSlug: null, seenTitle: null })
+    savePendingMoment({
+      stationId: 31, stationName: 'Radio Dakar', placeId: 3, placeName: 'Dakar', countryCode: 'SN',
+      localTime: '2026-11-30T22:05:00', themeSlug: null, seenTitle: null,
+    })
     const user = userEvent.setup()
     openDesktop('/passeport', API)
 
-    const stamp = await within(column()).findByRole('button', { name: 'Dakar, En attente : choisir sur la carte' })
+    // La date et l'heure sur place au toucher, puis « En attente ».
+    const stamp = await within(column()).findByRole('button', { name: 'Dakar, 30 nov., 22 h 05, En attente : choisir sur la carte' })
     // Même dessin que le tampon de Dakar une fois le compte créé.
     const { shape, color } = stampStyle('SN:Dakar')
     expect(stamp).toHaveClass(`stamp--${shape}`, `stamp--${color}`)
@@ -208,6 +215,30 @@ describe('Vue Passeport (ordinateur) : visiteur sans compte', () => {
     expect(await within(column()).findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Lieu' })).toHaveDisplayValue('Sénégal — Dakar')
     expect(play).not.toHaveBeenCalled()
+  })
+})
+
+describe('Vue Passeport (ordinateur) : clé du tampon du visiteur', () => {
+  it('le dessin vient du moment en attente dès le premier affichage, sans attendre la liste des lieux', async () => {
+    savePendingMoment({ stationId: 31, stationName: 'Radio Dakar', placeId: 3, placeName: 'Dakar', countryCode: 'SN', localTime: null, themeSlug: null, seenTitle: null })
+    // La liste des lieux ne répond jamais : le tampon est là quand même.
+    openDesktop('/passeport', { ...API, 'GET /places': () => new Promise(() => {}) })
+    const week = await within(column()).findByRole('region', { name: 'Cette semaine, 1 ville' })
+    const stamp = within(week).getAllByRole('listitem')[0].firstChild
+    const { shape, line, color } = stampStyle('SN:Dakar')
+    expect(stamp).toHaveClass(`stamp--${shape}`, `stamp--${line}`, `stamp--${color}`)
+    // Heure inconnue : « En attente » seul.
+    expect(stamp).toHaveTextContent('DakarEn attente')
+  })
+
+  it('un moment en attente sans lieu ni pays (page d’un thème) : la radio nommée, jamais « undefined »', async () => {
+    savePendingMoment({ stationId: 31, stationName: 'Radio Dakar', placeId: null, placeName: null, themeSlug: 'jazz', seenTitle: null })
+    openDesktop('/passeport', API)
+    const week = await within(column()).findByRole('region', { name: 'Cette semaine, 1 ville' })
+    const stamp = within(week).getAllByRole('listitem')[0]
+    expect(stamp).toHaveTextContent('Radio Dakar')
+    expect(stamp.innerHTML).not.toMatch(/undefined/)
+    expect(stamp.firstChild).toHaveClass(...['stamp--' + stampStyle('station:31').shape])
   })
 })
 

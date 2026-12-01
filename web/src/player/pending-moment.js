@@ -12,7 +12,11 @@
 const STORAGE_KEY = 'elsewhere.pendingMoment'
 
 // Garde le moment en attente. Reçoit { stationId, stationName, placeId,
-// placeName, themeSlug, seenTitle }. Renvoie true si c'est fait, false si le
+// placeName, countryCode, localTime, themeSlug, seenTitle }. countryCode et
+// localTime (l'heure sur place au toucher, ELS-103) ne servent qu'au tampon
+// du visiteur dans la vue Passeport : l'API ne les reçoit jamais
+// (keepMoment n'envoie que stationId, themeSlug et seenTitle), et le
+// serveur calcule lui-même l'heure du moment gardé. Renvoie true si c'est fait, false si le
 // navigateur refuse le stockage (certaines navigations privées).
 export function savePendingMoment(moment) {
   try {
@@ -43,6 +47,13 @@ export function readPendingMoment() {
     // positif, sinon null.
     placeId: Number.isInteger(saved.placeId) && saved.placeId > 0 ? saved.placeId : null,
     placeName: textOrNull(saved.placeName),
+    // Le pays et l'heure sur place (ELS-103) : seulement de la bonne forme,
+    // sinon null. Le code devient une adresse de drapeau : jamais « ../x ».
+    countryCode: typeof saved.countryCode === 'string' && /^[A-Z]{2}$/.test(saved.countryCode) ? saved.countryCode : null,
+    localTime:
+      typeof saved.localTime === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(saved.localTime)
+        ? saved.localTime
+        : null,
     themeSlug: textOrNull(saved.themeSlug),
     seenTitle: textOrNull(saved.seenTitle),
   }
