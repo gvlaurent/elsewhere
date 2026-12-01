@@ -11,7 +11,8 @@
 //   │ (⏸) [Radio suivante] [Ailleurs]      │
 //   │ [- - - Tamponner ce moment - - - -]  │
 //   └──────────────────────────────────────┘   ← la page claire s'arrête là
-//   Tout le passeport                          ← sur le fond encre
+//   Cette semaine, 3 villes  Tout le passeport ← sur le fond encre (ELS-116)
+//   [DAKAR] (LAGOS) [LIMA]                     ← les tampons de la semaine
 //
 // Aucune règle n'est recopiée : le titre (NowPlayingTitle), les textes de
 // l'état (STATUS_TEXT), les problèmes du flux (PlayerProblems), le bouton
@@ -25,12 +26,22 @@
 // (useRandomDraw) : au clic, la radio est déjà connue, et player.play()
 // part pendant le clic lui-même (règle Safari, ELS-65).
 //
+// Sous la carte claire, les tampons de la semaine (ELS-116) : les mêmes
+// que dans la vue Passeport, écrits une fois dans WeekStamps.jsx. Un
+// moment qu'on vient de tamponner y apparaît aussitôt (withJustKept), et
+// la relecture des moments (useMemberMoments, le mécanisme de la carte)
+// confirme ensuite avec les données du serveur.
+//
 // « Garder ce moment » vient de KeepMomentProvider (player/), qui
 // l'appelle une seule fois et le partage par un contexte React : la vue
 // marche ainsi dans n'importe quel conteneur (la colonne de l'ordinateur,
 // le futur tiroir du téléphone, ELS-110).
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { useAuth } from '../auth/auth-context.js'
+import { useMemberMoments } from '../passport/use-member-moments.js'
+import { usePendingMoment, useStampPlaces } from '../passport/use-week-stamps.js'
+import { weekStamps, withJustKept } from '../passport/week-stamps.js'
 import { placeEntry } from '../player/entry-list.js'
 import { useSharedKeepMoment } from '../player/keep-moment-context.js'
 import { STAMP_WORDING } from '../player/keep-moment-wording.js'
@@ -39,15 +50,17 @@ import { DRAW_WAIT_TEXT, useRandomDraw } from '../player/use-random-draw.js'
 import { withLocalTime } from '../time/local-time.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 import { KeepMomentPanel } from './KeepMomentPanel.jsx'
+import { LoadError } from './LoadError.jsx'
 import { NowPlayingTitle } from './NowPlayingTitle.jsx'
 import { PlayToggle } from './PlayToggle.jsx'
 import { PixelFlag } from './PixelArt.jsx'
 import { SoundBlocked, StreamFailure } from './PlayerProblems.jsx'
+import { MemberWeekStamps, VisitorWeekStamps } from './WeekStamps.jsx'
 
 // Ne reçoit rien (le lecteur vient de usePlayer, « Garder ce moment » de
 // KeepMomentProvider). Renvoie la vue : la carte claire du lecteur de la
 // radio en cours, ou une invitation à choisir une ville sur la carte s'il
-// n'y en a pas, puis le lien vers tout le passeport, sur le fond encre.
+// n'y en a pas, puis les tampons de la semaine, sur le fond encre.
 export function ListenView() {
   const player = usePlayer()
   const keeping = useSharedKeepMoment()
@@ -70,11 +83,56 @@ export function ListenView() {
           </>
         )}
       </div>
-      <p className="listen-view__more">
-        <Link to="/passeport">Tout le passeport</Link>
-      </p>
+      <ListenWeekStamps />
     </section>
   )
+}
+
+// Les tampons de la semaine sous la carte claire (ELS-116). Ne reçoit
+// rien. Renvoie :
+// - pour un membre : le titre, « Tout le passeport » (vers la vue
+//   Passeport) et la grille, avec le moment tout juste tamponné en tête ;
+//   pendant la première lecture, « Chargement… » ; si elle échoue, le
+//   message et « Réessayer », sans tampon inventé ;
+// - pour un visiteur : le moment en attente s'il existe, puis
+//   l'invitation « Crée ton passeport pour les garder » ;
+// - rien tant que la session n'est pas connue (ou si l'API n'a pas pu la
+//   dire : la vue Compte montre ce message).
+function ListenWeekStamps() {
+  // Le membre vient de la session (useAuth) : la source de vérité sur
+  // « qui est connecté », même si la vue est montée ailleurs.
+  const { user, isLoading, loadError } = useAuth()
+  const { moments, status, error, retry, keptMoment } = useMemberMoments()
+  const stampPlaces = useStampPlaces()
+  const pending = usePendingMoment()
+  // « Maintenant », lu une fois à l'ouverture de la vue, comme dans la vue
+  // Passeport : la semaine ne glisse pas pendant qu'on la regarde. Un
+  // moment gardé ensuite compte quand même (weekStamps accepte un moment
+  // daté après « maintenant »).
+  const [now] = useState(() => Date.now())
+
+  if (isLoading || loadError) return null
+  if (!user) {
+    return (
+      <div className="listen-view__stamps">
+        <VisitorWeekStamps pending={pending} withEmptyWeek={false} {...stampPlaces} />
+      </div>
+    )
+  }
+
+  let content = <p role="status">Chargement…</p>
+  // La dernière liste lue d'abord : pendant une relecture (après un
+  // tampon), ou si cette relecture échoue, la grille reste affichée.
+  if (moments) {
+    content = (
+      <MemberWeekStamps
+        stamps={withJustKept(weekStamps(moments, now), keptMoment)}
+        allLink={<Link to="/passeport">Tout le passeport</Link>}
+        {...stampPlaces}
+      />
+    )
+  } else if (status === 'error') content = <LoadError error={error} onRetry={retry} />
+  return <div className="listen-view__stamps">{content}</div>
 }
 
 // La radio en cours. Reçoit le lecteur (usePlayer) et « Garder ce moment »

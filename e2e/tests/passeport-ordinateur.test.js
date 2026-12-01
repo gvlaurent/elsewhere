@@ -102,7 +102,12 @@ test.describe('visiteur, en 1440 × 900', () => {
     await page.getByRole('listbox', { name: 'Suggestions' })
       .getByRole('option', { name: 'Eko Highlife — Lagos, Nigeria' }).click();
     await column.getByRole('button', { name: 'Tamponner ce moment' }).click();
-    await column.getByRole('link', { name: 'Tout le passeport' }).click();
+    // Sous la vue Écoute, le tampon en attente apparaît aussitôt (ELS-116).
+    await expect(column.getByRole('region', { name: 'Cette semaine, 1 ville' }).getByRole('button', { name: /^Lagos, .*En attente : choisir sur la carte$/ })).toBeVisible();
+    // Le visiteur n'a pas de lien « Tout le passeport » (ELS-116) : on ouvre
+    // la vue Passeport par son adresse (le moment en attente est gardé dans
+    // sessionStorage).
+    await page.goto('/passeport');
 
     const week = column.getByRole('region', { name: 'Cette semaine, 1 ville' });
     const stamp = week.getByRole('button', { name: /^Lagos, \d{1,2} \S+, \d{1,2} h \d{2}, En attente : choisir sur la carte$/ });

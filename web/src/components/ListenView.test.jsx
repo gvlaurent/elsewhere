@@ -10,11 +10,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import { AuthProvider } from '../auth/AuthProvider.jsx'
+import { MemberMomentsProvider } from '../passport/MemberMomentsProvider.jsx'
 import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
 import { PlayerProvider } from '../player/PlayerProvider.jsx'
 import { useSharedKeepMoment } from '../player/keep-moment-context.js'
 import { usePlayer } from '../player/player-context.js'
 import { placeEntry } from '../player/entry-list.js'
+import { stampStyle } from '../passport/stamp-style.js'
 import { ListenView } from './ListenView.jsx'
 import { MEMBER, callsTo, flagOf, renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
 
@@ -43,6 +45,9 @@ const API = {
   'GET /places/random': { status: 200, body: { place: LAGOS_PLACE, stations: [COOL_FM, BEAT_FM], stationId: 22 } },
   'GET /stations/21/now-playing': nowPlaying(21, ZOMBIE),
   'GET /stations/22/now-playing': nowPlaying(22, null),
+  // Les moments du membre (tampons de la semaine sous la vue, ELS-116, et
+  // villes tamponnées de la carte) : aucun par défaut.
+  'GET /moments': { status: 200, body: { moments: [] } },
 }
 
 // Ouvre une adresse en version ordinateur. Reçoit l'adresse et les
@@ -279,7 +284,11 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
   it('aucun lien vers /lecteur ni /lieux/:id, ni sur la page Lieux, ni dans le passeport', async () => {
     stubAudio()
     const user = userEvent.setup()
-    openDesktop('/lieux')
+    // Un membre : « Tout le passeport » n'est proposé qu'à lui (ELS-116).
+    openDesktop('/lieux', {
+      'GET /auth/me': { status: 200, body: { user: MEMBER } },
+      'GET /passport': { status: 200, body: { countries: [] } },
+    })
     await listenToCoolFm(user)
     expect(linksToPlayerOrBoard()).toEqual([])
     expect(screen.queryByRole('link', { name: /Voir tout le direct/ })).not.toBeInTheDocument()
@@ -287,9 +296,9 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
     // Les autres vues de l'ordinateur ne mènent pas plus au lecteur ni
     // au tableau d'un lieu. (La page d'un thème n'existe plus sur
     // ordinateur depuis ELS-87 : voir pages/desktop-themes.test.jsx.)
-    await user.click(screen.getByRole('link', { name: 'Tout le passeport' }))
-    // La vue Passeport du visiteur (ELS-103).
-    await screen.findByRole('link', { name: 'Crée ton passeport pour les garder' })
+    await user.click(await screen.findByRole('link', { name: 'Tout le passeport' }))
+    // La vue Passeport du membre (ELS-103).
+    await screen.findByText('Ton passeport est encore vide.')
     expect(linksToPlayerOrBoard()).toEqual([])
   })
 
@@ -349,7 +358,9 @@ describe('Vue Écoute : prête pour un autre conteneur (tiroir d’ELS-110)', ()
         <AuthProvider>
           <PlayerProvider>
             <KeepMomentProvider>
-              <ListenView />
+              <MemberMomentsProvider>
+                <ListenView />
+              </MemberMomentsProvider>
             </KeepMomentProvider>
           </PlayerProvider>
         </AuthProvider>
@@ -369,14 +380,16 @@ describe('Vue Écoute (ELS-100) : la carte claire, « Ailleurs » et l’heure l
   it('la carte claire s’arrête après le lecteur : « Tout le passeport » est dessous, sur le fond encre', async () => {
     stubAudio()
     const user = userEvent.setup()
-    openDesktop('/lieux')
+    // Un membre : le visiteur n'a pas de passeport, donc pas ce lien
+    // (ELS-116, voir plus bas).
+    openDesktop('/lieux', { 'GET /auth/me': { status: 200, body: { user: MEMBER } } })
     await listenToCoolFm(user)
 
     const card = bar().querySelector('.listen-view__card')
     expect(card).not.toBeNull()
     expect(within(card).getByRole('button', { name: 'Tamponner ce moment' })).toBeInTheDocument()
     expect(within(card).queryByRole('link', { name: 'Tout le passeport' })).not.toBeInTheDocument()
-    expect(within(bar()).getByRole('link', { name: 'Tout le passeport' })).toBeInTheDocument()
+    expect(await within(bar()).findByRole('link', { name: 'Tout le passeport' })).toBeInTheDocument()
   })
 
   it('l’heure locale avance chaque minute, dans la vue Écoute', async () => {
@@ -513,9 +526,11 @@ describe('Vue Écoute (ELS-100) : « Moment tamponné », et le lieu tamponné p
         <AuthProvider>
           <PlayerProvider>
             <KeepMomentProvider>
-              <Start />
-              <ListenView />
-              <Probe />
+              <MemberMomentsProvider>
+                <Start />
+                <ListenView />
+                <Probe />
+              </MemberMomentsProvider>
             </KeepMomentProvider>
           </PlayerProvider>
         </AuthProvider>
@@ -529,5 +544,192 @@ describe('Vue Écoute (ELS-100) : « Moment tamponné », et le lieu tamponné p
     await user.click(await screen.findByRole('button', { name: 'Tamponner ce moment' }))
 
     await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('2'))
+  })
+})
+
+// --- ELS-116 : les tampons de la semaine sous la vue Écoute, sur le fond
+// encre. Mêmes tampons que la vue Passeport (même règle, même composant),
+// clic qui choisit la ville sur la carte sans toucher au son, moment tout
+// juste tamponné visible aussitôt, et le visiteur sans compte.
+const DAY = 24 * 60 * 60 * 1000
+const DAKAR = {
+  id: 3, name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar',
+  latitude: 14.7, longitude: -17.4, stationCount: 1,
+}
+const RADIO_DAKAR = { id: 31, name: 'Radio Dakar', streamUrl: 'https://flux.example/dakar', homepageUrl: null, title: null }
+
+// Un moment comme l'API le renvoie, gardé « daysAgo » jours avant l'instant
+// du test.
+function keptMoment(id, place, daysAgo, localTime) {
+  return {
+    id, stationId: 20 + id, themeId: null, stationName: `Radio ${id}`, placeName: place.name,
+    countryCode: place.countryCode, countryName: place.countryName, themeName: null, trackTitle: null,
+    keptAt: new Date(Date.now() - daysAgo * DAY).toISOString(), localTime,
+  }
+}
+
+const MEMBER_STAMPS_API = {
+  'GET /auth/me': { status: 200, body: { user: MEMBER } },
+  'GET /places': { status: 200, body: { places: [LAGOS, DAKAR] } },
+  'GET /places/3/stations': { status: 200, body: { place: DAKAR, stations: [RADIO_DAKAR] } },
+  'GET /moments': {
+    status: 200,
+    body: { moments: [keptMoment(2, DAKAR, 0.2, '2026-11-30T22:05:00'), keptMoment(1, LAGOS, 1, '2026-11-29T07:40:00')] },
+  },
+}
+
+// Les tampons de la semaine, sous la carte claire de la vue Écoute.
+const listenWeek = () => within(bar()).getByRole('region', { name: /^Cette semaine/ })
+
+describe('Vue Écoute (ELS-116) : les tampons de la semaine, membre', () => {
+  it('le titre, « Tout le passeport » vers la vue Passeport, et les mêmes tampons que la vue Passeport', async () => {
+    openDesktop('/lieux', MEMBER_STAMPS_API)
+
+    expect(await within(bar()).findByRole('heading', { level: 2, name: 'Cette semaine, 2 villes' })).toBeInTheDocument()
+    expect(within(listenWeek()).getByRole('link', { name: 'Tout le passeport' })).toHaveAttribute('href', '/passeport')
+    const stamps = within(listenWeek()).getAllByRole('listitem')
+    expect(stamps.map((stamp) => stamp.textContent)).toEqual([
+      expect.stringContaining('Dakar'), expect.stringContaining('Lagos'),
+    ])
+    expect(stamps.map(flagOf)).toEqual(['SN', 'NG'])
+    // Même dessin que dans la vue Passeport : il vient de la clé de la ville.
+    const dakar = within(listenWeek()).getByRole('button', { name: 'Dakar, 30 nov., 22 h 05 : choisir sur la carte' })
+    const { shape, line, color } = stampStyle('SN:Dakar')
+    expect(dakar).toHaveClass(`stamp--${shape}`, `stamp--${line}`, `stamp--${color}`)
+    // Sous la carte claire, pas dedans : sur le fond encre.
+    expect(bar().querySelector('.listen-view__card').contains(dakar)).toBe(false)
+  })
+
+  it('un clic sur un tampon choisit la ville sur la carte, sans lancer de son ni couper celui en cours', async () => {
+    const { play, pause } = stubAudio()
+    const user = userEvent.setup()
+    openDesktop('/lieux', MEMBER_STAMPS_API)
+    await listenToCoolFm(user)
+    play.mockClear()
+
+    await user.click(await within(bar()).findByRole('button', { name: 'Dakar, 30 nov., 22 h 05 : choisir sur la carte' }))
+
+    // La ville est choisie sur la carte (ELS-99 : plus de menu « Lieu »).
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Dakar, Sénégal, 1 radio' })).toHaveAttribute('aria-pressed', 'true'),
+    )
+    expect(play).not.toHaveBeenCalled()
+    expect(pause).not.toHaveBeenCalled()
+    // Cool FM joue toujours, dans la vue Écoute.
+    expect(within(bar()).getByText('Cool FM')).toBeInTheDocument()
+    expect(theAudio().src).toBe('https://flux.example/cool')
+  })
+
+  it('une grille longue (14 villes) : tous les tampons rendus, chacun un bouton nommé, sans mini-lecteur dans la vue Écoute', async () => {
+    // 14 villes, toutes sur la carte : chacune a un moment cette semaine.
+    const cities = Array.from({ length: 14 }, (_, index) => ({
+      id: 100 + index, name: `Ville ${index + 1}`, countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar',
+      latitude: 10 + index, longitude: -15 + index, stationCount: 1,
+    }))
+    stubAudio()
+    const user = userEvent.setup()
+    openDesktop('/lieux', {
+      ...MEMBER_STAMPS_API,
+      'GET /places': { status: 200, body: { places: [LAGOS, ...cities] } },
+      'GET /moments': {
+        status: 200,
+        body: { moments: cities.map((city, index) => keptMoment(index + 1, city, index * 0.4, '2026-11-30T10:00:00')) },
+      },
+    })
+    await listenToCoolFm(user)
+
+    expect(await within(bar()).findByRole('heading', { level: 2, name: 'Cette semaine, 14 villes' })).toBeInTheDocument()
+    const stamps = within(listenWeek()).getAllByRole('listitem')
+    expect(stamps).toHaveLength(14)
+    for (const [index, stamp] of stamps.entries()) {
+      expect(within(stamp).getByRole('button', { name: `Ville ${index + 1}, 30 nov., 10 h 00 : choisir sur la carte` })).toBeInTheDocument()
+    }
+    // Le lecteur est déjà en grand : pas de mini-lecteur qui couvrirait la grille.
+    expect(screen.queryByRole('region', { name: 'Mini-lecteur' })).not.toBeInTheDocument()
+  })
+
+  it('une ville qui n’est plus sur la carte : un tampon sans bouton, et aucune erreur', async () => {
+    openDesktop('/lieux', {
+      ...MEMBER_STAMPS_API,
+      'GET /moments': { status: 200, body: { moments: [keptMoment(1, { name: 'Lima', countryCode: 'PE', countryName: 'Pérou' }, 1, '2026-11-30T18:00:00')] } },
+    })
+    expect(await within(bar()).findByText('Plus sur la carte')).toBeInTheDocument()
+    expect(within(listenWeek()).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(bar()).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('un moment tamponné depuis la vue Écoute apparaît aussitôt, sans attendre la relecture des moments', async () => {
+    stubAudio()
+    let reads = 0
+    openDesktop('/lieux', {
+      ...MEMBER_STAMPS_API,
+      'POST /moments': { status: 201, body: { moment: { id: 9, stationId: 21, trackTitle: null } } },
+      // Première lecture : Dakar seul. Les relectures ne répondent jamais.
+      'GET /moments': () => (reads++ < 2
+        ? { status: 200, body: { moments: [keptMoment(2, DAKAR, 0.2, '2026-11-30T22:05:00')] } }
+        : new Promise(() => {})),
+    })
+    const user = userEvent.setup()
+    await listenToCoolFm(user)
+    expect(await within(bar()).findByRole('heading', { level: 2, name: 'Cette semaine, 1 ville' })).toBeInTheDocument()
+
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
+
+    expect(await within(bar()).findByRole('heading', { level: 2, name: 'Cette semaine, 2 villes' })).toBeInTheDocument()
+    const stamps = within(listenWeek()).getAllByRole('listitem')
+    expect(stamps[0]).toHaveTextContent('Lagos')
+    expect(stamps[1]).toHaveTextContent('Dakar')
+  })
+
+  it('une semaine sans moment : le titre et l’invitation, comme dans la vue Passeport', async () => {
+    openDesktop('/lieux', { ...MEMBER_STAMPS_API, 'GET /moments': { status: 200, body: { moments: [] } } })
+    expect(await within(bar()).findByRole('heading', { level: 2, name: 'Cette semaine, aucune ville' })).toBeInTheDocument()
+    expect(within(listenWeek()).getByText('Aucun tampon ces 7 derniers jours. Choisis une ville sur la carte pour l’écouter.')).toBeInTheDocument()
+  })
+
+  it('les moments ne peuvent pas être lus : le message et « Réessayer », sans tampons inventés', async () => {
+    const user = userEvent.setup()
+    let fail = true
+    openDesktop('/lieux', {
+      ...MEMBER_STAMPS_API,
+      'GET /moments': () => (fail
+        ? { status: 500, body: { error: { message: 'Erreur du serveur', details: [] } } }
+        : MEMBER_STAMPS_API['GET /moments']),
+    })
+    const retry = await within(bar()).findByRole('button', { name: 'Réessayer' })
+    expect(within(bar()).queryByRole('region', { name: /^Cette semaine/ })).not.toBeInTheDocument()
+    fail = false
+    await user.click(retry)
+    expect(await within(bar()).findByRole('heading', { level: 2, name: 'Cette semaine, 2 villes' })).toBeInTheDocument()
+  })
+})
+
+describe('Vue Écoute (ELS-116) : les tampons de la semaine, visiteur sans compte', () => {
+  it('sans moment en attente : seulement l’invitation, vers la vue Connexion, sans rien demander de privé', async () => {
+    const fetchMock = openDesktop('/lieux')
+
+    const create = await within(bar()).findByRole('link', { name: 'Crée ton passeport pour les garder' })
+    expect(create).toHaveAttribute('href', '/inscription')
+    expect(within(bar()).queryByRole('region', { name: /^Cette semaine/ })).not.toBeInTheDocument()
+    expect(within(bar()).queryByRole('link', { name: 'Tout le passeport' })).not.toBeInTheDocument()
+    expect(callsTo(fetchMock, 'GET', '/moments')).toHaveLength(0)
+  })
+
+  it('le moment en attente, dès le toucher de « Tamponner ce moment », en tampon, puis l’invitation', async () => {
+    stubAudio()
+    const user = userEvent.setup()
+    openDesktop('/lieux')
+    await listenToCoolFm(user)
+
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
+
+    const week = await within(bar()).findByRole('region', { name: 'Cette semaine, 1 ville' })
+    const stamp = within(week).getAllByRole('listitem')[0]
+    expect(stamp).toHaveTextContent('Lagos')
+    expect(stamp).toHaveTextContent('En attente')
+    expect(flagOf(stamp)).toBe('NG')
+    const { shape, color } = stampStyle('NG:Lagos')
+    expect(within(stamp).getByRole('button', { name: /^Lagos, .*En attente : choisir sur la carte$/ })).toHaveClass(`stamp--${shape}`, `stamp--${color}`)
+    expect(within(bar()).getByRole('link', { name: 'Crée ton passeport pour les garder' })).toHaveAttribute('href', '/inscription')
   })
 })

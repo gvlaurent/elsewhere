@@ -15,8 +15,11 @@ import { clearPendingMoment, readPendingMoment, savePendingMoment } from './pend
 // - status : 'idle', 'sending', 'kept' (gardé), 'needs-account' (compte
 //   demandé) ou 'error' ;
 // - moment : le moment concerné ({ stationId, stationName, placeId,
-//   placeName, themeSlug, seenTitle }) ; placeId n'est jamais envoyé à
-//   l'API (moments-api.js ne prend que stationId, themeSlug, seenTitle) ;
+//   placeName, countryCode, localTime, themeSlug, seenTitle }) ; placeId,
+//   countryCode et localTime (l'heure sur place au toucher) ne sont jamais
+//   envoyés à l'API (moments-api.js ne prend que stationId, themeSlug,
+//   seenTitle) : ils servent à la carte et aux tampons (ELS-100, ELS-103,
+//   ELS-116) ;
 // - keptPlaceId : l'identifiant du lieu du moment qui vient d'être gardé
 //   (status 'kept'), ou null. Sert à la carte, qui passe cette ville en
 //   pointillé (ELS-98, ELS-100) ;

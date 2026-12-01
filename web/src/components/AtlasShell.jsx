@@ -28,12 +28,19 @@
 // en attente (retour de l'inscription ou de la connexion, ADR-0011) part
 // donc une seule fois, même si l'on arrive sur une autre vue que l'Écoute.
 //
+// Juste dessous, MemberMomentsProvider (ELS-116) : les moments du membre,
+// lus une seule fois pour la carte (villes en pointillé), la vue Écoute et
+// la vue Passeport (tampons de la semaine), relus après chaque tampon. Il
+// est posé ici, et pas dans KeepMomentProvider, pour que player/ ne
+// dépende pas de passport/.
+//
 // Le lecteur (PlayerProvider) n'est pas ici : il entoure la coquille dans
 // Layout.jsx, au-dessus des versions ordinateur et téléphone. Passer de
 // l'une à l'autre ne recrée jamais l'élément audio.
 import { getPlaces } from '../api/places-api.js'
 import { useApiData } from '../hooks/use-api-data.js'
 import { PlacesDesktop } from '../pages/PlacesDesktop.jsx'
+import { MemberMomentsProvider } from '../passport/MemberMomentsProvider.jsx'
 import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
 import { PassportColumn } from './PassportColumn.jsx'
 
@@ -47,12 +54,17 @@ export function AtlasShell({ mainRef, isArriving, onArrivalEnd }) {
 
   return (
     <KeepMomentProvider>
-      <div className={isArriving ? 'atlas screen--arrive' : 'atlas'} onAnimationEnd={onArrivalEnd}>
-        <section className="atlas__map" aria-label="Carte des lieux">
-          <PlacesDesktop status={status} places={places} error={error} retry={retry} />
-        </section>
-        <PassportColumn mainRef={mainRef} />
-      </div>
+      {/* Les moments du membre, lus une seule fois pour la carte et la
+          colonne (ELS-116). Dans KeepMomentProvider : ils sont relus après
+          chaque tampon. */}
+      <MemberMomentsProvider>
+        <div className={isArriving ? 'atlas screen--arrive' : 'atlas'} onAnimationEnd={onArrivalEnd}>
+          <section className="atlas__map" aria-label="Carte des lieux">
+            <PlacesDesktop status={status} places={places} error={error} retry={retry} />
+          </section>
+          <PassportColumn mainRef={mainRef} />
+        </div>
+      </MemberMomentsProvider>
     </KeepMomentProvider>
   )
 }

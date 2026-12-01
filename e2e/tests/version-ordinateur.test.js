@@ -120,8 +120,10 @@ test('en grand écran : la carte à gauche, la colonne passeport à droite, de l
 
   await test.step('changer de vue : l’adresse change, le son continue, sans nouveau flux ; le mini-lecteur apparaît', async () => {
     const before = (await playedSources(page)).length;
-    await listen.getByRole('link', { name: 'Tout le passeport' }).click();
-    await expect(page).toHaveURL(/\/passeport$/);
+    // Le visiteur n'a pas de lien « Tout le passeport » (ELS-116) : il
+    // change de vue par l'invitation, vers la vue Connexion.
+    await listen.getByRole('link', { name: 'Crée ton passeport pour les garder' }).click();
+    await expect(page).toHaveURL(/\/inscription$/);
     const mini = column.getByRole('region', { name: 'Mini-lecteur' });
     await expect(mini).toContainText('Lagos Jazz Club');
     await expect(mini).toContainText(/Lagos, \d{1,2} h \d{2}/);
@@ -183,7 +185,9 @@ test('au clavier : d’abord le lien d’évitement, puis la carte (un seul arr�
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Tout le passeport' })).toBeFocused();
+  // Visiteur, sans radio : le premier lien de la vue Écoute est
+  // l'invitation sous la carte claire (ELS-116).
+  await expect(page.getByRole('link', { name: 'Crée ton passeport pour les garder' })).toBeFocused();
 });
 
 test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle du téléphone, sans rien couper', async ({ page }) => {

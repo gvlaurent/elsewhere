@@ -1,8 +1,10 @@
 // Tests des tampons de la semaine (ELS-103) : les villes des moments gardés
 // pendant les 7 derniers jours, une seule fois chacune, de la plus récente
-// à la plus ancienne.
+// à la plus ancienne. Depuis ELS-116 : le moment tout juste tamponné
+// placé en tête sans attendre la relecture (withJustKept), et la clé de
+// ville unique, partagée avec la carte.
 import { describe, expect, it } from 'vitest'
-import { WEEK_MS, cityKey, weekStamps } from './week-stamps.js'
+import { WEEK_MS, cityKey, weekStamps, withJustKept } from './week-stamps.js'
 
 const NOW = Date.parse('2026-12-01T12:00:00Z')
 const DAY = 24 * 60 * 60 * 1000
@@ -54,5 +56,42 @@ describe('weekStamps', () => {
 describe('cityKey', () => {
   it('relie le code du pays et le nom de la ville', () => {
     expect(cityKey('SN', 'Dakar')).toBe('SN:Dakar')
+  })
+
+  it('une seule clé pour la carte et les tampons (ELS-116) : le séparateur « : » ne change pas le dessin d’ELS-103', () => {
+    expect(cityKey('KR', 'Séoul')).toBe('KR:Séoul')
+  })
+})
+
+describe('withJustKept (ELS-116)', () => {
+  const stamps = () => weekStamps([moment(2, 'Lagos', 'NG', 1), moment(1, 'Dakar', 'SN', 2)], NOW)
+  // Le moment tel que « Garder ce moment » le note au toucher (use-keep-moment.js).
+  const kept = { stationId: 11, placeName: 'Tokyo', countryCode: 'JP', localTime: '2026-12-01T21:00:00' }
+
+  it('sans moment tout juste gardé : les tampons tels quels', () => {
+    const list = stamps()
+    expect(withJustKept(list, null)).toBe(list)
+  })
+
+  it('une ville nouvelle : son tampon arrive en tête, avec l’heure sur place notée au toucher', () => {
+    const list = withJustKept(stamps(), kept)
+    expect(list.map((stamp) => stamp.key)).toEqual(['JP:Tokyo', 'NG:Lagos', 'SN:Dakar'])
+    expect(list[0]).toMatchObject({ placeName: 'Tokyo', countryCode: 'JP', localTime: '2026-12-01T21:00:00' })
+  })
+
+  it('une ville déjà dans la semaine : elle remonte en tête, une seule fois', () => {
+    const list = withJustKept(stamps(), { ...kept, placeName: 'Dakar', countryCode: 'SN' })
+    expect(list.map((stamp) => stamp.key)).toEqual(['SN:Dakar', 'NG:Lagos'])
+  })
+
+  it('déjà en tête (la relecture l’a donné) : la liste ne change pas', () => {
+    const list = stamps()
+    expect(withJustKept(list, { ...kept, placeName: 'Lagos', countryCode: 'NG' })).toBe(list)
+  })
+
+  it('un moment sans ville ni pays (page d’un thème) : rien n’est inventé', () => {
+    const list = stamps()
+    expect(withJustKept(list, { ...kept, placeName: null })).toBe(list)
+    expect(withJustKept(list, { ...kept, countryCode: null })).toBe(list)
   })
 })

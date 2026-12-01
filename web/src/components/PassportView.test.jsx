@@ -7,7 +7,7 @@
 // (PassportPage.test.jsx, inchangé).
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { savePendingMoment } from '../player/pending-moment.js'
 import { stampStyle } from '../passport/stamp-style.js'
 import { MEMBER, callsTo, flagOf, renderApp, stubApi, stubAudio, stubMedia } from '../test-utils.jsx'
@@ -114,6 +114,25 @@ describe('Vue Passeport (ordinateur) : membre', () => {
     expect(countries[0]).toHaveTextContent('2 moments · dernier le 30 novembre 2026')
     expect(countries.map(flagOf)).toEqual(['SN', 'NG', 'PE'])
     expect(within(column()).getByRole('link', { name: 'Tous mes moments' })).toHaveAttribute('href', '/moments')
+  })
+
+  it('une seule lecture des moments pour la vue et la carte (ELS-116)', async () => {
+    const fetchMock = openDesktop('/passeport', MEMBER_API())
+    expect(await within(column()).findByRole('heading', { level: 2, name: 'Cette semaine, 2 villes' })).toBeInTheDocument()
+    expect(callsTo(fetchMock, 'GET', '/moments')).toHaveLength(1)
+  })
+
+  it('la vue relit les moments partagés à son ouverture : un moment supprimé ailleurs ne reste pas compté (ELS-116)', async () => {
+    const user = userEvent.setup()
+    let moments = MOMENTS()
+    const fetchMock = openDesktop('/lieux', { ...MEMBER_API(), 'GET /moments': () => ({ status: 200, body: { moments } }) })
+    await vi.waitFor(() => expect(callsTo(fetchMock, 'GET', '/moments')).toHaveLength(1))
+    // Lagos est supprimé ailleurs (un autre onglet) avant d'ouvrir la vue Passeport.
+    moments = MOMENTS().filter((item) => item.placeName !== 'Lagos')
+    await user.click(await screen.findByRole('link', { name: 'Tout le passeport' }))
+    expect(await within(column()).findByRole('heading', { level: 2, name: 'Cette semaine, 1 ville' })).toBeInTheDocument()
+    expect(within(column()).getByText('3 moments gardés')).toBeInTheDocument()
+    expect(callsTo(fetchMock, 'GET', '/moments')).toHaveLength(2)
   })
 
   it('le pied de la vue compte les pays traversés et les moments gardés', async () => {

@@ -12,7 +12,8 @@
 //   3 pays traversés                3 moments gardés   ← pied
 //
 // D'où viennent les données (aucune nouvelle route ni table) :
-// - les tampons : GET /api/moments, réduits aux 7 derniers jours et à une
+// - les tampons : GET /api/moments, lu une seule fois pour la carte et la
+//   colonne (MemberMomentsProvider, ELS-116), réduits aux 7 derniers jours et à une
 //   ville chacun par weekStamps (passport/week-stamps.js) ;
 // - « Tout le passeport » et « N pays traversés » : GET /api/passport (le
 //   passeport par pays d'ELS-20) ;
@@ -21,68 +22,46 @@
 //   porte pas l'identifiant de son lieu, seulement son nom et son pays : on
 //   le retrouve dans cette liste.
 //
-// Un clic sur un tampon choisit la ville sur la carte : il navigue vers
-// /lieux avec state.placeId, le même renvoi que /lieux/:id
-// (desktop-redirects.jsx), lu par la carte (PlacesDesktop). Il ne lance
-// pas le son.
+// Les tampons (titre, grille, clic qui choisit la ville sur la carte sans
+// lancer le son, visiteur) sont écrits une fois dans WeekStamps.jsx et
+// partagés avec la vue Écoute (ELS-116).
 //
-// Sans compte, rien de privé n'est demandé à l'API. L'application ne garde
-// pas d'historique des écoutes sans compte : le seul tampon possible est le
-// moment en attente (ELS-26, sessionStorage), avec l'heure sur place notée
-// au toucher si on la connaît, puis l'invitation « Crée ton passeport pour
-// les garder », vers la vue Connexion (/inscription), qui ramène ici après
-// le succès (ELS-106). Le visiteur n'a ni
-// « Tout le passeport » ni compteurs : il n'a pas de passeport.
+// Sans compte, rien de privé n'est demandé à l'API : le moment en attente
+// s'il existe, puis l'invitation « Crée ton passeport pour les garder »
+// (VisitorWeekStamps) ; après l'inscription, la vue Connexion ramène ici
+// (state.from, ELS-106). Le visiteur n'a ni « Tout le passeport » ni
+// compteurs : il n'a pas de passeport.
 //
 // Sur téléphone, /passeport garde son écran actuel (PassportPage.jsx) ;
 // ELS-113 posera les vues dans le tiroir.
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { getMoments } from '../api/moments-api.js'
+import { Link } from 'react-router'
 import { getPassport } from '../api/passport-api.js'
-import { getPlaces } from '../api/places-api.js'
 import { useAuth } from '../auth/auth-context.js'
-import { useApiData } from '../hooks/use-api-data.js'
 import { useMemberData } from '../hooks/use-member-data.js'
-import { formatCountryCount, formatKeptCount, formatMomentCount, formatWeekTitle } from '../pages/passport-text.js'
-import { cityKey, weekStamps } from '../passport/week-stamps.js'
-import { readPendingMoment } from '../player/pending-moment.js'
-import { formatMomentLocalDate, formatMomentShortTime } from '../time/moment-time.js'
+import { formatCountryCount, formatKeptCount, formatMomentCount } from '../pages/passport-text.js'
+import { useMemberMomentsData } from '../passport/use-member-moments.js'
+import { usePendingMoment, useStampPlaces } from '../passport/use-week-stamps.js'
+import { weekStamps } from '../passport/week-stamps.js'
+import { formatMomentLocalDate } from '../time/moment-time.js'
 import { Icon } from './Icon.jsx'
 import { LoadError } from './LoadError.jsx'
 import { MembersOnly } from './MembersOnly.jsx'
 import { PixelFlag } from './PixelArt.jsx'
-import { Stamp } from './Stamp.jsx'
+import { MemberWeekStamps, VisitorWeekStamps } from './WeekStamps.jsx'
 
 const TITLE = 'Passeport'
-const NO_PLACES = []
 // L'ancre de « Tout le passeport » : la liste des pays, plus bas dans la vue.
 const ALL_COUNTRIES_ID = 'tout-le-passeport'
-const SELECT_ACTION = 'choisir sur la carte'
-// La note d'un tampon dont la ville n'est plus sur la carte.
-const OFF_MAP = 'Plus sur la carte'
-const PENDING = 'En attente'
 
 // Ne reçoit rien. Renvoie la vue : celle du visiteur sans compte, ou celle
 // du membre, gardée par MembersOnly (attente de la session, serveur
 // injoignable, session expirée).
 export function PassportView() {
   const { user, isLoading, loadError } = useAuth()
-  // La liste publique des lieux, pour retrouver la ville d'un tampon sur la
-  // carte. Si elle manque, les tampons restent visibles, sans clic.
-  const places = useApiData(getPlaces)
-  const placeList = places.status === 'success' ? places.data : NO_PLACES
-  // Liste lue : une ville qui n'y est pas est vraiment hors de la carte.
-  // Pendant la lecture (ou en cas d'erreur), on ne l'affirme pas.
-  const placesReady = places.status === 'success'
-  const navigate = useNavigate()
-
-  // Choisit un lieu sur la carte. Reçoit son identifiant. La carte lit
-  // state.placeId à chaque navigation (PlacesDesktop) ; /lieux ouvre la
-  // vue Écoute. Aucun play() : choisir n'est pas écouter.
-  function selectPlace(placeId) {
-    navigate('/lieux', { state: { placeId } })
-  }
+  // La liste publique des lieux et le choix d'une ville sur la carte, pour
+  // le clic sur un tampon (WeekStamps.jsx, passport/use-week-stamps.js).
+  const stampPlaces = useStampPlaces()
 
   const isVisitor = !isLoading && !loadError && !user
   return (
@@ -94,35 +73,23 @@ export function PassportView() {
         Retour à l’écoute
       </Link>
       {isVisitor ? (
-        <VisitorPassport places={placeList} placesReady={placesReady} onSelect={selectPlace} />
+        <VisitorPassport stampPlaces={stampPlaces} />
       ) : (
         <MembersOnly title={TITLE}>
-          <MemberPassport places={placeList} placesReady={placesReady} onSelect={selectPlace} />
+          <MemberPassport stampPlaces={stampPlaces} />
         </MembersOnly>
       )}
     </div>
   )
 }
 
-// Retrouve un lieu de la carte à partir du pays et du nom d'une ville.
-// Reçoit la liste des lieux, le code du pays et le nom. Renvoie le lieu,
-// ou null s'il n'est pas sur la carte.
-// Limites connues, assumées (un moment ne garde pas l'identifiant de son
-// lieu, seulement des copies de son nom et de son pays) :
-// - deux lieux du même nom dans un même pays : le premier de la liste
-//   gagne (aucun cas aujourd'hui : un lieu par capitale, ADR-0019) ;
-// - ville renommée depuis le moment, ou sans radio en direct (l'API ne
-//   liste que les lieux qui en ont) : null. Le tampon reste visible, sans
-//   bouton, avec la note « Plus sur la carte ».
-function findPlace(places, countryCode, placeName) {
-  return places.find((place) => place.countryCode === countryCode && place.name === placeName) ?? null
-}
-
-// Le passeport d'un membre connecté. Reçoit la liste des lieux,
-// placesReady (la liste est-elle lue ?) et onSelect(placeId). Renvoie le titre, puis le chargement, l'erreur, ou les
+// Le passeport d'un membre connecté. Reçoit stampPlaces (ce que renvoie
+// useStampPlaces). Renvoie le titre, puis le chargement, l'erreur, ou les
 // tampons, tous les pays et les compteurs.
-function MemberPassport({ places, placesReady, onSelect }) {
-  const moments = useMemberData(getMoments)
+function MemberPassport({ stampPlaces }) {
+  // Les moments partagés avec la carte et la vue Écoute (une seule lecture
+  // de GET /api/moments, ELS-116), relus à l'ouverture de la vue.
+  const moments = useMemberMomentsData()
   const passport = useMemberData(getPassport)
   // « Maintenant », lu une fois à l'ouverture de la vue : la semaine ne
   // glisse pas pendant qu'on la regarde.
@@ -141,33 +108,12 @@ function MemberPassport({ places, placesReady, onSelect }) {
     const stamps = weekStamps(moments.data, now)
     content = (
       <>
-        <WeekStamps count={stamps.length} withAllLink>
-          {stamps.length === 0 ? (
-            <p className="passport-view__empty">
-              Aucun tampon ces 7 derniers jours. Choisis une ville sur la carte pour l’écouter.
-            </p>
-          ) : (
-            <ul className="passport-view__stamps">
-              {stamps.map((stamp) => {
-                const place = findPlace(places, stamp.countryCode, stamp.placeName)
-                return (
-                  <li key={stamp.key}>
-                    <Stamp
-                      stampKey={stamp.key}
-                      name={stamp.placeName}
-                      detail={formatMomentShortTime(stamp.localTime) ?? ''}
-                      dateTime={stamp.localTime}
-                      countryCode={stamp.countryCode}
-                      note={placesReady && !place ? OFF_MAP : undefined}
-                      onSelect={place ? () => onSelect(place.id) : undefined}
-                      actionLabel={SELECT_ACTION}
-                    />
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </WeekStamps>
+        <MemberWeekStamps
+          stamps={stamps}
+          // Une ancre dans la même vue : la liste des pays est plus bas.
+          allLink={<a href={`#${ALL_COUNTRIES_ID}`}>Tout le passeport</a>}
+          {...stampPlaces}
+        />
         <AllCountries countries={passport.data} />
         <div className="passport-view__counts">
           <p>{formatCountryCount(passport.data.length)}</p>
@@ -184,24 +130,6 @@ function MemberPassport({ places, placesReady, onSelect }) {
       <h1 className="visually-hidden">{TITLE}</h1>
       {content}
     </>
-  )
-}
-
-// Le bloc des tampons. Reçoit count (le nombre de villes), withAllLink
-// (montrer le lien « Tout le passeport ») et children (les tampons ou le
-// message). Renvoie une région nommée par son titre.
-function WeekStamps({ count, withAllLink, children }) {
-  return (
-    <section className="passport-view__week" aria-labelledby="passport-week-title">
-      <div className="passport-view__week-head">
-        <h2 id="passport-week-title" className="passport-view__heading">
-          {formatWeekTitle(count)}
-        </h2>
-        {/* Une ancre dans la même vue : la liste des pays est plus bas. */}
-        {withAllLink && <a href={`#${ALL_COUNTRIES_ID}`}>Tout le passeport</a>}
-      </div>
-      {children}
-    </section>
   )
 }
 
@@ -244,61 +172,16 @@ function AllCountries({ countries }) {
   )
 }
 
-// Le passeport d'un visiteur sans compte. Reçoit la liste des lieux,
-// placesReady et onSelect(placeId). Renvoie le moment en attente en tampon
-// s'il existe, puis l'invitation à créer son passeport. Aucun appel privé
-// à l'API.
-function VisitorPassport({ places, placesReady, onSelect }) {
-  // Lu une seule fois, à l'ouverture de la vue (sessionStorage).
-  const [pending] = useState(readPendingMoment)
-  // Le lieu sur la carte, seulement pour le clic. Le dessin, lui, n'attend
-  // pas la liste des lieux (voir pendingStampKey).
-  const place = pending?.placeId ? (places.find((candidate) => candidate.id === pending.placeId) ?? null) : null
-  const time = pending ? formatMomentShortTime(pending.localTime) : null
-
+// Le passeport d'un visiteur sans compte. Reçoit stampPlaces (ce que
+// renvoie useStampPlaces). Renvoie le titre caché, le moment en attente en
+// tampon s'il existe (sinon une semaine vide), puis l'invitation à créer
+// son passeport. Aucun appel privé à l'API.
+function VisitorPassport({ stampPlaces }) {
+  const pending = usePendingMoment()
   return (
     <>
       <h1 className="visually-hidden">{TITLE}</h1>
-      <WeekStamps count={pending ? 1 : 0} withAllLink={false}>
-        {pending ? (
-          <ul className="passport-view__stamps">
-            <li>
-              <Stamp
-                stampKey={pendingStampKey(pending)}
-                name={pending.placeName ?? pending.stationName ?? 'Moment en attente'}
-                // La date et l'heure sur place au toucher, si on les connaît.
-                detail={time ?? undefined}
-                dateTime={time ? pending.localTime : undefined}
-                countryCode={pending.countryCode ?? undefined}
-                note={placesReady && pending.placeId && !place ? `${PENDING} · ${OFF_MAP}` : PENDING}
-                onSelect={place ? () => onSelect(place.id) : undefined}
-                actionLabel={SELECT_ACTION}
-              />
-            </li>
-          </ul>
-        ) : (
-          <p className="passport-view__empty">Aucun tampon pour l’instant.</p>
-        )}
-      </WeekStamps>
-      <p className="passport-view__create">
-        {/* state.from (ELS-106) : après l'inscription, la vue Connexion
-            ramène ici, au Passeport, et non à l'Écoute par défaut. */}
-        <Link to="/inscription" state={{ from: '/passeport' }}>
-          Crée ton passeport pour les garder
-        </Link>
-      </p>
+      <VisitorWeekStamps pending={pending} withEmptyWeek {...stampPlaces} />
     </>
   )
-}
-
-// La clé de dessin du tampon d'un moment en attente, tirée du moment
-// lui-même : stable dès le premier affichage, sans attendre la liste des
-// lieux. Avec le pays et la ville, la même clé que le tampon de cette
-// ville une fois le compte créé (« SN:Dakar ») ; sinon la ville seule ;
-// sinon la station (moment pris d'une page de thème, sans lieu). Jamais
-// « undefined ». Reçoit le moment en attente ; renvoie la clé.
-function pendingStampKey(pending) {
-  if (pending.countryCode && pending.placeName) return cityKey(pending.countryCode, pending.placeName)
-  if (pending.placeName) return `lieu:${pending.placeName}`
-  return `station:${pending.stationId}`
 }

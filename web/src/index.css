@@ -1393,18 +1393,6 @@ html:has(.entry--leaving) {
   margin: 0;
 }
 
-/* « Tout le passeport », sous la carte, sur le fond encre : un lien bleu
-   ciel (jeton des liens de la colonne), avec le focus ciel. */
-.listen-view__more {
-  --focus-couleur: var(--tampon-ciel);
-  margin: 0;
-  padding: 0 10px;
-}
-
-.listen-view__more a {
-  color: var(--tampon-ciel);
-}
-
 .listen-view__place {
   display: flex;
   align-items: flex-start;
@@ -1626,7 +1614,8 @@ html:has(.entry--leaving) {
    passent en texte secondaire de la colonne. */
 .passport-view .lead,
 .passport-view .note,
-.passport-view__empty {
+.passport-view__empty,
+.week-stamps__empty {
   color: var(--texte-colonne-2);
 }
 
@@ -1638,7 +1627,7 @@ html:has(.entry--leaving) {
   gap: 22px;
 }
 
-.passport-view__week-head {
+.week-stamps__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -1646,25 +1635,27 @@ html:has(.entry--leaving) {
   margin-bottom: 14px;
 }
 
-.passport-view__heading {
+.passport-view__heading,
+.week-stamps__title {
   margin: 0;
   font-family: var(--police-texte);
   font-size: 15px;
   font-weight: 600;
 }
 
-.passport-view__week-head a {
+.week-stamps__head a {
   font-size: 13px;
 }
 
-.passport-view__empty {
+.passport-view__empty,
+.week-stamps__empty {
   margin: 0;
   font-size: 14px;
 }
 
 /* La grille des tampons : 3 colonnes. Un peu d'air autour de chaque
    tampon, pour que les angles ne se chevauchent pas. */
-.passport-view__stamps {
+.week-stamps__list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px 10px;
@@ -1800,12 +1791,12 @@ html:has(.entry--leaving) {
 }
 
 .passport-view__more,
-.passport-view__create {
+.week-stamps__create {
   margin: 12px 0 0;
 }
 
 .passport-view__more a,
-.passport-view__create a {
+.week-stamps__create a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1828,6 +1819,44 @@ html:has(.entry--leaving) {
   margin: 0;
 }
 /* --- fin ELS-103 */
+
+/* --- ELS-116 : les tampons de la semaine sous la vue Écoute
+   (ListenView.jsx), maquette docs/design/atlas/ecran-principal.html (bas
+   de la colonne). La grille et ses tampons sont ceux de la vue Passeport
+   (WeekStamps.jsx, classes week-stamps et stamp du bloc ELS-103) ; ici,
+   seulement leur place sous la carte claire, sur le fond encre : liens et
+   focus bleu ciel (contraste d'au moins 4,5:1, atlas-tokens.test.js).
+   La colonne défile (.passport-column__view, overflow-y: auto) : une
+   longue grille reste lisible jusqu'en bas. Le mini-lecteur n'est pas
+   montré dans la vue Écoute, et ailleurs il suit la vue au lieu de la
+   recouvrir (frère de la vue dans la colonne en flex). */
+.listen-view__stamps {
+  --focus-couleur: var(--tampon-ciel);
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 16px;
+  color: var(--page-passeport);
+}
+
+.listen-view__stamps a:not([class]) {
+  color: var(--tampon-ciel);
+}
+
+/* « Crée ton passeport pour les garder », seul sans moment en attente :
+   pas de marge au-dessus. */
+.listen-view__stamps .week-stamps__create:first-child {
+  margin-top: 0;
+}
+
+/* Le message d'erreur des moments garde son cadre clair et lisible. */
+.listen-view__stamps .load-error {
+  --focus-couleur: var(--primaire);
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--page-passeport);
+  color: var(--encre);
+}
+/* --- fin ELS-116 */
 
 /* Le mini-lecteur de la colonne (PassportMiniPlayer.jsx), en bas. */
 .passport-mini {

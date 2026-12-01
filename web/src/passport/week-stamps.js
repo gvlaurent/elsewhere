@@ -14,15 +14,27 @@
 // (keptAt). C'est sans risque : la date vient du serveur, jamais du
 // navigateur, et un tel moment est forcément tout récent.
 //
-// Fonction pure (sans React ni navigateur, « maintenant » est reçu) :
-// testée seule (week-stamps.test.js).
+// Depuis ELS-116, la même règle sert aussi sous la vue Écoute : un moment
+// tout juste tamponné y apparaît aussitôt (withJustKept), sans attendre la
+// relecture de GET /api/moments.
+//
+// Fonctions pures (sans React ni navigateur, « maintenant » est reçu) :
+// testées seules (week-stamps.test.js).
 
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 // La clé d'une ville : le code du pays et le nom, « SN:Dakar ». Le pays
 // sépare deux villes de même nom (Santiago du Chili et d'Espagne). Elle
 // sert aussi de clé au dessin du tampon (stamp-style.js) : une ville garde
-// le même tampon, quel que soit le moment qui l'a fait entrer.
+// le même tampon, quel que soit le moment qui l'a fait entrer. C'est la
+// seule clé de ville de l'interface (ELS-116) : la carte s'en sert aussi
+// pour ses villes déjà tamponnées (map/use-stamped-places.js). Le
+// séparateur « : » ne doit pas changer, sinon le dessin des tampons
+// changerait.
+// Limite connue : un moment ne garde pas l'identifiant de son lieu,
+// seulement une copie de son nom et de son pays (docs/donnees.md). Deux
+// lieux du même nom dans le même pays auraient donc la même clé ; cela
+// n'arrive pas avec une capitale par pays (ADR-0019).
 export function cityKey(countryCode, placeName) {
   return `${countryCode}:${placeName}`
 }
@@ -53,4 +65,33 @@ export function weekStamps(moments, now) {
     })
   }
   return [...stamps.values()]
+}
+
+// Place en tête le tampon du moment tout juste gardé (« Tamponner ce
+// moment », ELS-116), sans attendre que la relecture de GET /api/moments
+// le renvoie. Reçoit les tampons (ceux de weekStamps) et le moment tel que
+// « Garder ce moment » l'a noté au toucher ({ placeName, countryCode,
+// localTime… }, use-keep-moment.js), ou null. Renvoie les tampons :
+// - la même liste si rien n'est à ajouter (aucun moment, moment sans ville
+//   ni pays, ou ville déjà en tête parce que la relecture l'a donnée) ;
+// - sinon, une nouvelle liste, la ville en tête et retirée de plus bas.
+// L'heure sur place est celle notée au toucher ; la relecture la remplace
+// par celle du serveur.
+export function withJustKept(stamps, kept) {
+  // Jamais de ville inventée : sans nom ou sans pays, rien n'est ajouté.
+  if (!kept?.placeName || !kept.countryCode) return stamps
+  const key = cityKey(kept.countryCode, kept.placeName)
+  if (stamps[0]?.key === key) return stamps
+  const stamp = {
+    key,
+    placeName: kept.placeName,
+    countryCode: kept.countryCode,
+    // Le nom du pays n'est pas noté au toucher : il n'est pas affiché sur
+    // un tampon, on ne le devine pas.
+    countryName: null,
+    localTime: kept.localTime ?? null,
+    // Pas encore d'identifiant : le serveur le donne à la relecture.
+    momentId: null,
+  }
+  return [stamp, ...stamps.filter((other) => other.key !== key)]
 }
