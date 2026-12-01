@@ -293,7 +293,7 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
   it('/lieux/:id d’un lieu absent de la liste, ou mal formé : la page Lieux, sans lieu choisi', async () => {
     for (const path of ['/lieux/99', '/lieux/abc']) {
       openDesktop(path)
-      await screen.findByRole('button', { name: /^Choisir Lagos/ })
+      await screen.findByRole('button', { name: /^Lagos, Nigeria/ })
       expect(placeMenu()).toHaveDisplayValue('Choisir un lieu')
       expect(screen.getByRole('combobox', { name: 'Radio' })).toBeDisabled()
       cleanup()

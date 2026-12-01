@@ -3,11 +3,11 @@
 // Preuve attendue :
 // - l'écran d'entrée s'affiche à chaque ouverture par « / » (et non plus
 //   une fois par séance, comme sur téléphone) ;
-// - la carte du monde prend toute la largeur, sans faire défiler la page,
-//   avec un point-bouton par lieu qui a une position, et les ondes animées
-//   au survol et sur le lieu choisi (ELS-70, ELS-83, ADR-0019) ;
-// - un clic sur le point de Lagos choisit Lagos dans le menu « Lieu » ;
-// - choisir une radio ne lance aucun son, « Écouter » la lance et fait
+// - la carte Atlas (ELS-98) tient dans sa zone sans faire défiler la page,
+//   avec un bouton par ville qui a une position, son info-bulle au survol
+//   (le détail de la carte est dans carte-atlas.test.js) ;
+// - un clic sur Lagos choisit Lagos dans le menu « Lieu » ;
+// - choisir une radio dans le menu ne lance aucun son, « Écouter » la lance et fait
 //   apparaître le lecteur dans la vue Écoute de la colonne passeport
 //   (ELS-97) ;
 // - « Surprends-moi » lance une radio ;
@@ -56,51 +56,43 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     await passEntryScreen(page);
   });
 
-  await test.step('la carte prend toute la largeur de sa zone, à gauche de la colonne passeport, la page ne défile pas', async () => {
+  await test.step('la carte est à gauche de la colonne passeport, au-dessus de la barre de choix ; la page ne défile pas', async () => {
     const map = await boxOf(page.locator('.places-map'));
     const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
     // 1280 px moins la colonne passeport (ELS-97) et les marges.
     expect(map.width).toBeGreaterThan(800);
-    // Sa largeur est celle de la barre de choix, posée dessous. On mesure
-    // après la fin du zoom d'arrivée, qui laisse des fractions de pixel.
-    await expect.poll(async () => {
-      const mapBox = await boxOf(page.locator('.places-map'));
-      const pickerBox = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
-      return Math.abs(mapBox.width - pickerBox.width);
-    }).toBeLessThanOrEqual(1);
     expect(picker.y).toBeGreaterThanOrEqual(map.y + map.height);
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  await test.step('un point par lieu qui a une position, d’ouest en est, hors de l’ordre de tabulation ; l’animation et la bulle au survol', async () => {
-    const dots = page.getByRole('list', { name: 'Lieux sur la carte' }).getByRole('button');
+  await test.step('un bouton par ville qui a une position, d’ouest en est ; l’info-bulle au survol', async () => {
+    const points = page.getByRole('list', { name: 'Villes en direct sur la carte' }).getByRole('button');
     // Le lieu piégé des tests de sécurité n'a pas de position : pas de point.
-    await expect(dots).toHaveCount(2);
-    await expect(dots.nth(0)).toHaveAccessibleName('Choisir Lisbonne, Portugal');
-    await expect(dots.nth(1)).toHaveAccessibleName('Choisir Lagos, Nigeria');
-    // Le menu « Lieu » est le chemin clavier (ADR-0019).
-    await expect(dots.nth(1)).toHaveAttribute('tabindex', '-1');
-    // Le point fait une case de la carte (1/120 de sa largeur).
-    const map = await boxOf(page.locator('.places-map'));
-    const lagosBox = await boxOf(dots.nth(1));
-    expect(Math.abs(lagosBox.width - map.width / 120)).toBeLessThanOrEqual(1);
-    // Aucune animation tant que rien n'est choisi ni survolé.
-    await expect(page.locator('.map-dot__signal')).toHaveCount(0);
+    await expect(points).toHaveCount(2);
+    await expect(points.nth(0)).toHaveAccessibleName('Lisbonne, Portugal, 2 radios');
+    await expect(points.nth(1)).toHaveAccessibleName('Lagos, Nigeria, 3 radios');
+    // Un seul arrêt de la touche Tab dans la carte (ELS-98).
+    await expect(points.nth(0)).toHaveAttribute('tabindex', '0');
+    await expect(points.nth(1)).toHaveAttribute('tabindex', '-1');
 
-    await dots.nth(1).hover();
+    // Le survol lit d'avance les radios de Lagos (ELS-98) : on attend la
+    // réponse, pour que le clic suivant lance le son à coup sûr.
+    const read = page.waitForResponse((response) => /\/api\/places\/\d+\/stations$/.test(new URL(response.url()).pathname));
+    await points.nth(1).hover();
     await expect(page.getByRole('tooltip')).toContainText('Lagos, Nigeria');
-    await expect(page.locator('.map-dot__signal')).toHaveCount(1);
+    await read;
   });
 
-  await test.step('un clic sur le point de Lagos choisit Lagos ; le focus passe au menu « Radio »', async () => {
-    await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
+  await test.step('un clic sur Lagos choisit Lagos et lance une de ses radios', async () => {
+    const lagos = page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' });
+    await lagos.click();
     await expect(placeMenu.locator('option:checked')).toHaveText('Nigeria — Lagos');
-    await expect(radioMenu).toBeFocused();
-    await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toHaveAttribute('aria-pressed', 'true');
-    // L'animation reste sur le lieu choisi quand la souris s'en va.
+    await expect.poll(async () => (await playedSources(page)).length).toBe(1);
+    await expect(bar).toContainText('Lagos');
+    await expect(lagos).toHaveAttribute('aria-pressed', 'true');
     await page.mouse.move(5, 5);
-    await expect(page.locator('.map-dot--selected .map-dot__signal')).toBeVisible();
+    await expect(page.locator('.map-point--selected .map-point__button')).toBeVisible();
     // La page n'a pas changé d'adresse.
     await expect(page).toHaveURL(/\/lieux$/);
     // Plus de lien vers le tableau du direct : tout se fait ici (ELS-86).
@@ -122,8 +114,8 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     // Les flèches du clavier parcourent les options : aucun son non plus.
     await radioMenu.press('ArrowUp');
     await radioMenu.selectOption(await jazz.getAttribute('value'));
-    expect(await playedSources(page)).toEqual([]);
-    await expect(bar).toContainText('Choisis une ville sur la carte pour l’écouter.');
+    // Toujours le seul son lancé par le clic sur Lagos.
+    expect(await playedSources(page)).toHaveLength(1);
 
     await page.getByRole('button', { name: 'Écouter' }).click();
     await expect(bar).toContainText('Lagos Jazz Club');

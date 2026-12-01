@@ -8,6 +8,10 @@
 // - dice.svg : le dé du bouton « Surprends-moi » (ELS-80) ;
 // - web/public/favicon.svg : l'icône de l'onglet du navigateur, le
 //   logo en onde sur un carré bleu nuit (ELS-84) ;
+// - ../atlas/land-dots.svg : le fond en pointillé de la carte Atlas de
+//   l'ordinateur (ELS-98, ADR-0027), un point par case de 1,5 degré dont le
+//   centre est sur la terre. Sans couleur : l'interface s'en sert comme
+//   masque, et la couleur vient du jeton --pointille-carte (index.css) ;
 // - flags/<code>.svg : les drapeaux des six pays des lieux de départ
 //   (api/src/config/starting-places.js), en pixels, nommés par leur code
 //   ISO 3166-1 en minuscules (co, gh, ng, pt, sn, tr). L'interface ne les
@@ -34,9 +38,10 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import process from 'node:process'
 // La grille de la carte est partagée avec la page des lieux, qui pose les
 // antennes par-dessus (ELS-80) : les deux suivent la même projection.
-import { WORLD_MAP_GRID, cellCenter } from '../src/map/world-map-grid.js'
+import { LAND_DOTS_GRID, WORLD_MAP_GRID, cellCenter } from '../src/map/world-map-grid.js'
 
 const OUTPUT_DIR = new URL('../src/assets/pixel/', import.meta.url)
+const ATLAS_DIR = new URL('../src/assets/atlas/', import.meta.url)
 
 // Les trois bleus clairs de la carte du prototype, mélangés pour imiter
 // son grain. Purement décoratifs : la carte ne porte aucune information.
@@ -280,6 +285,30 @@ function buildWorldMap(polygons) {
   return toSvg(WORLD_MAP_GRID.columns, WORLD_MAP_GRID.rows, pixels, 0.8)
 }
 
+// Le fond en pointillé de la carte Atlas (ELS-98, ADR-0027). Reçoit les
+// polygones des terres ; renvoie le SVG. Même règle que la carte en
+// pixels (le centre de la case est sur la terre), sur la grille fine
+// LAND_DOTS_GRID, qui a la même projection et les mêmes bornes.
+// Chaque point est un trait de longueur nulle à bouts ronds
+// (« M x y h0 », stroke-linecap="round") : un disque, en une dizaine de
+// caractères, là où un <circle> en prendrait une trentaine. Le trait est
+// noir : seul compte ce qui est dessiné, car le fichier sert de masque
+// (mask-image) et la couleur vient du CSS. Aucune couleur écrite ici.
+function buildLandDots(polygons) {
+  const commands = []
+  for (let row = 0; row < LAND_DOTS_GRID.rows; row += 1) {
+    for (let column = 0; column < LAND_DOTS_GRID.columns; column += 1) {
+      const { longitude, latitude } = cellCenter(column, row, LAND_DOTS_GRID)
+      if (isLand([longitude, latitude], polygons)) commands.push(`M${column + 0.5} ${row + 0.5}h0`)
+    }
+  }
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LAND_DOTS_GRID.columns} ${LAND_DOTS_GRID.rows}" ` +
+    `preserveAspectRatio="none"><path stroke="black" stroke-width="0.42" stroke-linecap="round" ` +
+    `d="${commands.join('')}"/></svg>\n`
+  )
+}
+
 // Complète chaque moitié gauche par son miroir. Reçoit les lignes ;
 // renvoie les lignes entières.
 function mirrorRows(halves) {
@@ -354,8 +383,8 @@ function buildFavicon() {
   return toSvg(size, size, pixels)
 }
 
-// Point d'entrée : lit le GeoJSON donné en argument, écrit les onze SVG :
-// la carte du monde, l'antenne, le logo en onde, le dé, les six drapeaux
+// Point d'entrée : lit le GeoJSON donné en argument, écrit les douze SVG :
+// la carte du monde, le fond en pointillé de la carte Atlas, l'antenne, le logo en onde, le dé, les six drapeaux
 // et l'icône de l'onglet. (L'antenne de la carte, map-antenna.svg, a été
 // retirée par ELS-83 : la carte montre le point et ses ondes, en CSS.)
 async function main() {
@@ -367,6 +396,8 @@ async function main() {
   const polygons = await readLandPolygons(geojsonPath)
   await mkdir(OUTPUT_DIR, { recursive: true })
   await writeFile(new URL('world-map.svg', OUTPUT_DIR), buildWorldMap(polygons))
+  await mkdir(ATLAS_DIR, { recursive: true })
+  await writeFile(new URL('land-dots.svg', ATLAS_DIR), buildLandDots(polygons))
   await writeFile(new URL('antenna.svg', OUTPUT_DIR), buildSprite(mirrorRows(ANTENNA_LEFT_HALF)))
   await writeFile(new URL('wave-logo.svg', OUTPUT_DIR), buildWaveLogo())
   await writeFile(new URL('dice.svg', OUTPUT_DIR), buildSprite(DICE.rows, DICE.palette))
@@ -378,7 +409,7 @@ async function main() {
   for (const [code, { palette, rows }] of Object.entries(FLAGS)) {
     await writeFile(new URL(`${code}.svg`, flagsDir), buildSprite(rows, palette))
   }
-  console.log('SVG écrits dans web/src/assets/pixel/')
+  console.log('SVG écrits dans web/src/assets/pixel/ et web/src/assets/atlas/')
 }
 
 await main()

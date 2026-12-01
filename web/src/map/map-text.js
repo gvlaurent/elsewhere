@@ -1,0 +1,31 @@
+// Rôle : les textes de la carte Atlas de l'ordinateur (ELS-98) : le nom
+// accessible de chaque point (ce que lit un lecteur d'écran) et
+// l'étiquette de la ville choisie (« 17 h 24, 24 radios »). Réunis ici pour
+// que l'info-bulle, l'étiquette et les noms disent la même chose.
+import { formatLocalTime } from '../time/local-time.js'
+
+// « 1 radio », « 24 radios ». Reçoit le nombre ; renvoie le texte.
+function radioCount(count) {
+  return count === 1 ? '1 radio' : `${count} radios`
+}
+
+// Le nom accessible d'une ville, comme le demande le ticket : « Séoul,
+// Corée du Sud, 24 radios ». Reçoit le lieu de GET /api/places ; renvoie
+// le texte.
+export function cityName({ name, countryName, stationCount }) {
+  return `${name}, ${countryName}, ${radioCount(stationCount)}`
+}
+
+// L'étiquette d'une ville : son heure locale (celle de son fuseau, pas
+// celle de l'auditeur) et son nombre de radios. Reçoit le lieu et l'instant
+// présent ; renvoie « 17 h 24, 24 radios ». Si le fuseau est inconnu du
+// navigateur, l'heure est omise plutôt qu'inventée.
+export function cityCaption({ timezone, stationCount }, now) {
+  return [formatLocalTime(timezone, now), radioCount(stationCount)].filter(Boolean).join(', ')
+}
+
+// Le nom accessible d'un point groupé (ELS-98) : « 3 villes : Paris,
+// Bruxelles, Amsterdam ». Reçoit les lieux du point ; renvoie le texte.
+export function groupName(places) {
+  return `${places.length} villes : ${places.map((place) => place.name).join(', ')}`
+}

@@ -42,8 +42,8 @@ async function listenToLagosJazz(page) {
   await themeMenu.selectOption({ label: 'Jazz' });
   // Seuls les lieux qui ont une radio Jazz restent dans le menu.
   await expect(placeMenu.locator('option')).toHaveText(['Choisir un lieu', 'Nigeria — Lagos', 'Portugal — Lisbonne']);
-  // La carte, elle, garde tous ses points.
-  await expect(page.getByRole('list', { name: 'Lieux sur la carte' }).getByRole('button')).toHaveCount(2);
+  // La carte, elle, garde toutes ses villes.
+  await expect(page.getByRole('list', { name: 'Villes en direct sur la carte' }).getByRole('button')).toHaveCount(2);
 
   await placeMenu.selectOption({ label: 'Nigeria — Lagos' });
   // Seules les radios Jazz de Lagos : Lagos Jazz Club, sans Lagos Groove.
@@ -126,7 +126,7 @@ test.describe('en 1440 × 900', () => {
   test('visiteur : « Surprends-moi » dans le thème, puis « Garder ce moment » invite à créer un compte, dans la vue Écoute', async ({ page }, testInfo) => {
     const bar = page.getByRole('region', { name: 'En écoute' });
     await page.goto('/lieux');
-    await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' })).toBeVisible();
 
     await test.step('« Surprends-moi » avec le thème Jazz ne tire qu’une radio Jazz', async () => {
       await page.getByRole('combobox', { name: 'Thème' }).selectOption({ label: 'Jazz' });
