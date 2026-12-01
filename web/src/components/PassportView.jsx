@@ -66,8 +66,8 @@ export function PassportView() {
   const isVisitor = !isLoading && !loadError && !user
   return (
     <div className="passport-view">
-      {/* La vue a son rendu Atlas (hasAtlasPage) : la colonne ne pose plus
-          son « Retour à l'écoute », la vue le pose elle-même, sur l'encre. */}
+      {/* La vue a son rendu Atlas : la colonne ne pose pas de « Retour à
+          l'écoute », la vue le pose elle-même, sur l'encre. */}
       <Link className="passport-view__back" to="/lieux">
         <Icon name="back" />
         Retour à l’écoute

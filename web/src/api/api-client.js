@@ -23,13 +23,15 @@ export class ApiError extends Error {
 }
 
 // Appelle l'API. Reçoit le chemin sous /api (par exemple '/auth/login') et,
-// en option, { method, body, signal } ; body est un objet, envoyé en JSON ;
-// signal (AbortController) permet d'abandonner la demande. Une demande
-// abandonnée lève l'ApiError du réseau coupé (statut 0) : l'appelant qui a
-// annulé doit l'ignorer.
+// en option, { method, body, signal, keepalive } ; body est un objet, envoyé
+// en JSON ; signal (AbortController) permet d'abandonner la demande. Une
+// demande abandonnée lève l'ApiError du réseau coupé (statut 0) : l'appelant
+// qui a annulé doit l'ignorer. keepalive (ELS-104) : la demande survit à la
+// fermeture de l'onglet (voir passport/use-moment-deletion.js) ; elle garde
+// les mêmes en-têtes et le même cookie que les autres.
 // Renvoie les données JSON de la réponse, ou null pour une réponse vide
 // (204). Lève une ApiError pour toute réponse d'erreur ou panne de réseau.
-export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
+export async function apiRequest(path, { method = 'GET', body, signal, keepalive = false } = {}) {
   let response
   try {
     response = await fetch(API_PREFIX + path, {
@@ -41,6 +43,9 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
       headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
+      // Le navigateur termine l'envoi même si la page se ferme pendant ce
+      // temps (fetch keepalive, ELS-104). false partout ailleurs.
+      keepalive,
     })
   } catch {
     // fetch échoue si la requête n'a pas pu partir ou n'a reçu aucune

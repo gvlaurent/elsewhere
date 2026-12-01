@@ -1,7 +1,10 @@
 // Rôle : choisir une ville, ou lancer une de ses radios, depuis la carte
-// Atlas de l'ordinateur (clic ou Entrée sur une ville, ELS-98) et depuis la
-// recherche au-dessus d'elle (une ville ou une radio, ELS-99). Sorti de
-// PlacesDesktop.jsx pour que la règle du son vive en un seul endroit.
+// Atlas de l'ordinateur (clic ou Entrée sur une ville, ELS-98), depuis la
+// recherche au-dessus d'elle (une ville ou une radio, ELS-99), et depuis
+// une ligne de la vue Mes moments (la radio du moment, ELS-104). Sorti de
+// PlacesDesktop.jsx pour que la règle du son vive en un seul endroit ;
+// depuis ELS-104, il est appelé une seule fois, par le fournisseur commun à
+// la carte et à la colonne (MapChoiceProvider.jsx).
 //
 // Règle du son (RGAA 4.10, et les navigateurs) : rien ne joue sans un geste,
 // et player.play() est appelé pendant le geste lui-même, sans rien attendre :
@@ -15,10 +18,12 @@ import { NO_RADIO_HINT, SECOND_CLICK_HINT } from './map-text.js'
 import { placeEntry } from '../player/entry-list.js'
 import { isSoundOn, usePlayer } from '../player/player-context.js'
 
-// Ce qu'a donné un choix, pour la recherche : 'played' (une radio joue, ou
-// jouait déjà), 'pending' (radios pas encore lues : le geste suivant
-// jouera) ou 'no-radio' (aucune radio en direct dans la ville).
-export const CHOICE = Object.freeze({ PLAYED: 'played', PENDING: 'pending', NO_RADIO: 'no-radio' })
+// Ce qu'a donné un choix, pour la recherche et les lignes de Mes moments :
+// 'played' (une radio joue, ou jouait déjà), 'pending' (radios pas encore
+// lues : le geste suivant jouera), 'no-radio' (aucune radio en direct dans
+// la ville) ou 'not-live' (la radio demandée n'est plus en direct dans sa
+// ville, ELS-104).
+export const CHOICE = Object.freeze({ PLAYED: 'played', PENDING: 'pending', NO_RADIO: 'no-radio', NOT_LIVE: 'not-live' })
 
 // La seule définition de « ça joue déjà » : on ne relance pas un son qui
 // joue. Reçoit le lecteur (usePlayer) et ce qu'on veut lancer : une radio
@@ -46,14 +51,17 @@ function playFromBoard(player, board, stationId, themeSlug) {
 // Reçoit un objet :
 // - themeSlug : le thème du filtre, ou null ;
 // - peek(id), prefetch(id) : le cache des radios des villes, déjà lié au
-//   thème (PlacesDesktop.jsx) ;
+//   thème du filtre (use-map-choice.js) ;
+// - peekAll(id), prefetchAll(id) : le même cache, sans thème : toutes les
+//   radios de la ville (pour la radio d'un moment, ELS-104) ;
 // - onChoose(id) : la ville est choisie sur la carte ;
 // - onHint(id, text) : un indice pour la carte (radios pas encore lues, ou
 //   aucune radio) ;
 // - onPlayed() : une radio de la ville joue (la colonne montre l'Écoute).
-// Renvoie { chooseFromMap(id), chooseStation(id, stationId) }, deux
-// fonctions stables (les mêmes à chaque affichage), qui renvoient CHOICE.
-export function useChooseOrPlay({ themeSlug, peek, prefetch, onChoose, onHint, onPlayed }) {
+// Renvoie { chooseFromMap(id), chooseStation(id, stationId),
+// replayStation(id, stationId) }, trois fonctions stables (les mêmes à
+// chaque affichage), qui renvoient CHOICE.
+export function useChooseOrPlay({ themeSlug, peek, prefetch, peekAll, prefetchAll, onChoose, onHint, onPlayed }) {
   const player = usePlayer()
 
   // Clic ou Entrée sur une ville (carte, point groupé ou recherche) : la
@@ -99,17 +107,43 @@ export function useChooseOrPlay({ themeSlug, peek, prefetch, onChoose, onHint, o
     return CHOICE.PLAYED
   }
 
-  // La carte et la recherche reçoivent des fonctions stables (useCallback
-  // sans dépendance), qui appellent toujours la dernière version des deux
-  // fonctions ci-dessus : ainsi les 200 points de la carte (memo) ne sont
-  // pas redessinés à chaque titre lu par le lecteur. La référence est mise
-  // à jour après chaque affichage (useEffect), jamais pendant. L'appel reste
-  // synchrone : play() part bien dans le geste.
-  const latestRef = useRef({ chooseFromMap, chooseStation })
+  // Clic sur une ligne de Mes moments (ELS-104) : la ville du moment est
+  // choisie et, si possible, sa radio à lui se relance. Le tableau lu est
+  // celui de toute la ville, sans le thème du filtre : la radio d'un moment
+  // n'est pas forcément de ce thème. La colonne reste sur Mes moments (pas
+  // de onPlayed) : le mini-lecteur montre la radio.
+  // - Cette radio joue déjà : rien n'est relancé.
+  // - Tableau pas encore lu : aucun son, la lecture part, le geste suivant
+  //   joue (PENDING).
+  // - La radio n'est plus dans le tableau : NOT_LIVE. Jamais une autre
+  //   radio de la ville à sa place : ce ne serait pas le moment gardé.
+  // - Sinon, elle joue ici, pendant le geste, sans rien attendre.
+  function replayStation(id, stationId) {
+    const board = peekAll(id)
+    onChoose(id)
+    if (isPlayingNow(player, { stationId })) return CHOICE.PLAYED
+    if (!board) {
+      prefetchAll(id)
+      return CHOICE.PENDING
+    }
+    if (!board.stations.some((station) => station.id === stationId)) return CHOICE.NOT_LIVE
+    // Sans thème : on n'est pas entré par un filtre, mais par un moment.
+    playFromBoard(player, board, stationId, null)
+    return CHOICE.PLAYED
+  }
+
+  // La carte, la recherche et la colonne reçoivent des fonctions stables
+  // (useCallback sans dépendance), qui appellent toujours la dernière
+  // version des fonctions ci-dessus : ainsi les 200 points de la carte
+  // (memo) ne sont pas redessinés à chaque titre lu par le lecteur. La
+  // référence est mise à jour après chaque affichage (useEffect), jamais
+  // pendant. L'appel reste synchrone : play() part bien dans le geste.
+  const latestRef = useRef({ chooseFromMap, chooseStation, replayStation })
   useEffect(() => {
-    latestRef.current = { chooseFromMap, chooseStation }
+    latestRef.current = { chooseFromMap, chooseStation, replayStation }
   })
   const stableChooseFromMap = useCallback((id) => latestRef.current.chooseFromMap(id), [])
   const stableChooseStation = useCallback((id, stationId) => latestRef.current.chooseStation(id, stationId), [])
-  return { chooseFromMap: stableChooseFromMap, chooseStation: stableChooseStation }
+  const stableReplayStation = useCallback((id, stationId) => latestRef.current.replayStation(id, stationId), [])
+  return { chooseFromMap: stableChooseFromMap, chooseStation: stableChooseStation, replayStation: stableReplayStation }
 }

@@ -34,11 +34,20 @@
 // est posé ici, et pas dans KeepMomentProvider, pour que player/ ne
 // dépende pas de passport/.
 //
+// Encore dessous, MapChoiceProvider (ELS-104) : le choix sur la carte (la
+// ville, le thème du filtre, le cache des radios des villes et la règle du
+// son), calculé une seule fois pour la carte et la colonne. La vue Mes
+// moments s'en sert pour choisir la ville d'un moment et relancer sa
+// radio pendant le clic, avec le même cache que la carte. Il reçoit la
+// liste des lieux lue ici. Le tiroir du téléphone (ELS-110) le posera au
+// même niveau.
+//
 // Le lecteur (PlayerProvider) n'est pas ici : il entoure la coquille dans
 // Layout.jsx, au-dessus des versions ordinateur et téléphone. Passer de
 // l'une à l'autre ne recrée jamais l'élément audio.
 import { getPlaces } from '../api/places-api.js'
 import { useApiData } from '../hooks/use-api-data.js'
+import { MapChoiceProvider } from '../map/MapChoiceProvider.jsx'
 import { PlacesDesktop } from '../pages/PlacesDesktop.jsx'
 import { MemberMomentsProvider } from '../passport/MemberMomentsProvider.jsx'
 import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
@@ -58,12 +67,16 @@ export function AtlasShell({ mainRef, isArriving, onArrivalEnd }) {
           colonne (ELS-116). Dans KeepMomentProvider : ils sont relus après
           chaque tampon. */}
       <MemberMomentsProvider>
-        <div className={isArriving ? 'atlas screen--arrive' : 'atlas'} onAnimationEnd={onArrivalEnd}>
-          <section className="atlas__map" aria-label="Carte des lieux">
-            <PlacesDesktop status={status} places={places} error={error} retry={retry} />
-          </section>
-          <PassportColumn mainRef={mainRef} />
-        </div>
+        {/* Le choix sur la carte, partagé par la carte et la colonne
+            (ELS-104). */}
+        <MapChoiceProvider status={status} places={places}>
+          <div className={isArriving ? 'atlas screen--arrive' : 'atlas'} onAnimationEnd={onArrivalEnd}>
+            <section className="atlas__map" aria-label="Carte des lieux">
+              <PlacesDesktop status={status} error={error} retry={retry} />
+            </section>
+            <PassportColumn mainRef={mainRef} />
+          </div>
+        </MapChoiceProvider>
       </MemberMomentsProvider>
     </KeepMomentProvider>
   )

@@ -32,7 +32,7 @@
 import { useId } from 'react'
 import { Link, useLocation } from 'react-router'
 import { formatWeekTitle } from '../pages/passport-text.js'
-import { cityKey } from '../passport/week-stamps.js'
+import { cityKey, findCityPlace } from '../passport/week-stamps.js'
 import { formatMomentShortTime } from '../time/moment-time.js'
 import { Stamp } from './Stamp.jsx'
 
@@ -40,19 +40,6 @@ const SELECT_ACTION = 'choisir sur la carte'
 // La note d'un tampon dont la ville n'est plus sur la carte.
 const OFF_MAP = 'Plus sur la carte'
 const PENDING = 'En attente'
-
-// Retrouve un lieu de la carte à partir du pays et du nom d'une ville.
-// Reçoit la liste des lieux, le code du pays et le nom. Renvoie le lieu,
-// ou null s'il n'est pas sur la carte.
-// Limites connues, assumées (un moment ne garde pas l'identifiant de son
-// lieu, seulement des copies de son nom et de son pays) :
-// - deux lieux du même nom dans un même pays : le premier de la liste
-//   gagne (aucun cas aujourd'hui : un lieu par capitale, ADR-0019) ;
-// - ville renommée depuis le moment, ou sans radio en direct (l'API ne
-//   liste que les lieux qui en ont) : null.
-function findPlace(places, countryCode, placeName) {
-  return places.find((place) => place.countryCode === countryCode && place.name === placeName) ?? null
-}
 
 // Le bloc des tampons. Reçoit count (le nombre de villes), allLink (le
 // lien « Tout le passeport », ou rien) et children (les tampons ou le
@@ -89,7 +76,7 @@ export function MemberWeekStamps({ stamps, allLink, places, placesReady, selectP
       ) : (
         <ul className="week-stamps__list">
           {stamps.map((stamp) => {
-            const place = findPlace(places, stamp.countryCode, stamp.placeName)
+            const place = findCityPlace(places, stamp.countryCode, stamp.placeName)
             return (
               <li key={stamp.key}>
                 <Stamp

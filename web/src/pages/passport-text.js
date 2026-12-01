@@ -33,3 +33,10 @@ export function formatCountryCount(count) {
 export function formatKeptCount(count) {
   return `${count} ${plural(count, 'moment gardé', 'moments gardés')}`
 }
+
+// Reçoit le nombre de moments de la vue Mes moments (ELS-104). Renvoie son
+// sous-titre : « 8 tampons, du plus récent au plus ancien. Toi seul les
+// vois. », « 1 tampon, … ».
+export function formatMomentsLead(count) {
+  return `${count} ${plural(count, 'tampon', 'tampons')}, du plus récent au plus ancien. Toi seul les vois.`
+}

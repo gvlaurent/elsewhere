@@ -1,6 +1,13 @@
 // Tests des textes des écrans du passeport.
 import { describe, expect, it } from 'vitest'
-import { formatCountryCount, formatKeptCount, formatMomentCount, formatWeekTitle, plural } from './passport-text.js'
+import {
+  formatCountryCount,
+  formatKeptCount,
+  formatMomentCount,
+  formatMomentsLead,
+  formatWeekTitle,
+  plural,
+} from './passport-text.js'
 
 describe('formatMomentCount', () => {
   it('accorde « moment » au nombre', () => {
@@ -35,5 +42,10 @@ describe('une seule règle de pluriel', () => {
     expect([0, 1, 2].map(formatKeptCount)).toEqual(['0 moment gardé', '1 moment gardé', '2 moments gardés'])
     expect([0, 1, 2].map(formatCountryCount)).toEqual(['0 pays traversé', '1 pays traversé', '2 pays traversés'])
     expect([0, 1, 2].map(formatWeekTitle)).toEqual(['Cette semaine, aucune ville', 'Cette semaine, 1 ville', 'Cette semaine, 2 villes'])
+  })
+
+  it('le sous-titre de Mes moments (ELS-104) : « 1 tampon », « 8 tampons »', () => {
+    expect(formatMomentsLead(1)).toBe('1 tampon, du plus récent au plus ancien. Toi seul les vois.')
+    expect(formatMomentsLead(8)).toBe('8 tampons, du plus récent au plus ancien. Toi seul les vois.')
   })
 })

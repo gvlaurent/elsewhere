@@ -103,15 +103,19 @@ test.describe('en 1280 × 800', () => {
       await expect(page).toHaveURL(/\/lieux$/);
     });
 
-    await test.step('le moment garde le thème du filtre : « Thème d’entrée : Jazz » dans « Mes moments » (ELS-87)', async () => {
+    await test.step('le moment garde le thème du filtre (ELS-87), et il est dans « Mes moments »', async () => {
+      // La ligne de la vue Mes moments (ELS-104) ne montre plus le thème :
+      // c'est l'API qui dit qu'il a été gardé.
+      const { moments: kept } = await (await page.request.get('/api/moments')).json();
+      expect(kept.map((moment) => [moment.stationName, moment.themeName])).toEqual([['Lagos Jazz Club', 'Jazz']]);
       await bar.getByRole('link', { name: 'Tout le passeport' }).click();
       await page.getByRole('link', { name: 'Tous mes moments' }).click();
       const moments = page.getByRole('list', { name: 'Tous mes moments' }).getByRole('listitem');
       await expect(moments).toHaveCount(1);
       await expect(moments.first()).toContainText('Lagos Jazz Club');
-      await expect(moments.first()).toContainText('Thème d’entrée : Jazz');
       // Le mini-lecteur de la colonne garde la radio pendant la navigation.
       await expect(column.getByRole('region', { name: 'Mini-lecteur' })).toContainText('Lagos Jazz Club');
+      await column.getByRole('link', { name: 'Retour au passeport' }).click();
       await column.getByRole('link', { name: 'Retour à l’écoute' }).click();
     });
 
