@@ -37,9 +37,10 @@ test('en grand écran : la carte à gauche, la colonne passeport à droite, de l
 
   await test.step('l’accueil, puis la carte et la colonne : ni menu à gauche, ni bandeau en bas', async () => {
     await page.goto('/');
-    // À la souris, la consigne de l'écran d'entrée dit « Cliquez », et
-    // non « Touchez » : elle nomme aussi le bouton.
-    await expect(page.getByRole('button', { name: 'Cliquez sur l’antenne pour commencer' })).toBeVisible();
+    // Sur ordinateur, l'entrée est le passeport fermé (ELS-101) : la carte
+    // est déjà là, et plus d'antenne.
+    await expect(page.getByRole('region', { name: 'Carte des lieux' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /antenne pour commencer/ })).toHaveCount(0);
     await passEntryScreen(page);
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Bandeau de lecture' })).toHaveCount(0);

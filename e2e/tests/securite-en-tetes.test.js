@@ -196,10 +196,16 @@ for (const screen of SCREENS) {
       await recordCspViolations(page);
 
       await page.goto('/');
-      // L'image de l'antenne est bien chargée : un blocage la laisserait vide.
-      const antenna = page.locator('img.antenna-island');
-      await expect(antenna).toBeVisible();
-      await expect.poll(() => antenna.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+      if (screen.desktop) {
+        // Sur ordinateur, l'entrée est le passeport fermé (ELS-101) : son
+        // emblème est un SVG écrit dans la page, sans image à charger.
+        await expect(page.locator('svg.closed-passport__emblem')).toBeVisible();
+      } else {
+        // L'image de l'antenne est bien chargée : un blocage la laisserait vide.
+        const antenna = page.locator('img.antenna-island');
+        await expect(antenna).toBeVisible();
+        await expect.poll(() => antenna.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+      }
       await passEntryScreen(page);
       // Sur ordinateur, plus d'image propre à la carte : ses points sont
       // dessinés en CSS (ELS-83), et le dé de « Surprends-moi » est parti
