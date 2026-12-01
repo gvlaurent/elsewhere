@@ -155,14 +155,15 @@ describe('Ordinateur : l’en-tête de la colonne', () => {
     expect(within(column()).getByText('Passeport', { selector: '.passport-column__title' })).toBeInTheDocument()
   })
 
-  it('le bouton rond ouvre la vue Compte, puis « Retour à l’écoute » ramène à la vue Écoute', async () => {
+  // ELS-105 : la vue Compte a son propre lien, « Retour au passeport ».
+  it('le bouton rond ouvre la vue Compte, puis « Retour au passeport » ramène à la vue Passeport', async () => {
     const user = userEvent.setup()
     openDesktop('/lieux', CONNECTED)
     await user.click(await within(column()).findByRole('link', { name: 'Mon compte' }))
     expect(await within(column()).findByRole('heading', { level: 1, name: 'Mon compte' })).toBeInTheDocument()
 
-    await user.click(within(column()).getByRole('link', { name: 'Retour à l’écoute' }))
-    expect(within(column()).getByRole('region', { name: 'En écoute' })).toBeInTheDocument()
+    await user.click(within(column()).getByRole('link', { name: 'Retour au passeport' }))
+    expect(await within(column()).findByRole('heading', { level: 1, name: 'Passeport' })).toBeInTheDocument()
   })
 })
 

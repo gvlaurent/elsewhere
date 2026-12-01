@@ -1,6 +1,6 @@
 # Architecture d'Elsewhere
 
-État au 1er décembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le retrait des règles CSS d'ordinateur devenues inutiles ELS-88, puis la recherche d'un lieu sur téléphone ELS-92, quatrième exception au gel, puis le test des titres à l'import ELS-89, cinquième exception au gel, puis les titres en cours dès l'ouverture d'un lieu ELS-90, sixième exception au gel, puis la relecture automatique des pull requests par Claude, puis les connexions des tests bornées sous la limite de Supabase, ELS-94, puis l'adresse du visiteur derrière les relais de Render ELS-93, complétée par la mesure en ligne, 6 relais, ELS-102, puis la décision de la refonte Atlas, la carte au centre et un seul passeport sur ordinateur et sur téléphone, gel levé pour elle, ELS-109, [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md) : décidée, puis ses jetons de design, ELS-96, puis sa première tranche codée, la coquille de l'ordinateur, ELS-97 : la carte à gauche, la colonne passeport à droite ; puis la vue Écoute de la maquette Atlas, ELS-100 : « Ailleurs », « Tamponner ce moment », « Titre non transmis par la radio » ; puis la carte Atlas cliquable de l'ordinateur, ELS-98, [ADR-0027](adr/0027-carte-atlas-cliquable-projection-regroupement-et-son-dans-le-clic.md) : un clic sur une ville lance une de ses radios ; puis la base PostgreSQL lancée par la CI pour les tests de l'API et de bout en bout, à la place de Supabase, et les ports réglables du bout en bout, ELS-117, [ADR-0028](adr/0028-base-postgresql-dans-la-ci-et-ports-de-bout-en-bout-reglables.md), puis la recherche et les thèmes au-dessus de la carte, ELS-99, ADR-0026 §7 : les trois menus et « Surprends-moi » retirés). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
+État au 1er décembre 2026 (ELS-22, ELS-21, ELS-18, ELS-23 avec ses corrections après relecture, ELS-19, ELS-24, ELS-71 et ELS-72, puis le lecteur ELS-25, ELS-65 et ELS-26, puis le passeport ELS-20 et ELS-21 partie 2, puis la documentation OpenAPI ELS-29, puis les tests de bout en bout et de sécurité ELS-28, puis l'habillage pixel art du prototype et l'écran d'entrée ELS-78, puis la version ordinateur ELS-79, puis la carte des lieux sur ordinateur et l'écran d'entrée à chaque visite ELS-80, puis la mise en ligne du MVP et le gel des fonctionnalités ELS-30, avec le serveur injoignable au chargement ELS-69 et la vérification des en-têtes de `/api/docs/` ELS-75, puis la capitale de chaque pays ELS-70, exception au gel, le point sans mât sur la carte ELS-83 et l'icône de l'onglet ELS-84, puis un drapeau en pixels pour chaque pays ELS-85, seconde exception au gel, puis la page Lieux écran unique de l'ordinateur ELS-86, troisième exception au gel, complétée par ELS-87 : plus de page Thèmes sur ordinateur et thème du filtre gardé avec un moment, puis le retrait des règles CSS d'ordinateur devenues inutiles ELS-88, puis la recherche d'un lieu sur téléphone ELS-92, quatrième exception au gel, puis le test des titres à l'import ELS-89, cinquième exception au gel, puis les titres en cours dès l'ouverture d'un lieu ELS-90, sixième exception au gel, puis la relecture automatique des pull requests par Claude, puis les connexions des tests bornées sous la limite de Supabase, ELS-94, puis l'adresse du visiteur derrière les relais de Render ELS-93, complétée par la mesure en ligne, 6 relais, ELS-102, puis la décision de la refonte Atlas, la carte au centre et un seul passeport sur ordinateur et sur téléphone, gel levé pour elle, ELS-109, [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md) : décidée, puis ses jetons de design, ELS-96, puis sa première tranche codée, la coquille de l'ordinateur, ELS-97 : la carte à gauche, la colonne passeport à droite ; puis la vue Écoute de la maquette Atlas, ELS-100 : « Ailleurs », « Tamponner ce moment », « Titre non transmis par la radio » ; puis la carte Atlas cliquable de l'ordinateur, ELS-98, [ADR-0027](adr/0027-carte-atlas-cliquable-projection-regroupement-et-son-dans-le-clic.md) : un clic sur une ville lance une de ses radios ; puis la base PostgreSQL lancée par la CI pour les tests de l'API et de bout en bout, à la place de Supabase, et les ports réglables du bout en bout, ELS-117, [ADR-0028](adr/0028-base-postgresql-dans-la-ci-et-ports-de-bout-en-bout-reglables.md) ; puis la vue Compte de la maquette Atlas, ELS-105 : la page d'identité du passeport, ouverte par le bouton rond ; puis la recherche et les thèmes au-dessus de la carte, ELS-99, ADR-0026 §7 : les trois menus et « Surprends-moi » retirés). Ce document décrit Elsewhere en quatre vues, du métier à l'infrastructure, puis détaille les couches de l'API et le déroulé de deux requêtes. Il complète la section 7 du PRD (`docs/prd.md`) et **il est mis à jour dans chaque pull request qui change l'architecture** (voir la dernière section).
 
 ## Pourquoi ce document
 
@@ -87,8 +87,10 @@ flowchart LR
         E99a["Recherche et thèmes au-dessus de la carte<br/>(ELS-99, ADR-0026 §7) : combobox ville ou radio<br/>(match-place.js, radios des villes lues) ;<br/>puces de thèmes qui filtrent la carte ;<br/>plus de menus ni de Surprends-moi"]:::code
         E80a --- E86a --- E87a
         E86a -. "remplacé par" .-> AT1
+        E105a["Vue Compte Atlas (ELS-105) :<br/>page d'identité ouverte par le bouton<br/>rond (anneau rose) ; titulaire, délivré le,<br/>tampons, consentement ; déconnexion →<br/>vue Écoute, le son continue"]:::code
         AT1 --- E97a --- E100a
         E97a --- E98a --- E99a
+        E97a --- E105a
         N1b --- E92a
         N1b --- E90a
     end
@@ -259,6 +261,7 @@ flowchart LR
     E97b --- E98b["ELS-98 : PlacesMap réécrite (fond<br/>land-dots.svg en masque, clusterPlaces,<br/>map-keyboard, use-place-boards,<br/>use-stamped-places) ; KeepMomentProvider<br/>monte dans AtlasShell (carte + colonne)"]
     E98b --- E99b["ELS-99 : PlaceSearch (combobox ARIA,<br/>buildSuggestions de match-place.js, cache<br/>use-place-boards) et ThemeChips dans<br/>PlacesDesktop ; menus, Surprends-moi et<br/>dice.svg retirés"]
     L --- E100b["ELS-100 : ListenView (carte claire,<br/>Ailleurs via useRandomDraw, tampon) ;<br/>PlayToggle partagé par ListenView,<br/>PassportMiniPlayer et MiniPlayer ;<br/>keptPlaceId exposé par KeepMomentProvider"]
+    L --- E105b["ELS-105 : AccountPage → AccountView<br/>sur ordinateur (useDesktop) ; tampons =<br/>longueur de GET /api/moments ;<br/>aria-current sur le bouton rond ;<br/>déconnexion → /lieux sur ordinateur"]
     PL -- "flux audio en direct, sans relais" --> FX["Flux HTTPS des stations"]
     P -- "useAuth()" --> AP
     AP -- "auth-api.js" --> C["api-client.js<br/>fetch /api, erreurs communes"]
@@ -277,7 +280,7 @@ flowchart LR
 | `/lieux/:id` | Tableau du direct d'un lieu : chaque station avec son titre, ou « Titre non transmis par la radio » ; lieu introuvable (F1). Sur ordinateur : ramène à `/lieux` avec ce lieu choisi (ELS-86) | 02 |
 | `/inscription` | Créer un compte, avec la case de consentement non cochée (C2) | 08 |
 | `/connexion` | Se connecter | 09 |
-| `/compte` | Mon compte : e-mail, date du consentement, déconnexion | 12 (partie) |
+| `/compte` | Mon compte : e-mail, date du consentement, déconnexion. Sur ordinateur : la vue Compte de la colonne (ELS-105), une page d'identité du passeport (titulaire, « Délivré le » = date d'inscription, « Tampons » = nombre de moments, consentement), ouverte par le bouton rond qui prend un anneau rose, avec « Retour au passeport » ; après « Se déconnecter », la colonne passe sur Écoute (`/lieux`) et la radio continue. « Supprimer mes données » attend ELS-40 | 12 (partie) |
 | `/themes` | Liste fermée des thèmes et nombre de radios. Sur ordinateur : ramène à `/lieux`, et l'onglet Thèmes n'existe pas (ELS-87) | 03 |
 | `/themes/:slug` | Radios du thème, ou thème vide et voisin proposé. Sur ordinateur : ramène à `/lieux` avec ce thème choisi dans le filtre, « Tous les thèmes » s'il est inconnu (ELS-87) | 04, 05 |
 | `/lecteur` | Lecteur : station, lieu et heure locale, titre et son âge ou « Titre non transmis par la radio », pause, radio suivante, flux en panne, garder ce moment ; sans radio, un lien vers les lieux (F3, F5). Sur ordinateur : ramène à `/lieux`, la vue Écoute de la colonne passeport porte tout cela (ELS-86, ELS-97) | 06, 07, 08 |
@@ -345,10 +348,11 @@ web/src/
 │   ├── Layout.test.jsx       onglets selon qui est connecté, page introuvable, une seule navigation, lien d'évitement (ELS-79)
 │   ├── AtlasShell.jsx        coquille de l'ordinateur : la carte (PlacesDesktop, montée une fois) à gauche, la colonne passeport à droite (ELS-97), sous un seul KeepMomentProvider (ELS-98)
 │   ├── AtlasShell.test.jsx   adresses → vues, en-tête, un seul <h1>, adresse inconnue, son qui continue en changeant de vue et de largeur, retour du navigateur, un seul bouton lecture (ELS-97)
-│   ├── PassportColumn.jsx    colonne passeport : en-tête (titre, bouton rond), vue de l'adresse (Outlet), mini-lecteur hors Écoute (ELS-97 ; KeepMomentProvider monté dans AtlasShell depuis ELS-98)
+│   ├── PassportColumn.jsx    colonne passeport : en-tête (titre, bouton rond, anneau rose sur le Compte, ELS-105), vue de l'adresse (Outlet), mini-lecteur hors Écoute (ELS-97 ; KeepMomentProvider monté dans AtlasShell depuis ELS-98)
 │   ├── PassportMiniPlayer.jsx  mini-lecteur de la colonne : lecture/pause, « ville, heure locale », radio (ELS-97, ELS-100)
 │   ├── PlayToggle.jsx        bouton lecture/pause de la radio en cours, partagé par la vue Écoute et les deux mini-lecteurs (ELS-100)
 │   ├── ListenView.jsx        vue Écoute de la colonne : carte claire de la maquette Atlas, « Ailleurs », « Tamponner ce moment » (ELS-97, ELS-100)
+│   ├── AccountView.jsx       vue Compte de la colonne : page d'identité du passeport, nombre de tampons lu dans /api/moments (ELS-105)
 │   ├── ListenView.test.jsx   vue Écoute complète, « Tamponner ce moment » membre et visiteur, « Moment tamponné », keptPlaceId, « Ailleurs » (tirage d'avance, rien en direct, erreur), heure qui avance, panne, son bloqué, renvois (ELS-86, ELS-97, ELS-100)
 │   ├── TabBar.jsx            onglets Lieux, Thèmes, Passeport et Compte, sur téléphone seulement (ELS-97)
 │   ├── StationRow.jsx        ligne de station : nom, titre ou « Titre non transmis par la radio », lieu s'il est fourni, bouton de lecture
@@ -398,7 +402,7 @@ web/src/
 │   ├── RegisterPage.test.jsx
 │   ├── LoginPage.jsx
 │   ├── LoginPage.test.jsx
-│   ├── AccountPage.jsx       e-mail, date du consentement, déconnexion
+│   ├── AccountPage.jsx       e-mail, date du consentement, déconnexion ; sur ordinateur, AccountView (ELS-105)
 │   ├── AccountPage.test.jsx
 │   ├── ThemesPage.jsx        liste des thèmes et nombre de radios (ELS-24)
 │   ├── ThemesPage.test.jsx
@@ -459,7 +463,7 @@ web/src/
 │   ├── use-stamped-places.js villes tamponnées du membre (GET /api/moments), relues après un moment gardé (ELS-98)
 │   └── use-stamped-places.test.jsx
 ├── passport/
-│   ├── passport-views.js     quelle vue du passeport (Écoute, Passeport, Mes moments, Compte, Connexion) pour quelle adresse : fonction pure, pour la colonne et le futur tiroir (ELS-97)
+│   ├── passport-views.js     quelle vue du passeport (Écoute, Passeport, Mes moments, Compte, Connexion) pour quelle adresse : fonction pure, pour la colonne et le futur tiroir (ELS-97) ; hasAtlasPage : les vues qui ont déjà leur rendu Atlas (ELS-105)
 │   └── passport-views.test.js
 ├── places/
 │   ├── match-place.js        recherche d'un lieu : nom du lieu ou du pays, sans accents, majuscules ni espaces en trop (ELS-92) ; étendue aux radios et aux suggestions de l'ordinateur (ELS-99)
