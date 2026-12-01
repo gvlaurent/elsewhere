@@ -1,6 +1,6 @@
 # ADR-0025 : l'adresse du visiteur se lit en ne croyant qu'un nombre fixe de relais, réglé par `TRUST_PROXY_HOPS`, et à zéro par défaut
 
-Date : 1er décembre 2026 (ELS-93). Statut : accepté. Remplace, dans l'[ADR-0023](0023-titres-en-cours-des-l-ouverture-d-un-ecran.md) (décision 4), le réglage `trust proxy` à `true` et la coupure du contrôle d'`express-rate-limit`. Le reste de l'ADR-0023 tient : 300 demandes par minute et par adresse IP, 429 au-delà.
+Date : 1er décembre 2026 (ELS-93), complété le même jour par la mesure en ligne (ELS-102). Statut : accepté. Remplace, dans l'[ADR-0023](0023-titres-en-cours-des-l-ouverture-d-un-ecran.md) (décision 4), le réglage `trust proxy` à `true` et la coupure du contrôle d'`express-rate-limit`. Le reste de l'ADR-0023 tient : 300 demandes par minute et par adresse IP, 429 au-delà.
 
 C'est une **correction de sécurité** (`fix`), autorisée pendant le gel : ce n'est pas une exception au PRD.
 
@@ -32,9 +32,12 @@ Mesures faites le 30 novembre 2026 vers 23 h 35 (heure de Paris), en lecture seu
 5. **La réécriture du site statique transmet l'adresse du visiteur** : sans en-tête inventé, une demande par le site statique et une demande directe partagent le même compteur (299, 298, puis 297, 296 en direct, puis 295 par le site). La première entrée est donc la vraie adresse du poste, sur les deux chemins.
 6. **La documentation officielle de Render ne dit rien** de `X-Forwarded-For`, `True-Client-IP`, `CF-Connecting-IP`, ni du réglage `trust proxy` d'Express (pages lues : *Web services*, *Redirects and rewrites*, *Static sites*, *Environment variables*, *Inbound IP rules*). Elle dit seulement que « le répartiteur de Render termine le HTTPS puis transmet la demande au service ».
 
-**Hypothèses, pas encore mesurées :**
+**Établi depuis, par la mesure du 1er décembre 2026 (ELS-102, section ci-dessous) :**
 
-- **Le nombre d'entrées que Render ajoute sur chaque chemin.** Il ne se voit pas de l'extérieur : il faut le lire dans l'API (diagnostic ci-dessous). D'après le point 3, le chemin par le site statique en ajoute probablement **plus** que le chemin direct.
+7. **Le nombre d'entrées que Render ajoute sur chaque chemin** : **6** par le site statique, **3** en direct. C'était la principale hypothèse de cet ADR ; l'intuition du point 3 (plus de relais par le site statique) est confirmée.
+
+**Hypothèse, toujours pas mesurée :**
+
 - **Les en-têtes `CF-Connecting-IP` ou `True-Client-IP`** : on ne sait ni s'ils arrivent à l'API, ni, par le site statique, s'ils portent l'adresse du visiteur ou celle du relais du site statique.
 
 ## Décision
@@ -43,8 +46,8 @@ Mesures faites le 30 novembre 2026 vers 23 h 35 (heure de Paris), en lecture seu
 
 `app.js` règle `trust proxy` sur un **nombre** N, celui des relais de Render : les N dernières entrées de `X-Forwarded-For` sont celles que ces relais ont écrites, et la première d'entre elles (la N-ième en partant de la fin), écrite par le premier relais, est l'adresse du visiteur. Express prend celle-là ; ce que le client a écrit avant n'est jamais lu.
 
-- Le nombre vient de la variable d'environnement **`TRUST_PROXY_HOPS`**, lue et vérifiée au démarrage par `api/src/config/proxy.js` (Zod) : un entier de 0 à 5, écrit en chiffres seulement.
-- **Une valeur invalide arrête le serveur au démarrage** (`true`, `abc`, `-1`, `1.5`, `6`…), avec un message qui nomme la variable. Render garde alors l'ancienne version en ligne. `true` est refusé exprès : c'est le réglage qui croit le client.
+- Le nombre vient de la variable d'environnement **`TRUST_PROXY_HOPS`**, lue et vérifiée au démarrage par `api/src/config/proxy.js` (Zod) : un entier de 0 à 10, écrit en chiffres seulement (0 à 5 dans la première version d'ELS-93 ; le plafond passe à 10 avec ELS-102, voir la mesure ci-dessous).
+- **Une valeur invalide arrête le serveur au démarrage** (`true`, `abc`, `-1`, `1.5`, `11`…), avec un message qui nomme la variable. Render garde alors l'ancienne version en ligne. `true` est refusé exprès : c'est le réglage qui croit le client.
 - **Par défaut, 0 : aucun relais n'est cru**, et l'adresse est celle de la connexion. C'est la valeur sûre : elle ne croit jamais le client. En ligne, son défaut est que tous les visiteurs partagent alors un seul compteur (celui du dernier relais) : il faut donc régler la variable sur Render (section 4).
 - **Avec 0, Express reçoit `false`**, pas `0` : `express-rate-limit` signale alors dans le journal, à la première demande du titre en cours après le démarrage, un `X-Forwarded-For` reçu sans relais cru (`ERR_ERL_UNEXPECTED_X_FORWARDED_FOR`). C'est le signe, dans les journaux de Render, que la variable n'est pas réglée.
 
@@ -71,7 +74,26 @@ Le nombre de relais ne se mesure que dans l'API. `LOG_PROXY_HOPS=true` branche `
 - On compte les entrées de l'en-tête plutôt que `req.ips` : `req.ips` ne garde que les relais déjà crus, il dépend donc du réglage qu'on cherche à mesurer.
 - **20 lignes au plus** depuis le démarrage : n'importe qui peut ajouter le repère, il ne peut pas remplir le journal.
 
-**Le déroulé de la mesure** (commandes exactes des deux chemins, que faire si les deux nombres diffèrent, retrait de `LOG_PROXY_HOPS`) est dans [`docs/mise-en-production.md`, section 7](../mise-en-production.md#7-vérifier-la-version-en-ligne-après-chaque-mise-en-ligne) : c'est la seule source. Les nombres mesurés seront notés ici, avec le statut mis à jour.
+**Le déroulé de la mesure** (commandes exactes des deux chemins, que faire si les deux nombres diffèrent, retrait de `LOG_PROXY_HOPS`) est dans [`docs/mise-en-production.md`, section 7](../mise-en-production.md#7-vérifier-la-version-en-ligne-après-chaque-mise-en-ligne) : c'est la seule source. Les nombres mesurés sont notés ci-dessous.
+
+### 5. Mesure du 1er décembre 2026 : 6 relais, valeur retenue 6 (ELS-102)
+
+Mesure faite en ligne par le coordinateur, selon la section 7 de `docs/mise-en-production.md`, avec `LOG_PROXY_HOPS=true` : **4 demandes par le site statique** (repères `site`, `sitedeux`, `sitetrois`, `sitequatre`) et **2 en direct** (`direct`, `directdeux`). Le journal de Render a donné :
+
+```
+[relais] site : X-Forwarded-For contient 6 adresse(s)
+[relais] direct : X-Forwarded-For contient 3 adresse(s)
+[relais] sitedeux : X-Forwarded-For contient 6 adresse(s)
+[relais] sitetrois : X-Forwarded-For contient 6 adresse(s)
+[relais] sitequatre : X-Forwarded-For contient 6 adresse(s)
+[relais] directdeux : X-Forwarded-For contient 3 adresse(s)
+```
+
+- **N = 6** par le site statique, **M = 3** en direct, **stables** sur les 6 demandes. Aucune adresse n'a été notée : le diagnostic n'écrit que l'étiquette et le nombre.
+- **Valeur retenue : `TRUST_PROXY_HOPS` = 6**, le nombre du chemin de l'interface (décision 3). Elle se règle sur le tableau de bord de Render, pas dans `render.yaml`.
+- **Le plafond passe de 5 à 10.** Avec 5, la valeur mesurée était refusée et l'API n'aurait pas démarré : tous les visiteurs seraient restés sur un seul compteur. 10 laisse de la marge si Render ajoute un étage, sans accepter un nombre absurde (une faute de frappe comme `60` reste refusée). Un test montre qu'avec 6 relais crus, des entrées écrites par le client au début de l'en-tête ne changent pas le compteur.
+- **Limite connue du chemin direct (cas M < N de la décision 3)** : en appelant l'API par son adresse `onrender.com`, Render n'écrit que 3 entrées ; un script peut en écrire **3 fausses** de plus au début de l'en-tête et choisir ainsi l'adresse que l'API lira, donc changer de compteur à chaque demande. Cette limite est assumée : l'interface n'utilise pas ce chemin, aucune autorisation ne dépend de l'adresse IP, et **la vraie barrière reste le plafond de 10 lectures de flux simultanées** du service ([ADR-0010](0010-titre-releve-pendant-l-ecoute.md)), qui ne dépend d'aucune adresse.
+- **La mesure est à refaire si Render change son réseau** (un nombre différent dans le journal, ou la vérification de la limite qui échoue) : même déroulé, section 7.
 
 ## Options écartées
 
@@ -83,8 +105,9 @@ Le nombre de relais ne se mesure que dans l'API. `LOG_PROXY_HOPS=true` branche `
 
 ## Conséquences
 
-- **Un `X-Forwarded-For` écrit par le client ne change plus l'adresse vue par la limite**, dès que `TRUST_PROXY_HOPS` est réglé : testé avec un et deux relais (`api/src/routes/stations-routes.test.js`).
+- **Un `X-Forwarded-For` écrit par le client ne change plus l'adresse vue par la limite**, dès que `TRUST_PROXY_HOPS` est réglé : testé avec un, deux et six relais (`api/src/routes/stations-routes.test.js`).
 - **La limite reste telle quelle** : 300 demandes par minute et par adresse, 429 dans le format commun, avant la validation.
+- **Valeur en ligne : 6** (mesure du 1er décembre 2026, décision 5), à régler sur Render après la fusion d'ELS-102 : avant, l'API refusait 6.
 - **Tant que la variable n'est pas réglée en ligne**, tous les visiteurs partagent un compteur de 300 par minute, et le journal le signale (`ERR_ERL_UNEXPECTED_X_FORWARDED_FOR`). À régler **avant la soutenance du 14 décembre** : avec 60 titres par écran, cinq visiteurs en une minute suffiraient à vider ce compteur commun.
 - **`req.secure`, `req.protocol` et `req.hostname`** ne croient plus, eux aussi, que les N derniers relais : aucun code ne les lit (ADR-0023, inchangé).
 - **Les tests de l'API choisissent leur réglage** : `createApp` reçoit `env` (par défaut `process.env`), et les tests de la limite passent `TRUST_PROXY_HOPS=1`, le client des tests jouant le dernier relais.

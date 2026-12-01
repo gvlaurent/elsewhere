@@ -7,9 +7,14 @@
 // serveur au lieu de laisser une limite mal réglée tourner en silence.
 import { z } from './zod.js';
 
-// Plafond du nombre de relais : bien au-delà de ce que Render peut mettre
-// devant l'API. Un nombre plus grand serait une faute de frappe.
-export const MAX_TRUST_PROXY_HOPS = 5;
+// Plafond du nombre de relais. La mesure en ligne du 1er décembre 2026 a
+// compté 6 relais par le site statique (ELS-102, ADR-0025) : 10 laisse de
+// la marge si Render en ajoute, sans accepter un nombre absurde. Au-delà,
+// c'est une faute de frappe.
+export const MAX_TRUST_PROXY_HOPS = 10;
+
+// Un seul message pour tout refus, qui dit les bornes acceptées.
+const HOPS_MESSAGE = `un nombre entier de relais, de 0 à ${MAX_TRUST_PROXY_HOPS}`;
 
 // Une variable vide vaut comme absente : Render et les fichiers .env
 // peuvent laisser « NOM= » sans valeur.
@@ -22,9 +27,9 @@ const proxyEnv = z.object({
     emptyAsMissing,
     z
       .string()
-      .regex(/^\d+$/, { error: 'un nombre entier de relais, de 0 à 5' })
+      .regex(/^\d+$/, { error: HOPS_MESSAGE })
       .transform(Number)
-      .pipe(z.number().int().min(0).max(MAX_TRUST_PROXY_HOPS))
+      .pipe(z.number().int().min(0, { error: HOPS_MESSAGE }).max(MAX_TRUST_PROXY_HOPS, { error: HOPS_MESSAGE }))
       .default(0),
   ),
   LOG_PROXY_HOPS: z.preprocess(

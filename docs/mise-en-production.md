@@ -67,7 +67,7 @@ Les valeurs ne sont **jamais** écrites dans le dépôt ni dans ce document : se
 | `DATABASE_CA_CERT` | API | `render.yaml` (valeur écrite : un chemin) ; `.github/workflows/ci.yml` ; `api/.env` | Chemin du certificat public de Supabase, versionné dans `api/certs/`. Pas un secret. |
 | `NODE_VERSION` | API et interface | `render.yaml` | Version de Node utilisée par Render pour construire et lancer. |
 | `PORT` | API | Posée par Render ; `api/.env` en local | Port d'écoute de l'API (3000 par défaut en local). |
-| `TRUST_PROXY_HOPS` | API | Tableau de bord de Render (à régler après la mesure, section 7) ; `api/.env` en local (0) | Nombre de relais de Render dont l'API croit l'en-tête `X-Forwarded-For`, pour trouver l'adresse du visiteur (ELS-93, [ADR-0025](adr/0025-adresse-du-visiteur-derriere-les-relais-de-render.md)). Entier de 0 à 5, 0 par défaut (aucun relais cru) ; une valeur invalide arrête l'API au démarrage. Pas un secret. |
+| `TRUST_PROXY_HOPS` | API | Tableau de bord de Render (**6**, mesuré le 1er décembre 2026, section 7) ; `api/.env` en local (0) | Nombre de relais de Render dont l'API croit l'en-tête `X-Forwarded-For`, pour trouver l'adresse du visiteur (ELS-93, [ADR-0025](adr/0025-adresse-du-visiteur-derriere-les-relais-de-render.md)). Entier de 0 à 10, 0 par défaut (aucun relais cru) ; une valeur invalide arrête l'API au démarrage. Pas un secret. |
 | `LOG_PROXY_HOPS` | API | Tableau de bord de Render, le temps de la mesure seulement | Diagnostic : `true` écrit dans le journal, pour les seules demandes marquées `?relais=<étiquette>`, l'étiquette et le **nombre** d'adresses de `X-Forwarded-For`, jamais les adresses (section 7). `false` par défaut ; à retirer après la mesure. |
 | `API_PROXY_TARGET` | Interface, développement et tests seulement | `e2e/playwright.config.js` | Où Vite relaie `/api` en local ; inutile en ligne (c'est la réécriture de Render). |
 
@@ -125,7 +125,9 @@ Ce que le script ne vérifie pas : le son réel d'une radio, l'inscription et la
 
 **La limite par visiteur du titre en cours et les relais de Render** (ELS-90, puis ELS-93 ; [ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md), [ADR-0025](adr/0025-adresse-du-visiteur-derriere-les-relais-de-render.md)). L'API compte les demandes de `GET /api/stations/<id>/now-playing` par adresse IP. Derrière Render, elle lit cette adresse dans `X-Forwarded-For`, en ne croyant que les `TRUST_PROXY_HOPS` dernières entrées, écrites par les relais de Render : ce qu'un client écrit lui-même au début de l'en-tête n'est jamais lu.
 
-*Mesurer le nombre de relais, une fois* (après la fusion d'ELS-93, ou si Render change son réseau), par le coordinateur avec l'accord de Gabriel. **Ce déroulé est la seule source** : l'ADR-0025 et la PR d'ELS-93 y renvoient.
+**Valeur mesurée : `TRUST_PROXY_HOPS` = 6.** Mesure du 1er décembre 2026 (ELS-102, [ADR-0025](adr/0025-adresse-du-visiteur-derriere-les-relais-de-render.md), décision 5) : 6 entrées par le site statique (N, sur 4 demandes), 3 en direct (M, sur 2 demandes), toujours les mêmes nombres. C'est le cas « M < N » de l'étape 4 ci-dessous : la limite connue du chemin direct est notée dans l'ADR-0025. **La mesure est à refaire si Render change son réseau** : un autre nombre dans le journal, ou la vérification de la limite (plus bas) qui échoue.
+
+*Mesurer le nombre de relais* (fait le 1er décembre 2026 ; à refaire si Render change son réseau), par le coordinateur avec l'accord de Gabriel. **Ce déroulé est la seule source** : l'ADR-0025 et les PR d'ELS-93 et d'ELS-102 y renvoient.
 
 Le diagnostic `LOG_PROXY_HOPS` ne note que les demandes marquées d'un repère `?relais=<étiquette>` (lettres minuscules, 12 au plus) : le contrôle de santé de Render et les vrais visiteurs n'en ont pas, et chaque ligne dit de quel chemin elle vient. Il note l'étiquette et le nombre d'entrées de `X-Forwarded-For`, jamais une adresse, 20 lignes au plus depuis le démarrage.
 
