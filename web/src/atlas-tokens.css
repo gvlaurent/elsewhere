@@ -8,12 +8,11 @@
    l'habillage pixel art (--primaire, --fond…) restent dans index.css,
    jusqu'à ce que chaque ticket retire ce qu'il remplace.
 
-   Contrastes (formule WCAG, vérifiés par atlas-tokens.test.js) : tout
-   couple texte/fond de la maquette atteint au moins 4,5:1, par exemple
-   encre sur papier 11,8:1, encre-claire sur papier 5,1:1, texte-colonne-2
-   sur encre 8,5:1, tampon-rose sur encre 6,2:1. Trois couleurs ne sont
-   jamais du texte : trait (1,3:1), pointille-carte (2,3:1) et
-   bordure-colonne sur encre (1,7:1) ne font que des traits et des points. */
+   Contrastes : tous les couples texte/fond des jetons prévus par la
+   maquette dépassent 4,5:1, vérifié par atlas-tokens.test.js (formule
+   WCAG), qui est la seule source des rapports. Trois couleurs ne sont
+   jamais du texte, trop proches de leur fond : trait, pointille-carte et
+   bordure-colonne ne font que des traits et des points. */
 
 /* Polices auto-hébergées, sous licence libre OFL (fichiers OFL-*.txt à côté
    des polices). Elles sont servies par Elsewhere lui-même : la politique de
@@ -72,17 +71,17 @@
   /* Sur la carte (fond papier). */
   --papier: #eef2f4; /* fond de la carte */
   --encre: #10343f; /* texte sur papier, et fond de la colonne passeport */
-  --encre-claire: #4e6a73; /* texte secondaire sur papier (5,1:1) */
+  --encre-claire: #4e6a73; /* texte secondaire sur papier */
   --trait: #c9d5da; /* bordures sur papier : jamais du texte */
   --pointille-carte: #8fa5b0; /* points des terres : jamais du texte */
 
   /* Dans la colonne passeport (fond encre). */
   --page-passeport: #f2f6f7; /* texte, et cartes claires dans la colonne */
-  --texte-colonne-2: #bfd3d9; /* texte secondaire dans la colonne (8,5:1) */
+  --texte-colonne-2: #bfd3d9; /* texte secondaire dans la colonne */
   --bordure-colonne: #2d5764; /* séparateurs dans la colonne : jamais du texte */
 
   /* Tampons. */
-  --tampon-magenta: #c2245e; /* ville sélectionnée sur la carte (5,0:1 sur papier) */
+  --tampon-magenta: #c2245e; /* ville sélectionnée sur la carte */
   --tampon-rose: #ff8fb3; /* tampons, et bouton principal dans la colonne */
   --tampon-ciel: #9fd0dc; /* liens et tampons dans la colonne */
   --tampon-ocre: #f2c94c; /* tampons dans la colonne */

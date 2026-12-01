@@ -30,8 +30,10 @@ const ATLAS_COLORS = {
   '--tampon-ocre': '#f2c94c',
 }
 
-// Les couples texte/fond des maquettes Atlas (docs : ELS-96 et maquettes),
-// avec seulement les couleurs des jetons.
+// Les couples texte/fond prévus par le ticket ELS-96 (colonne « Usage »)
+// et relevés dans les maquettes Atlas ecran-principal.html (carte et
+// colonne, ordinateur) et telephone-ecoute.html (tiroir, téléphone), avec
+// seulement les couleurs des jetons.
 const TEXT_PAIRS = [
   ['--encre', '--papier', 'texte sur la carte'],
   ['--encre-claire', '--papier', 'texte secondaire sur la carte'],
@@ -52,10 +54,13 @@ const TEXT_PAIRS = [
  * Reçoit le texte CSS ; renvoie un objet { '--nom': 'valeur' }.
  */
 function readRootVariables(css) {
-  const root = css.match(/:root\s*\{([\s\S]*?)\n\}/)
+  // Retire d'abord les commentaires : le bloc s'arrête alors à la première
+  // accolade fermante, quelle que soit la mise en forme (un bloc :root ne
+  // contient jamais d'accolade).
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const root = withoutComments.match(/:root\s*\{([^}]*)\}/)
   if (!root) return {}
-  // Retire les commentaires avant de lire les déclarations.
-  const body = root[1].replace(/\/\*[\s\S]*?\*\//g, '')
+  const body = root[1]
   return Object.fromEntries(
     [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [
       name,
@@ -85,7 +90,12 @@ function contrastRatio(a, b) {
   return (light + 0.05) / (dark + 0.05)
 }
 
-/** Liste tous les fichiers .css sous web/src, pour chercher les polices. */
+/**
+ * Liste les feuilles de style d'un dossier et de ses sous-dossiers, pour
+ * chercher où les polices sont déclarées.
+ * Reçoit le chemin absolu d'un dossier ; renvoie le tableau des chemins
+ * absolus de ses fichiers .css.
+ */
 function listCssFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
