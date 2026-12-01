@@ -180,6 +180,28 @@ describe('Vue Passeport (ordinateur) : membre', () => {
   })
 })
 
+describe('Vue Passeport (ordinateur) : dans la colonne', () => {
+  it('la vue a son rendu Atlas : la colonne ne pose ni page claire ni lien en double, la vue a son « Retour à l’écoute »', async () => {
+    openDesktop('/passeport', MEMBER_API())
+    await within(column()).findByRole('heading', { level: 2, name: 'Cette semaine, 2 villes' })
+    expect(document.getElementById('contenu')).toHaveClass('passport-column__view--passport')
+    const back = within(column()).getAllByRole('link', { name: 'Retour à l’écoute' })
+    expect(back).toHaveLength(1)
+    expect(back[0]).toHaveAttribute('href', '/lieux')
+  })
+
+  it('le détail d’un pays garde sa page claire et son lien « Passeport », dans la même vue', async () => {
+    openDesktop('/passeport/SN', {
+      ...MEMBER_API(),
+      'GET /passport/SN': { status: 200, body: { country: { countryCode: 'SN', countryName: 'Sénégal' }, moments: [] } },
+    })
+    await within(column()).findByRole('heading', { level: 1, name: 'Sénégal' })
+    expect(document.getElementById('contenu')).toHaveClass('passport-column__view--passport')
+    expect(document.querySelector('#contenu > .passport-country')).not.toBeNull()
+    expect(within(column()).getByRole('link', { name: 'Passeport' })).toHaveAttribute('href', '/passeport')
+  })
+})
+
 describe('Vue Passeport (ordinateur) : visiteur sans compte', () => {
   it('sans moment en attente : aucune donnée privée demandée, et « Crée ton passeport pour les garder »', async () => {
     const fetchMock = openDesktop('/passeport', API)

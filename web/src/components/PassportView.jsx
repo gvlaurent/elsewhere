@@ -47,6 +47,7 @@ import { formatCountryCount, formatKeptCount, formatMomentCount, formatWeekTitle
 import { cityKey, weekStamps } from '../passport/week-stamps.js'
 import { readPendingMoment } from '../player/pending-moment.js'
 import { formatMomentLocalDate, formatMomentShortTime } from '../time/moment-time.js'
+import { Icon } from './Icon.jsx'
 import { LoadError } from './LoadError.jsx'
 import { MembersOnly } from './MembersOnly.jsx'
 import { PixelFlag } from './PixelArt.jsx'
@@ -85,6 +86,12 @@ export function PassportView() {
   const isVisitor = !isLoading && !loadError && !user
   return (
     <div className="passport-view">
+      {/* La vue a son rendu Atlas (hasAtlasPage) : la colonne ne pose plus
+          son « Retour à l'écoute », la vue le pose elle-même, sur l'encre. */}
+      <Link className="passport-view__back" to="/lieux">
+        <Icon name="back" />
+        Retour à l’écoute
+      </Link>
       {isVisitor ? (
         <VisitorPassport places={placeList} placesReady={placesReady} onSelect={selectPlace} />
       ) : (

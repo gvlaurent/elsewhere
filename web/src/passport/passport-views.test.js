@@ -37,13 +37,14 @@ describe('Vues du passeport : quelle vue pour quelle adresse', () => {
 })
 
 describe('Vues du passeport : celles qui ont déjà leur rendu Atlas', () => {
-  it('Écoute (ELS-100) et Compte (ELS-105) posent leur propre page claire', () => {
+  it('Écoute (ELS-100), Compte (ELS-105) et Passeport (ELS-103) posent leur propre page', () => {
     expect(hasAtlasPage('listen')).toBe(true)
     expect(hasAtlasPage('account')).toBe(true)
+    expect(hasAtlasPage('passport')).toBe(true)
   })
 
   it('les vues pas encore converties, et une adresse sans vue, gardent la page claire de la colonne', () => {
-    for (const view of ['passport', 'moments', 'login', null]) {
+    for (const view of ['moments', 'login', null]) {
       expect(hasAtlasPage(view)).toBe(false)
     }
   })
