@@ -31,8 +31,9 @@ export const API_PORT = readPort('E2E_API_PORT', 3100);
 export const WEB_PORT = readPort('E2E_WEB_PORT', 4173);
 
 // En local, l'adresse de la base est dans api/.env, comme pour l'API. En
-// CI, elle arrive par le secret DATABASE_URL. Sécurité : ce fichier n'est
-// jamais affiché, seulement chargé dans les variables du processus.
+// CI, DATABASE_URL vise la base PostgreSQL lancée par la CI (ci.yml,
+// ADR-0028), et ce fichier n'existe pas. Sécurité : il n'est jamais
+// affiché, seulement chargé dans les variables du processus.
 const API_ENV_FILE = new URL('../../api/.env', import.meta.url);
 if (!process.env.DATABASE_URL && existsSync(API_ENV_FILE)) process.loadEnvFile(API_ENV_FILE);
 
