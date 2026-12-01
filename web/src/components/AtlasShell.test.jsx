@@ -197,7 +197,7 @@ describe('Ordinateur : la lecture ne s’arrête jamais', () => {
 
     await user.click(within(column()).getByRole('link', { name: 'Tout le passeport' }))
     const mini = await within(column()).findByRole('region', { name: 'Mini-lecteur' })
-    expect(within(mini).getByText('Lagos · 22 h 58')).toBeInTheDocument()
+    expect(within(mini).getByText('Lagos, 22 h 58')).toBeInTheDocument()
     expect(within(mini).getByText('Cool FM')).toBeInTheDocument()
     expect(playToggles()).toHaveLength(1)
 

@@ -1,10 +1,11 @@
 // Rôle : une ligne de station (composant « ligne de station » des
 // maquettes 02 et 04) : son nom, son titre en cours ou « Titre
-// indisponible », son lieu quand l'écran le demande, et son bouton de
+// non transmis par la radio », son lieu quand l'écran le demande, et son bouton de
 // lecture (ELS-25). Partagée par le tableau du direct (ELS-23) et les
 // thèmes (ELS-24).
 import { formatPlace } from '../pages/place-text.js'
 import { Icon } from './Icon.jsx'
+import { MISSING_TITLE } from './NowPlayingTitle.jsx'
 import { PixelFlag } from './PixelArt.jsx'
 import { PlayStationButton } from './PlayStationButton.jsx'
 
@@ -40,7 +41,7 @@ export function StationRow({ station, entry }) {
         ) : (
           <p className="station-row__title station-row__title--missing">
             <Icon name="info" size={16} />
-            Titre indisponible
+            {MISSING_TITLE}
           </p>
         )}
       </div>

@@ -39,7 +39,7 @@ const ARABESK = {
 }
 
 describe("Page d'un thème", () => {
-  it('montre les stations du thème, leur lieu, et « titre indisponible » quand il manque', async () => {
+  it('montre les stations du thème, leur lieu, et « titre non transmis par la radio » quand il manque', async () => {
     stubApi({ 'GET /themes/highlife/stations': { status: 200, body: HIGHLIFE } })
     renderApp('/themes/highlife')
 
@@ -51,7 +51,7 @@ describe("Page d'un thème", () => {
     expect(within(rows[0]).getByText('Accra, Ghana')).toBeInTheDocument()
     expect(within(rows[0]).getByText('Amakye Dede – Iron Boy')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Lagos, Nigeria')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('Titre indisponible')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Titre non transmis par la radio')).toBeInTheDocument()
     // Le drapeau en pixels du pays de chaque radio (ELS-78).
     expect(rows.map(flagOf)).toEqual(['GH', 'NG'])
     // Aucune promesse sur ce qui joue « en ce moment » : on compte les radios du thème.
@@ -72,7 +72,7 @@ describe("Page d'un thème", () => {
     expect(await within(list).findByText('Burna Boy – Ye')).toBeInTheDocument()
     const rows = within(list).getAllByRole('listitem')
     expect(within(rows[0]).getByText('Joy FM')).toBeInTheDocument()
-    expect(within(rows[0]).getByText('Titre indisponible')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Titre non transmis par la radio')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Cool FM')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Burna Boy – Ye')).toBeInTheDocument()
     expect(callsTo(fetchMock, 'GET', '/stations/1/now-playing')).toHaveLength(0)

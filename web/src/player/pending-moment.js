@@ -11,8 +11,8 @@
 
 const STORAGE_KEY = 'elsewhere.pendingMoment'
 
-// Garde le moment en attente. Reçoit { stationId, stationName, placeName,
-// themeSlug, seenTitle }. Renvoie true si c'est fait, false si le
+// Garde le moment en attente. Reçoit { stationId, stationName, placeId,
+// placeName, themeSlug, seenTitle }. Renvoie true si c'est fait, false si le
 // navigateur refuse le stockage (certaines navigations privées).
 export function savePendingMoment(moment) {
   try {
@@ -39,6 +39,9 @@ export function readPendingMoment() {
   return {
     stationId: saved.stationId,
     stationName: textOrNull(saved.stationName),
+    // Le lieu (ELS-100), pour la ville tamponnée sur la carte : un entier
+    // positif, sinon null.
+    placeId: Number.isInteger(saved.placeId) && saved.placeId > 0 ? saved.placeId : null,
     placeName: textOrNull(saved.placeName),
     themeSlug: textOrNull(saved.themeSlug),
     seenTitle: textOrNull(saved.seenTitle),

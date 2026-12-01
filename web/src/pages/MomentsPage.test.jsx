@@ -33,7 +33,7 @@ describe('Écran « Mes moments »', () => {
     expect(within(teranga).getByText("Youssou N'Dour – Birima")).toBeInTheDocument()
     expect(within(teranga).getByText('28 novembre 2026 à 21 h 58, heure locale')).toBeInTheDocument()
     expect(within(coolFm).getByText('Lagos, Nigeria')).toBeInTheDocument()
-    expect(within(coolFm).getByText('Titre indisponible')).toBeInTheDocument()
+    expect(within(coolFm).getByText('Titre non transmis par la radio')).toBeInTheDocument()
     expect(within(coolFm).getByText('Thème d’entrée : Afrobeats')).toBeInTheDocument()
     // Le drapeau en pixels du pays de chaque moment (ELS-78).
     expect([flagOf(teranga), flagOf(coolFm)]).toEqual(['SN', 'NG'])

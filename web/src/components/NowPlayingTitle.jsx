@@ -1,10 +1,16 @@
 // Rôle : le titre en cours dans le lecteur (maquette 06, ELS-25) : le titre
-// et son âge (« Titre relevé il y a 2 minutes »), ou « Titre indisponible »
-// écrit en toutes lettres, avec une icône (RGAA 3.1). Jamais de faux
+// et son âge (« Titre relevé il y a 2 minutes »), ou « Titre non transmis
+// par la radio » écrit en toutes lettres, avec une icône (RGAA 3.1). Jamais de faux
 // titre : seul un titre réellement transmis par l'API est montré.
 import { describeTitleAge } from '../player/title-age.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
 import { Icon } from './Icon.jsx'
+
+// Le texte d'un titre absent, le même sur tous les écrans (ordinateur et
+// téléphone, ELS-100). « Titre non transmis par la radio » plutôt que
+// l'ancien « Titre indisponible », qui ressemblait à une panne d'Elsewhere : c'est
+// la radio qui ne donne pas de titre lisible, et on n'en invente pas.
+export const MISSING_TITLE = 'Titre non transmis par la radio'
 
 // Reçoit nowPlaying = { title, readAt, failed? } ou null (rien de reçu,
 // ou radio qui ne joue pas), et isPlaying : true si la radio joue. Renvoie
@@ -15,7 +21,7 @@ export function NowPlayingTitle({ nowPlaying, isPlaying }) {
       <div className="now-playing now-playing--missing">
         <p className="now-playing__title">
           <Icon name="info" size={20} />
-          Titre indisponible
+          {MISSING_TITLE}
         </p>
         {/* Accessibilité : la raison change seule (attente, puis réponse) ;
             role="status" la fait annoncer poliment, sans déplacer le focus. */}

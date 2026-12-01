@@ -30,3 +30,14 @@ export function formatLocalTime(timeZone, date) {
   const parts = Object.fromEntries(formatter.formatToParts(date).map((part) => [part.type, part.value]))
   return `${parts.hour} h ${parts.minute}`
 }
+
+// Un texte suivi de l'heure locale : « Nigeria, 22 h 58 » dans la vue
+// Écoute, « Lagos, 22 h 58 » dans le mini-lecteur (maquette Atlas,
+// ELS-100). Existe pour que les deux écrivent l'heure de la même façon, au
+// lieu de recopier chacun le même calcul. Reçoit le texte, le fuseau IANA
+// (ou null) et l'instant présent (Date). Renvoie « texte, heure », ou le
+// texte seul si le fuseau manque ou est inconnu : jamais une heure inventée.
+export function withLocalTime(label, timeZone, date) {
+  const time = timeZone ? formatLocalTime(timeZone, date) : null
+  return time ? `${label}, ${time}` : label
+}

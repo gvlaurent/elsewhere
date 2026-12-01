@@ -47,6 +47,7 @@ const TEXT_PAIRS = [
   ['--tampon-ocre', '--encre', 'tampon ocre dans la colonne'],
   ['--encre', '--tampon-rose', 'texte du bouton principal'],
   ['--page-passeport', '--bordure-colonne', 'texte sur un séparateur de la colonne'],
+  ['--page-passeport', '--tampon-magenta', 'pastille « En direct » de la vue Écoute (ELS-100)'],
 ]
 
 /**

@@ -23,6 +23,8 @@ describe('placeEntry', () => {
           id: 1,
           name: 'Radio Teranga',
           streamUrl: 'https://teranga.example/live',
+          // Le lieu, pour savoir quelle ville tamponner sur la carte (ELS-100).
+          placeId: 3,
           placeName: 'Dakar',
           countryCode: 'SN',
           countryName: 'Sénégal',
@@ -62,6 +64,9 @@ describe('themeEntry', () => {
           id: 9,
           name: 'Joy FM',
           streamUrl: 'https://joy.example/live',
+          // L'API des thèmes ne donne pas l'identifiant du lieu : null,
+          // jamais un lieu deviné (ELS-100).
+          placeId: null,
           placeName: 'Accra',
           countryCode: 'GH',
           countryName: 'Ghana',

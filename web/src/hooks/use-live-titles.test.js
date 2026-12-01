@@ -98,7 +98,7 @@ describe('useLiveTitles', () => {
     expect(result.current[1]).toBe(stations[1])
   })
 
-  it('une réponse sans titre, une erreur ou un 429 n’affichent rien : la station reste « titre indisponible »', async () => {
+  it('une réponse sans titre, une erreur ou un 429 n’affichent rien : la station reste « titre non transmis par la radio »', async () => {
     const { answer, fail, pending } = controlledFetch()
     const stations = [station(1, true), station(2, true), station(3, true), station(4, true)]
     const { result } = renderHook(() => useLiveTitles(stations))

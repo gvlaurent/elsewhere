@@ -1,6 +1,6 @@
 // Tests de l'écran d'un pays du passeport (maquette 11, F6) : ses moments
 // du plus récent au plus ancien, avec station, lieu, heure locale, titre
-// ou « Titre indisponible », thème d'entrée ; suppression confirmée ; pays
+// ou « Titre non transmis par la radio », thème d'entrée ; suppression confirmée ; pays
 // absent ; sans compte.
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -26,7 +26,7 @@ const NIGERIA = {
 }
 
 describe("Écran d'un pays du passeport", () => {
-  it('montre les moments du pays, du plus récent au plus ancien, avec titre ou « Titre indisponible »', async () => {
+  it('montre les moments du pays, du plus récent au plus ancien, avec titre ou « Titre non transmis par la radio »', async () => {
     stubApi({ ...CONNECTED, 'GET /passport/NG': { status: 200, body: NIGERIA } })
     renderApp('/passeport/NG')
 
@@ -43,7 +43,7 @@ describe("Écran d'un pays du passeport", () => {
     expect(within(recent).getByText('Thème d’entrée : Afrobeats')).toBeInTheDocument()
 
     expect(within(older).getByText('Wazobia FM')).toBeInTheDocument()
-    expect(within(older).getByText('Titre indisponible')).toBeInTheDocument()
+    expect(within(older).getByText('Titre non transmis par la radio')).toBeInTheDocument()
     expect(within(older).queryByText(/Thème d’entrée/)).not.toBeInTheDocument()
     expect([flagOf(recent), flagOf(older)]).toEqual(['NG', 'NG'])
 

@@ -1,5 +1,5 @@
 // Tests de la carte du titre en cours (ELS-25, ELS-73) : sans titre, elle
-// écrit « Titre indisponible » et une raison qui dit ce que l'on sait
+// écrit « Titre non transmis par la radio » et une raison qui dit ce que l'on sait
 // vraiment. Avant la première réponse de l'API, on ne sait rien : la carte
 // cherche, elle n'accuse pas la radio.
 import { render, screen } from '@testing-library/react'
@@ -10,7 +10,7 @@ describe('NowPlayingTitle', () => {
   it("en attente de la première réponse : « Recherche du titre… », annoncé poliment, sans accuser la radio", () => {
     render(<NowPlayingTitle nowPlaying={null} isPlaying />)
 
-    expect(screen.getByText('Titre indisponible')).toBeInTheDocument()
+    expect(screen.getByText('Titre non transmis par la radio')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Recherche du titre…')
     expect(screen.queryByText(/ne transmet pas/)).not.toBeInTheDocument()
   })
@@ -18,7 +18,7 @@ describe('NowPlayingTitle', () => {
   it('réponse sans titre : la radio ne transmet pas de titre lisible', () => {
     render(<NowPlayingTitle nowPlaying={{ title: null, readAt: null }} isPlaying />)
 
-    expect(screen.getByText('Titre indisponible')).toBeInTheDocument()
+    expect(screen.getByText('Titre non transmis par la radio')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Cette radio ne transmet pas de titre lisible en ce moment.')
   })
 

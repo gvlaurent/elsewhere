@@ -5,13 +5,16 @@
 // flux. Aucun lien ne mène à /lecteur ni à /lieux/:id, et ces deux
 // adresses ramènent à /lieux, vue Écoute. Sur téléphone, rien ne change
 // (voir aussi MiniPlayer.test.jsx et PlayerPage.test.jsx, inchangés).
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import { AuthProvider } from '../auth/AuthProvider.jsx'
 import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
 import { PlayerProvider } from '../player/PlayerProvider.jsx'
+import { useSharedKeepMoment } from '../player/keep-moment-context.js'
+import { usePlayer } from '../player/player-context.js'
+import { placeEntry } from '../player/entry-list.js'
 import { ListenView } from './ListenView.jsx'
 import { MEMBER, callsTo, flagOf, renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
 
@@ -104,7 +107,7 @@ describe('Vue Écoute sur ordinateur : tout le lecteur', () => {
     expect(linksToPlayerOrBoard()).toEqual([])
   })
 
-  it('pause et reprise ; « Radio suivante » reste dans le lieu ; sans titre lisible, « Titre indisponible »', async () => {
+  it('pause et reprise ; « Radio suivante » reste dans le lieu ; sans titre lisible, « Titre non transmis par la radio »', async () => {
     const { play, pause } = stubAudio()
     const user = userEvent.setup()
     openDesktop('/lieux')
@@ -120,8 +123,9 @@ describe('Vue Écoute sur ordinateur : tout le lecteur', () => {
     expect(theAudio()).toHaveAttribute('src', 'https://flux.example/beat')
     fireEvent(theAudio(), new Event('playing'))
     expect(await within(bar()).findByText('Beat FM')).toBeInTheDocument()
-    // Jamais l'ancien titre, jamais un faux : « Titre indisponible ».
-    expect(await within(bar()).findByText('Titre indisponible')).toBeInTheDocument()
+    // Jamais l'ancien titre, jamais un faux : « Titre non transmis par la
+    // radio » (ELS-100), qui ne ressemble pas à une erreur.
+    expect(await within(bar()).findByText('Titre non transmis par la radio')).toBeInTheDocument()
     expect(within(bar()).queryByText(ZOMBIE)).not.toBeInTheDocument()
   })
 
@@ -168,7 +172,7 @@ describe('Vue Écoute sur ordinateur : tout le lecteur', () => {
   })
 })
 
-describe('Vue Écoute sur ordinateur : « Garder ce moment »', () => {
+describe('Vue Écoute sur ordinateur : « Tamponner ce moment » (l’action « Garder ce moment »)', () => {
   it('membre connecté : envoie la radio et le titre vu, puis confirme, sans quitter la page Lieux', async () => {
     stubAudio()
     const fetchMock = openDesktop('/lieux', {
@@ -179,9 +183,9 @@ describe('Vue Écoute sur ordinateur : « Garder ce moment »', () => {
     await listenToCoolFm(user)
     await within(bar()).findByText(ZOMBIE)
 
-    await user.click(within(bar()).getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
-    expect(await within(bar()).findByText('Moment gardé : Cool FM, Lagos.')).toHaveAttribute('role', 'status')
+    expect(await within(bar()).findByText('Moment tamponné : Cool FM, Lagos.')).toHaveAttribute('role', 'status')
     expect(JSON.parse(callsTo(fetchMock, 'POST', '/moments')[0][1].body)).toEqual({
       stationId: 21, themeSlug: null, seenTitle: ZOMBIE,
     })
@@ -194,7 +198,7 @@ describe('Vue Écoute sur ordinateur : « Garder ce moment »', () => {
     openDesktop('/lieux')
     await listenToCoolFm(user)
 
-    await user.click(within(bar()).getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
     const proposal = within(bar()).getByRole('region', { name: 'Créez un compte pour garder ce moment' })
     expect(within(proposal).getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription')
@@ -213,7 +217,7 @@ describe('Vue Écoute sur ordinateur : « Garder ce moment »', () => {
     const user = userEvent.setup()
     await listenToCoolFm(user)
 
-    await user.click(within(bar()).getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
     const alert = await within(bar()).findByText(/Le moment n’a pas pu être gardé : Service indisponible/)
     const message = alert.closest('[role="alert"]')
     expect(within(message).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
@@ -229,7 +233,7 @@ describe('Vue Écoute sur ordinateur : « Garder ce moment »', () => {
     })
     const user = userEvent.setup()
     await listenToCoolFm(user)
-    await user.click(within(bar()).getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
     await user.click(within(bar()).getByRole('link', { name: 'J’ai déjà un compte' }))
 
     await user.type(await screen.findByLabelText('E-mail'), 'julien@exemple.fr')
@@ -238,7 +242,7 @@ describe('Vue Écoute sur ordinateur : « Garder ce moment »', () => {
 
     // La connexion mène au lecteur, qui ramène à /lieux, vue Écoute.
     expect(await screen.findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
-    expect(await within(bar()).findByText('Moment gardé : Cool FM, Lagos.')).toBeInTheDocument()
+    expect(await within(bar()).findByText('Moment tamponné : Cool FM, Lagos.')).toBeInTheDocument()
     expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(1)
   })
 
@@ -253,7 +257,7 @@ describe('Vue Écoute sur ordinateur : « Garder ce moment »', () => {
     })
 
     expect(await within(await screen.findByRole('region', { name: 'En écoute' })).findByText(
-      'Moment gardé : Joy FM, Accra.',
+      'Moment tamponné : Joy FM, Accra.',
     )).toBeInTheDocument()
     expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(1)
   })
@@ -339,5 +343,169 @@ describe('Vue Écoute : prête pour un autre conteneur (tiroir d’ELS-110)', ()
     )
     const listen = await screen.findByRole('region', { name: 'En écoute' })
     expect(within(listen).getByText('Choisis une ville sur la carte pour l’écouter.')).toBeInTheDocument()
+  })
+})
+
+// ELS-100 : le nouveau rendu de la vue Écoute (maquette Atlas).
+const SEOUL_PLACE = { id: 7, name: 'Séoul', countryCode: 'KR', countryName: 'Corée du Sud', timezone: 'Asia/Seoul' }
+const FRED_FM = { id: 71, name: 'Fred Film Radio', streamUrl: 'https://flux.example/fred', homepageUrl: null, title: null }
+const SEOUL_DRAW = { place: SEOUL_PLACE, stations: [FRED_FM], stationId: 71 }
+
+describe('Vue Écoute (ELS-100) : la carte claire, « Ailleurs » et l’heure locale', () => {
+  it('la carte claire s’arrête après le lecteur : « Tout le passeport » est dessous, sur le fond encre', async () => {
+    stubAudio()
+    const user = userEvent.setup()
+    openDesktop('/lieux')
+    await listenToCoolFm(user)
+
+    const card = bar().querySelector('.listen-view__card')
+    expect(card).not.toBeNull()
+    expect(within(card).getByRole('button', { name: 'Tamponner ce moment' })).toBeInTheDocument()
+    expect(within(card).queryByRole('link', { name: 'Tout le passeport' })).not.toBeInTheDocument()
+    expect(within(bar()).getByRole('link', { name: 'Tout le passeport' })).toBeInTheDocument()
+  })
+
+  it('l’heure locale avance chaque minute, dans la vue Écoute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-11-28T21:58:00Z') })
+    stubAudio()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    openDesktop('/lieux')
+    await listenToCoolFm(user)
+    expect(within(bar()).getByText('Nigeria, 22 h 58')).toBeInTheDocument()
+
+    await act(async () => vi.advanceTimersByTime(60_000))
+
+    expect(within(bar()).getByText('Nigeria, 22 h 59')).toBeInTheDocument()
+  })
+
+  it('« Ailleurs » joue pendant le clic le tirage lu d’avance, dans le monde entier, puis en relit un', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    const fetchMock = openDesktop('/lieux', {
+      'GET /places/random': { status: 200, body: SEOUL_DRAW },
+      'GET /stations/71/now-playing': nowPlaying(71, null),
+    })
+    await listenToCoolFm(user)
+    const ailleurs = within(bar()).getByRole('button', { name: 'Ailleurs' })
+    // Le tirage est lu d'avance : le bouton est prêt avant le clic.
+    await waitFor(() => expect(ailleurs).not.toHaveAttribute('aria-disabled'))
+    const drawsBefore = callsTo(fetchMock, 'GET', '/places/random').length
+    // Au hasard dans le monde : aucun thème dans la demande.
+    expect(callsTo(fetchMock, 'GET', '/places/random?theme=jazz')).toHaveLength(0)
+
+    await user.click(ailleurs)
+
+    // Le son part pendant le clic : la source est déjà la radio tirée et
+    // play() a été appelé une seconde fois, sans attendre une réponse.
+    expect(theAudio()).toHaveAttribute('src', 'https://flux.example/fred')
+    expect(play).toHaveBeenCalledTimes(2)
+    fireEvent(theAudio(), new Event('playing'))
+    expect(await within(bar()).findByRole('heading', { level: 2, name: 'Séoul' })).toBeInTheDocument()
+    expect(within(bar()).getByText('Fred Film Radio')).toBeInTheDocument()
+    // Un nouveau tirage est lu d'avance pour le clic suivant.
+    await waitFor(() => expect(callsTo(fetchMock, 'GET', '/places/random').length).toBeGreaterThan(drawsBefore))
+  })
+
+  it('« Ailleurs » sans radio en direct : un message annoncé, et le son ne change pas', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    openDesktop('/lieux', {
+      'GET /places/random': { status: 404, body: { error: { message: 'Aucune radio en direct pour l’instant', details: [] } } },
+    })
+    await listenToCoolFm(user)
+    const ailleurs = within(bar()).getByRole('button', { name: 'Ailleurs' })
+    await waitFor(() => expect(ailleurs).not.toHaveAttribute('aria-disabled'))
+
+    await user.click(ailleurs)
+
+    expect(within(bar()).getByText('Aucune radio n’est en direct ailleurs pour l’instant.')).toHaveAttribute('role', 'status')
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(theAudio()).toHaveAttribute('src', 'https://flux.example/cool')
+  })
+
+  it('« Ailleurs » quand le tirage n’a pas pu être lu : le clic le relit, sans lancer de son', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    let failing = true
+    const fetchMock = openDesktop('/lieux', {
+      'GET /places/random': () =>
+        failing ? { status: 500, body: { error: { message: 'Erreur du serveur', details: [] } } } : { status: 200, body: SEOUL_DRAW },
+    })
+    await listenToCoolFm(user)
+    const ailleurs = within(bar()).getByRole('button', { name: 'Ailleurs' })
+    expect(await within(bar()).findByText('Le tirage n’a pas pu être préparé.')).toBeInTheDocument()
+    const drawsBefore = callsTo(fetchMock, 'GET', '/places/random').length
+
+    failing = false
+    await user.click(ailleurs)
+
+    expect(play).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(callsTo(fetchMock, 'GET', '/places/random').length).toBe(drawsBefore + 1))
+    await waitFor(() => expect(ailleurs).not.toHaveAttribute('aria-disabled'))
+  })
+})
+
+describe('Vue Écoute (ELS-100) : « Moment tamponné », et le lieu tamponné pour la carte', () => {
+  it('après le tampon, le bouton dit « Moment tamponné » ; une autre radio le remet à « Tamponner ce moment »', async () => {
+    stubAudio()
+    const fetchMock = openDesktop('/lieux', {
+      'GET /auth/me': { status: 200, body: { user: MEMBER } },
+      'POST /moments': { status: 201, body: { moment: { id: 1, stationId: 21, trackTitle: null } } },
+    })
+    const user = userEvent.setup()
+    await listenToCoolFm(user)
+
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
+
+    const stamped = await within(bar()).findByRole('button', { name: 'Moment tamponné' })
+    // Déjà tamponné : un nouveau clic n'envoie rien de plus.
+    expect(stamped).toHaveAttribute('aria-disabled', 'true')
+    await user.click(stamped)
+    expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(1)
+
+    await user.click(within(bar()).getByRole('button', { name: 'Radio suivante' }))
+    expect(within(bar()).getByRole('button', { name: 'Tamponner ce moment' })).toBeInTheDocument()
+  })
+
+  it('KeepMomentProvider expose le lieu tamponné (keptPlaceId), pour la ville en pointillé de la carte (ELS-98)', async () => {
+    stubAudio()
+    stubApi({
+      'GET /auth/me': { status: 200, body: { user: MEMBER } },
+      'POST /moments': { status: 201, body: { moment: { id: 1, stationId: 21, trackTitle: null } } },
+      'GET /stations/21/now-playing': nowPlaying(21, null),
+      'GET /places/random': { status: 200, body: SEOUL_DRAW },
+    })
+    // Un bouton qui lance Cool FM de Lagos, et une sonde qui lit le
+    // contexte, comme le fera la carte d'ELS-98.
+    function Start() {
+      const player = usePlayer()
+      const entry = placeEntry(LAGOS_PLACE, [COOL_FM])
+      return <button type="button" onClick={() => player.play(entry.stations[0], entry)}>Lancer</button>
+    }
+    function Probe() {
+      const { keptPlaceId } = useSharedKeepMoment()
+      return <p data-testid="probe">{keptPlaceId === null ? 'aucun' : String(keptPlaceId)}</p>
+    }
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <PlayerProvider>
+            <KeepMomentProvider>
+              <Start />
+              <ListenView />
+              <Probe />
+            </KeepMomentProvider>
+          </PlayerProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    const user = userEvent.setup()
+    expect(screen.getByTestId('probe')).toHaveTextContent('aucun')
+
+    await user.click(screen.getByRole('button', { name: 'Lancer' }))
+    fireEvent(theAudio(), new Event('playing'))
+    await user.click(await screen.findByRole('button', { name: 'Tamponner ce moment' }))
+
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('2'))
   })
 })

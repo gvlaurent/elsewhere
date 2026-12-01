@@ -25,7 +25,7 @@ export async function getPlaces(themeSlug) {
 // l'adresse de l'écran et, en option, le slug d'un thème (seulement les
 // radios de ce thème, ELS-86) ; renvoie { place, stations }, où chaque station est
 // { id, name, streamUrl, homepageUrl, title } et title vaut null quand le
-// titre est indisponible. Lève une ApiError 404 si le lieu est inconnu.
+// titre n'est pas transmis. Lève une ApiError 404 si le lieu est inconnu.
 export async function getPlaceBoard(placeId, themeSlug) {
   // Sécurité : l'identifiant vient de la barre d'adresse, que n'importe qui
   // peut modifier. encodeURIComponent ne suffirait pas : il laisse passer

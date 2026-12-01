@@ -12,7 +12,8 @@
 // et le bouton retour du navigateur revient à la vue précédente. Pour
 // l'instant, les vues reprennent les écrans existants (PassportPage,
 // MomentsPage, AccountPage, LoginPage, RegisterPage) ; leur nouveau rendu
-// viendra avec ELS-100, 103, 104, 105 et 106.
+// viendra avec ELS-103, 104, 105 et 106 (la vue Écoute a le sien depuis
+// ELS-100).
 //
 // « Garder ce moment » est fourni ici, une seule fois, par
 // KeepMomentProvider (qui appelle useKeepMoment), et lu par la vue Écoute
@@ -55,7 +56,15 @@ export function PassportColumn({ mainRef }) {
         </header>
         {/* tabIndex -1 : la vue peut recevoir le focus par le lien
             d'évitement, sans devenir une étape de la touche Tab. */}
-        <main id="contenu" ref={mainRef} tabIndex={-1} className="passport-column__view">
+        {/* ELS-100 : dans la vue Écoute, la page claire s'arrête après le
+            lecteur (la carte claire de ListenView) ; dessous, le fond encre
+            de la colonne. Les autres vues gardent leur page claire entière. */}
+        <main
+          id="contenu"
+          ref={mainRef}
+          tabIndex={-1}
+          className={isListening ? 'passport-column__view passport-column__view--listen' : 'passport-column__view'}
+        >
           {!isListening && (
             <Link className="back-link passport-column__back" to="/lieux">
               <Icon name="back" />

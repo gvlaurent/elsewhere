@@ -1678,38 +1678,74 @@ html:has(.entry--leaving) {
   margin-bottom: 8px;
 }
 
-/* La vue Écoute (ListenView.jsx). */
+/* --- ELS-100 : la vue Écoute (ListenView.jsx), maquette Atlas
+   docs/design/atlas/ecran-principal.html. La page claire est la carte
+   .listen-view__card, qui s'arrête après le lecteur ; la zone de la vue,
+   elle, devient transparente : dessous, le fond encre de la colonne. */
+.passport-column__view--listen {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--page-passeport);
+}
+
 .listen-view {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
-.listen-view__empty,
-.listen-view__more {
+.listen-view__card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--page-passeport);
+  color: var(--encre);
+}
+
+.listen-view__empty {
   margin: 0;
+}
+
+/* « Tout le passeport », sous la carte, sur le fond encre : un lien bleu
+   ciel (jeton des liens de la colonne), avec le focus ciel. */
+.listen-view__more {
+  --focus-couleur: var(--tampon-ciel);
+  margin: 0;
+  padding: 0 10px;
+}
+
+.listen-view__more a {
+  color: var(--tampon-ciel);
 }
 
 .listen-view__place {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 12px;
 }
 
 .listen-view__flag {
   display: grid;
   flex: none;
   place-items: center;
-  width: 56px;
-  height: 48px;
+  padding-top: 6px;
 }
 
+.listen-view__where {
+  flex: 1;
+  min-width: 0;
+}
+
+/* La ville en grand : Big Shoulders Display 800, 44 px. */
 .listen-view__city {
   margin: 0;
   font-family: var(--police-titre);
   font-size: 44px;
   font-weight: 800;
-  line-height: 1;
+  line-height: 0.95;
   overflow-wrap: anywhere;
 }
 
@@ -1719,15 +1755,69 @@ html:has(.entry--leaving) {
   font-size: 14px;
 }
 
+/* L'état du lecteur, en pastille. Bordée de gris tant que la radio ne
+   joue pas (« Connexion à la radio… », « En pause »…) ; magenta quand
+   elle joue (« En direct »). */
+.listen-view__state {
+  flex: none;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--trait);
+  border-radius: 6px;
+  color: var(--encre-claire);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.listen-view__state--live {
+  border-color: var(--tampon-magenta);
+  background: var(--tampon-magenta);
+  color: var(--page-passeport);
+}
+
+.listen-view__now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .listen-view__station {
   margin: 0;
+  font-size: 16px;
   font-weight: 600;
+}
+
+/* Le titre en cours (NowPlayingTitle), sans la carte de l'habillage pixel
+   art : une ligne discrète sous la radio, comme sur la maquette. */
+.listen-view .now-playing {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.listen-view .now-playing__title {
+  color: var(--encre-claire);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.listen-view .now-playing__title .icon {
+  color: var(--encre-claire);
+}
+
+.listen-view .now-playing__age {
+  margin-top: 2px;
+  color: var(--encre-claire);
+  font-size: 12px;
 }
 
 .listen-view__controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 /* Lecture ou pause : le bouton rond encre, 52 px. */
@@ -1744,28 +1834,58 @@ html:has(.entry--leaving) {
   cursor: pointer;
 }
 
-.listen-view__next {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+/* « Radio suivante » et « Ailleurs » : des pilules de 44 px de haut. */
+.listen-view__pill {
+  min-height: 44px;
+  padding: 0 14px;
   border: 1px solid var(--trait);
-  border-radius: 50%;
-  background: none;
+  border-radius: 999px;
+  background: var(--page-passeport);
   color: var(--encre);
+  font: 500 14px var(--police-texte);
   cursor: pointer;
 }
 
-.listen-view__state {
+.listen-view__pill[aria-disabled='true'] {
+  cursor: progress;
+}
+
+.listen-view__wait,
+.listen-view__notice {
   margin: 0;
   color: var(--encre-claire);
-  font-size: 14px;
+  font-size: 13px;
+}
+
+/* Vide, la zone de message ne prend pas de place. */
+.listen-view__notice:empty {
+  display: none;
 }
 
 .listen-view .keep-moment {
   margin: 0;
 }
+
+/* « Tamponner ce moment » : pleine largeur, en pointillé magenta. Le
+   texte prend le magenta foncé de la maquette, qui n'est pas un jeton :
+   l'encre, plus foncée encore, garde le contraste. */
+.listen-view .keep-moment__button {
+  width: 100%;
+  min-height: 44px;
+  border: 2px dashed var(--tampon-magenta);
+  border-radius: 10px;
+  background: none;
+  box-shadow: none;
+  color: var(--encre);
+  font: 600 14px var(--police-texte);
+}
+
+.listen-view .keep-moment__button[aria-disabled='true'] {
+  border-style: solid;
+  opacity: 1;
+  cursor: default;
+}
+/* --- fin ELS-100 */
 
 /* Le mini-lecteur de la colonne (PassportMiniPlayer.jsx), en bas. */
 .passport-mini {
