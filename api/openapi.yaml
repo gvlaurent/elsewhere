@@ -312,11 +312,17 @@ paths:
         Avec `?theme=`, seulement les lieux qui ont au moins une station
         active de ce thème, et `stationCount` ne compte qu'elles (filtre par
         thème de la page des lieux sur ordinateur, ELS-86).
+        Le serveur garde cette liste en mémoire 5 minutes, par thème
+        (ELS-119, ADR-0029) : un import ou une station masquée se voient au
+        plus 5 minutes plus tard.
       parameters:
         - $ref: '#/components/parameters/ThemeFilter'
       responses:
         '200':
           description: La liste des lieux.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicListCacheControl'
           content:
             application/json:
               schema:
@@ -494,9 +500,13 @@ paths:
       description: |
         Les 11 thèmes de la liste fermée, dans l'ordre de l'écran, thèmes vides
         compris, avec le nombre de stations actives de chacun.
+        Le serveur garde cette liste en mémoire 5 minutes (ELS-119, ADR-0029).
       responses:
         '200':
           description: La liste des thèmes.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicListCacheControl'
           content:
             application/json:
               schema:
@@ -995,6 +1005,15 @@ components:
         navigateur l'envoie seul avec chaque appel à `/api`.
 
   headers:
+    PublicListCacheControl:
+      description: >-
+        `public, max-age=60` (ELS-119, ADR-0029) : le navigateur peut garder
+        la liste une minute. Elle ne dépend ni du compte ni d'un cookie, et
+        le thème est dans l'adresse : chaque thème est gardé à part. Absent
+        d'une réponse en erreur.
+      schema:
+        type: string
+        const: public, max-age=60
     SetSessionCookie:
       description: 'Cookie de session : elsewhere_session=…; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000'
       schema:

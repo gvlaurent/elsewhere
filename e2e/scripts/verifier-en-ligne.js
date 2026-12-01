@@ -31,7 +31,11 @@ const fetchWithTimeout = (url, options = {}) => {
   return fetch(url, { ...options, signal });
 };
 
-const expectedHeaders = readExpectedHeaders(await readFile(new URL('../../render.yaml', import.meta.url), 'utf8'));
+const renderYaml = await readFile(new URL('../../render.yaml', import.meta.url), 'utf8');
+// Les en-têtes attendus sur la page d'accueil, et sur les fichiers de
+// /assets/ (cache long, ELS-119).
+const expectedHeaders = readExpectedHeaders(renderYaml, '/');
+const expectedAssetHeaders = readExpectedHeaders(renderYaml, '/assets/');
 
 console.log(`Vérification en ligne de ${baseUrl}, le ${new Date().toISOString()}`);
 const awake = await waitForApi({
@@ -41,7 +45,7 @@ const awake = await waitForApi({
 });
 if (!awake) console.log("L'API ne s'est pas réveillée en 2 minutes : les vérifications suivantes vont le montrer.");
 
-const results = await runChecks({ baseUrl, fetch: fetchWithTimeout, expectedHeaders });
+const results = await runChecks({ baseUrl, fetch: fetchWithTimeout, expectedHeaders, expectedAssetHeaders });
 console.log(`\n${formatReport(results)}`);
 // Code de sortie 1 si une vérification échoue : un autre outil (ou une
 // personne) voit tout de suite que la version en ligne a un problème.

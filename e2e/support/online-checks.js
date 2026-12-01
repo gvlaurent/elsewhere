@@ -18,14 +18,44 @@ export const DEFAULT_BASE_URL = 'https://elsewhere-web-ifej.onrender.com';
 // que l'accueil (réécriture vers index.html), et React affiche l'écran.
 const DEEP_PATH = '/passeport';
 
-// Lit, dans le texte de render.yaml, les en-têtes que Render pose sur les
-// pages de l'interface (service elsewhere-web). Reçoit le texte du fichier ;
-// renvoie un objet { nom: valeur }. Les en-têtes ne sont jamais recopiés
-// ici : si render.yaml change, la vérification suit.
-export function readExpectedHeaders(renderYamlText) {
+// Lit, dans le texte de render.yaml, les règles d'en-têtes du service
+// elsewhere-web. Reçoit le texte du fichier ; renvoie une liste de
+// { path, name, value }, dans l'ordre du fichier.
+export function readHeaderRules(renderYamlText) {
   const blueprint = parse(renderYamlText);
   const web = blueprint.services.find((service) => service.name === 'elsewhere-web');
-  return Object.fromEntries((web?.headers ?? []).map((header) => [header.name, header.value]));
+  return web?.headers ?? [];
+}
+
+// Dit si le chemin d'une règle de Render vise une adresse. Reçoit le motif
+// (« /* », « /assets/* », « / ») et le chemin demandé ; renvoie un booléen.
+// Comme chez Render, « * » remplace n'importe quelle suite de caractères,
+// « / » compris (« /* » vise toutes les adresses) ; sans « * », le chemin
+// doit être exactement le même.
+export function pathMatches(pattern, path) {
+  // Sécurité des expressions régulières : tout caractère spécial du motif
+  // est échappé, seul « * » devient « n'importe quoi ».
+  const escaped = pattern.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`^${escaped.join('.*')}$`).test(path);
+}
+
+// Lit, dans le texte de render.yaml, les en-têtes que Render pose sur une
+// adresse de l'interface (service elsewhere-web). Reçoit le texte du
+// fichier et, en option, le chemin demandé (« / » par défaut, la page
+// d'accueil) ; renvoie un objet { nom: valeur } des règles qui visent ce
+// chemin. Les en-têtes ne sont jamais recopiés ici : si render.yaml
+// change, la vérification suit.
+// Depuis ELS-119, les règles dépendent du chemin : la sécurité vise tout
+// (« /* »), le cache long seulement /assets/*, le « no-cache » seulement la
+// page. Deux règles qui visent la même adresse ne donnent jamais le même
+// en-tête (testé dans securite-en-tetes.test.js) : la documentation de
+// Render ne dit pas laquelle gagnerait.
+export function readExpectedHeaders(renderYamlText, path = '/') {
+  return Object.fromEntries(
+    readHeaderRules(renderYamlText)
+      .filter((rule) => pathMatches(rule.path, path))
+      .map((rule) => [rule.name, rule.value]),
+  );
 }
 
 // Attend que l'API réponde. En offre gratuite, Render endort l'API après une
@@ -70,12 +100,13 @@ export async function waitForApi({
 }
 
 // Lance toutes les vérifications, l'une après l'autre. Reçoit { baseUrl,
-// fetch, expectedHeaders } (expectedHeaders : le résultat de
-// readExpectedHeaders). Renvoie une liste de { name, ok, detail } : le nom
+// fetch, expectedHeaders, expectedAssetHeaders } : les en-têtes attendus
+// sur la page d'accueil et sur les fichiers de /assets/ (ELS-119), tous
+// deux lus par readExpectedHeaders. Renvoie une liste de { name, ok, detail } : le nom
 // de la vérification, réussie ou non, et ce qui a été constaté.
 // Une vérification qui lève une erreur (réseau coupé, JSON illisible) est
 // notée en échec, sans arrêter les suivantes.
-export async function runChecks({ baseUrl, fetch, expectedHeaders }) {
+export async function runChecks({ baseUrl, fetch, expectedHeaders, expectedAssetHeaders }) {
   const get = (path, method = 'GET') => fetch(`${baseUrl}${path}`, { method, redirect: 'follow' });
   const checks = [
     ['API en marche (GET /api/health)', checkHealth],
@@ -83,8 +114,10 @@ export async function runChecks({ baseUrl, fetch, expectedHeaders }) {
     ['Thèmes (GET /api/themes)', checkThemes],
     ['Documentation de l’API (GET /api/docs/)', checkDocsPage],
     ['Document OpenAPI (GET /api/openapi.json)', checkOpenApiDocument],
-    ['En-têtes de sécurité de la page d’accueil (HEAD /)', (request) => checkInterfaceHeaders(request, expectedHeaders)],
+    ['En-têtes de sécurité et de cache de la page d’accueil (HEAD /)', (request) => checkInterfaceHeaders(request, expectedHeaders)],
     [`Adresse profonde (GET ${DEEP_PATH})`, checkDeepLink],
+    [`Page toujours revérifiée (HEAD ${DEEP_PATH})`, checkDeepLinkRevalidated],
+    ['Cache long des fichiers du site (HEAD /assets/…)', (request) => checkAssetCache(request, expectedAssetHeaders)],
   ];
   const results = [];
   for (const [name, check] of checks) {
@@ -177,6 +210,36 @@ async function checkDeepLink(get) {
   const same = (await home.text()) === (await deep.text());
   if (!isHtml || !same) return { ok: false, detail: 'statut 200, mais pas la page de l’application' };
   return { ok: true, detail: 'statut 200, même page que l’accueil (index.html)' };
+}
+
+// ELS-119 : une adresse profonde (réécrite vers index.html) ne doit jamais
+// être gardée sans revérification, sinon le navigateur garderait une page
+// qui vise d'anciens fichiers. Sans règle à elle dans render.yaml, Render
+// pose sa valeur par défaut (max-age=0, mesuré le 01/12/2026) : les deux
+// formes sont acceptées.
+async function checkDeepLinkRevalidated(get) {
+  const response = await get(DEEP_PATH, 'HEAD');
+  if (response.status !== 200) return { ok: false, detail: `statut ${response.status}` };
+  const cacheControl = response.headers.get('cache-control') ?? '';
+  const revalidated = /no-cache|max-age=0\b/.test(cacheControl) && !cacheControl.includes('immutable');
+  return { ok: revalidated, detail: `Cache-Control : ${cacheControl || 'absent'}` };
+}
+
+// ELS-119 : les fichiers de /assets/ portent une empreinte dans leur nom
+// (Vite la change à chaque version) : le navigateur peut les garder un an.
+// On lit la page d'accueil pour trouver un de ces fichiers, puis on compare
+// son Cache-Control à render.yaml, valeur exacte.
+async function checkAssetCache(get, expectedAssetHeaders = {}) {
+  const expected = expectedAssetHeaders['Cache-Control'];
+  if (!expected) return { ok: false, detail: 'aucun Cache-Control pour /assets/ dans render.yaml' };
+  const html = await (await get('/')).text();
+  const asset = html.match(/\/assets\/[\w.-]+\.js/)?.[0];
+  if (!asset) return { ok: false, detail: 'aucun fichier /assets/…js dans la page d’accueil' };
+  const response = await get(asset, 'HEAD');
+  if (response.status !== 200) return { ok: false, detail: `${asset} : statut ${response.status}` };
+  const received = response.headers.get('cache-control');
+  if (received !== expected) return { ok: false, detail: `${asset} : Cache-Control « ${received ?? 'absent'} », attendu « ${expected} »` };
+  return { ok: true, detail: `${asset} : ${received}` };
 }
 
 function defaultSleep(milliseconds) {

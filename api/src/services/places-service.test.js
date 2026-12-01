@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawRandomStation, getPlaceBoard, listPlaces } from './places-service.js';
 import { HttpError } from '../errors/http-error.js';
+import { THEMES } from '../config/themes.js';
+import { createMemoCache } from './memo-cache.js';
 
 const NOW = new Date('2026-11-28T21:58:00Z');
 const DAKAR = { id: 1, name: 'Dakar', countryCode: 'SN', countryName: 'Sénégal', timezone: 'Africa/Dakar' };
@@ -205,4 +207,33 @@ test('un thème hors de la liste fermée lève une HttpError 404, sans rien dema
   await assert.rejects(getPlaceBoard('pool', 1, { themeSlug: 'polka', repositories }), isThemeNotFound);
   await assert.rejects(drawRandomStation('pool', { themeSlug: 'polka', repositories }), isThemeNotFound);
   assert.deepEqual(repositories.calls, []);
+});
+
+// --- Mémoire courte (ELS-119, ADR-0029) : c'est le service qui décide ce
+// qui est gardé et la forme des clés ; la mémoire lui est fournie.
+
+test('listPlaces avec une mémoire : deux demandes, une seule lecture ; une clé par thème', async () => {
+  const repositories = fakeRepositories({ places: [DAKAR] });
+  const memo = createMemoCache();
+
+  await listPlaces('db', { repositories, memo });
+  await listPlaces('db', { repositories, memo });
+  await listPlaces('db', { themeSlug: 'jazz', repositories, memo });
+
+  assert.equal(repositories.calls.filter(([kind]) => kind === 'places').length, 2);
+  assert.equal(memo.size(), 2);
+});
+
+test('borne de la mémoire : un thème inventé ne crée aucune entrée, et il n’y a jamais plus de clés que « sans thème » + les thèmes connus', async () => {
+  const repositories = fakeRepositories({ places: [DAKAR] });
+  const memo = createMemoCache();
+
+  for (const slug of [null, ...THEMES.map((theme) => theme.slug)]) {
+    await listPlaces('db', { themeSlug: slug, repositories, memo });
+  }
+  for (const invented of ['polka', 'zouk-love', 'abc']) {
+    await assert.rejects(listPlaces('db', { themeSlug: invented, repositories, memo }), { status: 404 });
+  }
+
+  assert.equal(memo.size(), 1 + THEMES.length);
 });
