@@ -40,7 +40,7 @@ On a aussi appris que pg **ferme la connexion après chaque requête en erreur**
 | **Deux CI en même temps** | **8** |
 | Reste pour l'API en ligne et une commande à la main | 7 |
 
-Mesuré en local : pic de **3** connexions pour `npm test` (371 tests), **1** pour le bout en bout (46 tests), **6** pour deux `npm test` lancés en même temps, sans aucune `EMAXCONNSESSION`. La preuve en CI (deux exécutions simultanées) est dans la PR d'ELS-94.
+Mesuré en local : pic de **3** connexions pour `npm test` (371 tests), **1** pour le bout en bout (46 tests), **6** pour deux `npm test` lancés en même temps, sans aucune `EMAXCONNSESSION`. En CI, le 1er décembre 2026 vers 0 h 55 (heure de Paris), trois exécutions ont tourné en même temps : deux avec ce code (la branche d'ELS-94 et une copie de preuve, exécutions 46540834774 et 46540859695), et celle d'ELS-93 avec l'ancien code (46540888211). Les trois sont vertes, 371 tests de l'API et 46 de bout en bout chacune, sans aucune `EMAXCONNSESSION` dans les journaux.
 
 Le budget d'une CI (4) reste nettement sous la moitié de 15 : deux CI tiennent ensemble, et l'API en ligne garde 7 connexions. Elle n'en ouvre qu'autant qu'elle traite de requêtes à la fois, et les referme après 10 secondes d'inactivité (réglages de pg, jusqu'à 10) : il faudrait plus de 7 requêtes simultanées pendant deux CI pour la gêner.
 
@@ -56,6 +56,6 @@ Le test `les tests de l'API ouvrent au plus 3 connexions à la fois` (`api/src/d
 
 ## Conséquences
 
-- **Durée** : en CI, rien ne change pour le nombre de fichiers lancés à la fois (3 avant comme après) ; en local à 3 fichiers à la fois, 85 s avant et 90 s après (la file d'une seule connexion coûte peu : les requêtes d'un test se suivaient déjà). Sur un ordinateur à 8 cœurs, `npm test` passe d'environ 40 s (7 fichiers, 8 connexions) à environ 90 s : c'est le prix de ne plus prendre à soi seul la moitié des connexions de Supabase.
+- **Durée** : en CI, rien ne change pour le nombre de fichiers lancés à la fois (3 avant comme après). Le travail « API (lint et tests) » durait de 174 à 287 s sur les cinq dernières CI vertes avant ce ticket ; pendant les trois CI simultanées, 243 et 286 s avec ce code, 242 s pour celle d'ELS-93 avec l'ancien code, dans les mêmes conditions ; en local à 3 fichiers à la fois, 85 s avant et 90 s après (la file d'une seule connexion coûte peu : les requêtes d'un test se suivaient déjà). Sur un ordinateur à 8 cœurs, `npm test` passe d'environ 40 s (7 fichiers, 8 connexions) à environ 90 s : c'est le prix de ne plus prendre à soi seul la moitié des connexions de Supabase.
 - Un futur test qui garderait une connexion (une transaction ouverte) tout en lançant une requête par le pool attendrait indéfiniment : avec une seule connexion, sa deuxième requête ne part jamais. Il échouerait par dépassement de temps. Dans ce cas, faire passer toutes ses requêtes par la connexion de la transaction, comme `withTransaction` le prévoit.
 - L'import et la vérification des titres lancés à la main (`npm run stations:import`) gardent le pool par défaut de pg : à ne pas lancer pendant que deux CI tournent.
