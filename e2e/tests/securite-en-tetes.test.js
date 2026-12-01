@@ -128,8 +128,8 @@ const SCREENS = [
 // Reçoit la page et desktop : sur téléphone, par la liste des lieux, le
 // tableau du direct, puis le mini-lecteur qui mène à l'écran Lecteur ; sur
 // ordinateur (ELS-86), par le point de la carte, dont la place est posée
-// par le code (element.style), le menu « Radio » et « Écouter » : le
-// bandeau de lecture est le lecteur. Ne renvoie rien.
+// par le code (element.style), le menu « Radio » et « Écouter » : la vue
+// Écoute de la colonne passeport est le lecteur (ELS-97). Ne renvoie rien.
 async function listenToLagosGroove(page, desktop) {
   if (desktop) {
     await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
@@ -216,7 +216,7 @@ for (const screen of SCREENS) {
       await listenToLagosGroove(page, screen.desktop);
       await expect(page.getByText('En direct', { exact: true })).toBeVisible();
       // Les dessins du lecteur (carte du monde, vignette de la station, ou
-      // drapeau du bandeau sur ordinateur) aussi.
+      // drapeau de la vue Écoute sur ordinateur) aussi.
       for (const image of await page.locator('img.world-map, img.pixel-antenna, img.pixel-flag').all()) {
         await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
       }
