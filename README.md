@@ -36,6 +36,7 @@ In the product requirements ([`docs/prd.md`](docs/prd.md), in French), not built
 - Exporting all your data in one file, and deleting your account with all its data
 - Shortcuts to the places and themes you already explored, and a "search this title" link to YouTube or Spotify
 - A place guide (a chatbot that answers questions about a place), set aside until after the first version (ELS-27)
+- The "Atlas" redesign, on a computer and on a phone (ELS-95, [ADR-0026](docs/adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md), in French; the feature freeze is lifted for it): the world map in the middle, where you tap a city to listen, and one passport panel with five views (Listen, Passport, My moments, Account, Log in), a right column on a computer and a bottom drawer with three heights on a phone, with a Map / List switch. One audio element shared by every view, so the sound never stops; same addresses, same API and database. Mockups in [`docs/design/atlas/`](docs/design/atlas/README.md)
 
 ## One product rule: never a fake title
 
@@ -65,6 +66,7 @@ flowchart LR
     E80r --- E86r["Desktop: the places page is the only screen<br/>(ELS-86): the play bar holds the whole player,<br/>a Theme filter (?theme=) narrows the menus;<br/>/lecteur and /lieux/:id lead back to /lieux"]:::code
     W --- E92r["Phone place search (ELS-92): filters<br/>the places already loaded, by place or<br/>country name, ignoring accents and capitals;<br/>no new API route"]:::code
     W --- E90r["Titles on opening (ELS-90): a place or<br/>theme screen asks once for the title of each<br/>station that gives titles (yes) and has none,<br/>4 at a time; in place, order unchanged;<br/>desktop: in the Radio menu"]:::code
+    W --- ATr["Atlas redesign (ELS-95, ADR-0026), decided:<br/>the map in the middle, one passport with<br/>5 views, a right column on a computer,<br/>a bottom drawer on a phone; one player"]:::decide
     E86r --- E87r["Desktop, ELS-87: no Themes tab or page<br/>(/themes and /themes/:slug lead back to the<br/>places page with that theme chosen); a kept<br/>moment records the chosen theme"]:::code
     subgraph API["API Express, in layers"]
         direction TB
