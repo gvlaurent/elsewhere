@@ -75,7 +75,7 @@ flowchart LR
     W --- E92r["Phone place search (ELS-92): filters<br/>the places already loaded, by place or<br/>country name, ignoring accents and capitals;<br/>no new API route"]:::code
     W --- E96r["Atlas design tokens (ELS-96): 12 colours<br/>and 2 self-hosted fonts (OFL) as CSS<br/>variables, for desktop and phone;<br/>2 px focus ring everywhere"]:::code
     W --- E90r["Titles on opening (ELS-90): a place or<br/>theme screen asks once for the title of each<br/>station that gives titles (yes) and has none,<br/>4 at a time; in place, order unchanged;<br/>desktop: in the Radio menu"]:::code
-    W --- ATr["Atlas redesign (ELS-95, ADR-0026), decided:<br/>the map in the middle, one passport with<br/>5 views, a right column on a computer<br/>(coded by ELS-97, ELS-98, ELS-99; all 5 column<br/>views by ELS-100 to ELS-106), a bottom drawer on a<br/>phone; one player above both"]:::decide
+    W --- ATr["Atlas redesign (ELS-95, ADR-0026), decided:<br/>the map in the middle, one passport with<br/>5 views, a right column on a computer<br/>(coded by ELS-97, ELS-98, ELS-99; all 5 column<br/>views by ELS-100 to ELS-106), a bottom drawer on a<br/>phone (ELS-110); one player above both"]:::decide
     E86r --- E87r["Desktop, ELS-87: no Themes tab or page<br/>(/themes and /themes/:slug lead back to the<br/>places page with that theme chosen); a kept<br/>moment records the chosen theme"]:::code
     E87r --- E97r["Desktop Atlas shell (ELS-97): the map on<br/>the left, a passport column on the right with<br/>five views chosen by the address and a<br/>mini-player; no side menu, no play bar;<br/>one audio element for every view and width"]:::code
     E97r --- E98r["Clickable Atlas map (ELS-98): dotted land,<br/>click or Enter on a city plays one of its<br/>stations (read ahead on hover or focus);<br/>one Tab stop, then arrow keys; cities<br/>closer than 12 px grouped; stamped cities"]:::code
@@ -86,6 +86,7 @@ flowchart LR
     E103r --- E116r["This week's stamps under the Listen view<br/>(ELS-116): the same grid as the Passport<br/>view, shared; a stamp just kept shows at<br/>once; one city key, one moments read"]:::code
     E103r --- E104r["Atlas My moments view (ELS-104): round<br/>country stamps, title or « Titre non transmis »;<br/>a row replays its station within the click<br/>(map choice shared by map and column);<br/>bin with « Annuler » for 5 s, DELETE delayed"]:::code
     E97r --- E101r["Closed passport (ELS-101): on a computer,<br/>/ shows the map and the passport cover;<br/>one click plays a station in a city where<br/>it is evening (at most 5 boards read);<br/>then the Listen view"]:::code
+    ATr --- E110r["Phone passport drawer (ELS-110, ADR-0030):<br/>collapsed, half height or full screen; the<br/>address sets the height, so the phone's back<br/>button goes back one height; every drag has<br/>a button; same 5 views as the column; no<br/>more tab bar; the radio keeps playing"]:::code
     E97r --- E105r["Atlas Account view (ELS-105): an identity<br/>page opened from the round button (pink<br/>ring); holder, issue date, stamp count,<br/>consent; logging out goes back to Listen,<br/>the radio keeps playing"]:::code
     subgraph API["API Express, in layers"]
         direction TB

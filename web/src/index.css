@@ -669,11 +669,6 @@ h1[tabindex='-1']:focus {
 
 /* Passeport et moments (maquettes 10 et 11, ELS-20). */
 
-/* « Tous mes moments » : un lien à l'allure de bouton secondaire. */
-.button-secondary.button-link {
-  min-height: 52px;
-}
-
 /* Une ligne de moment : vignette, texte, puis l'action de suppression. */
 .moment-row {
   display: flex;
