@@ -79,7 +79,7 @@ Le PRD du 30 octobre 2026 fait foi ; ses « écarts connus », en tête, notent 
 | Les titres en cours dès l'ouverture d'un lieu ou d'un thème : seules les stations « oui » sans titre frais sont relues, par la route du lecteur, chaque titre s'ajoutant à sa place ; sur ordinateur, dans le menu « Radio » ; 300 demandes par minute et par visiteur (ELS-90, exception au gel, moment « waouh » d'Aminata) | 30/11/2026 | PRD, écart n° 15 ; [ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md) |
 | Hébergement chez Render, une seule adresse | 28/11/2026 | [ADR-0003](adr/0003-hebergement-sur-render.md) |
 | Gel des fonctionnalités jusqu'au 14/12 | 29/11/2026 | PRD, en tête ; `CONTRIBUTING.md` |
-| Refonte Atlas : la carte au centre (aussi sur téléphone) et un seul passeport à cinq vues, en colonne sur ordinateur et en tiroir sur téléphone ; **gel levé pour cette refonte** (ELS-95 à ELS-115), l'ordinateur d'abord, chaque PR laissant le site utilisable (ELS-109) | 01/12/2026 | PRD, en tête et écart n° 16 ; `CONTRIBUTING.md` ; [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md) |
+| Refonte Atlas : la carte au centre (aussi sur téléphone) et un seul passeport à cinq vues, en colonne sur ordinateur et en tiroir sur téléphone ; **gel levé pour cette refonte** (ELS-95 et ses sous-tickets, sauf ELS-108), l'ordinateur d'abord, chaque PR laissant le site utilisable (ELS-109) | 01/12/2026 | PRD, en tête et écart n° 16 ; `CONTRIBUTING.md` ; [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md) |
 
 ## 3. Défauts connus et limites
 
