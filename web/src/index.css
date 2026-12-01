@@ -1654,9 +1654,8 @@ html:has(.entry--leaving) {
 }
 
 /* La vue : une page claire du passeport, posée dans la colonne. Les écrans
-   repris tels quels (passeport, moments, compte, connexion) y gardent
-   leurs couleurs sur fond clair, en attendant leur nouveau rendu (ELS-103
-   à ELS-106). */
+   repris tels quels (passeport, moments, compte) y gardent leurs couleurs
+   sur fond clair, en attendant leur nouveau rendu (ELS-103 à ELS-105). */
 .passport-column__view {
   flex: 1;
   min-height: 0;
@@ -1936,3 +1935,175 @@ html:has(.entry--leaving) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* --- ELS-106 : la vue Connexion (SignInView.jsx), maquette Atlas
+   docs/design/atlas/telephone-connexion.html pour le contenu (e-mail et
+   mot de passe), connexion.html pour la place dans la colonne. Pas de page
+   claire : le texte est posé sur le fond encre de la colonne, et seuls les
+   champs sont clairs. Les formulaires gardent leurs classes communes
+   (.form, .field-input…), redessinées ici pour la colonne seulement : le
+   téléphone ne change pas. Couleurs : seulement les jetons d'ELS-96. */
+.passport-column__view--login {
+  --focus-couleur: var(--tampon-ciel); /* le contour de focus se voit sur l'encre */
+  margin: 0;
+  padding: 4px 26px 24px;
+  border-radius: 0;
+  background: none;
+  color: var(--page-passeport);
+}
+
+.passport-column__view--login .passport-column__back {
+  color: var(--tampon-ciel);
+}
+
+.sign-in {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sign-in__title {
+  margin: 0;
+  font-family: var(--police-titre);
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+.sign-in__lead {
+  margin: 0;
+  color: var(--texte-colonne-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Les deux onglets (des liens, voir SignInView.jsx). Le cadre n'est qu'un
+   trait : --bordure-colonne n'est jamais un fond sous du texte. */
+.sign-in__tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--bordure-colonne);
+  border-radius: 12px;
+}
+
+.sign-in__tab {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 44px; /* zone de clic d'au moins 44 px */
+  border-radius: 9px;
+  color: var(--texte-colonne-2);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.sign-in__tab[aria-current='page'] {
+  background: var(--page-passeport);
+  color: var(--encre);
+}
+
+.sign-in .pending-moment {
+  margin: 0;
+  color: var(--texte-colonne-2);
+}
+
+.sign-in .form {
+  gap: 18px;
+  margin-top: 0;
+}
+
+.sign-in .field-label {
+  margin-bottom: 6px;
+  color: var(--texte-colonne-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sign-in .field-input {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--page-passeport);
+  color: var(--encre);
+}
+
+.sign-in .field-input::placeholder {
+  color: var(--encre-claire);
+}
+
+/* L'erreur ne passe pas que par la couleur : elle est écrite sous le champ. */
+.sign-in .field-input[aria-invalid='true'] {
+  border-color: var(--tampon-rose);
+}
+
+.sign-in .field-hint {
+  color: var(--texte-colonne-2);
+}
+
+.sign-in .field-error {
+  color: var(--tampon-rose);
+}
+
+.sign-in .form-alert {
+  border-left-color: var(--tampon-rose);
+  background: none;
+  color: var(--page-passeport);
+  box-shadow: none;
+}
+
+.sign-in .consent-row {
+  color: var(--texte-colonne-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.sign-in .consent-row input {
+  accent-color: var(--tampon-rose);
+}
+
+.sign-in .consent-row input[aria-invalid='true'] {
+  outline-color: var(--tampon-rose);
+}
+
+/* « Ce qu’on garde » : un bouton dessiné comme un lien, aligné sur le
+   texte de la case (24 px de case + 10 px d'écart). */
+.consent__toggle {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-left: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tampon-ciel);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sign-in .consent {
+  display: flex;
+  flex-direction: column;
+}
+
+.consent__details {
+  margin: 0 0 0 34px;
+  color: var(--texte-colonne-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sign-in .button-primary {
+  min-height: 52px;
+  border-radius: 12px;
+  background: var(--tampon-rose);
+  color: var(--encre);
+  font-weight: 700;
+  box-shadow: none;
+}
+/* --- fin ELS-106 */

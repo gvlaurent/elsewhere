@@ -27,10 +27,12 @@ export function AccountPage() {
   if (loadError) {
     return <SessionLoadError title="Mon compte" />
   }
-  if (!user) return <Navigate to="/connexion" replace />
+  // state.from (ELS-106) : sur ordinateur, la vue Connexion ramène ici
+  // après le succès. Le téléphone l'ignore.
+  if (!user) return <Navigate to="/connexion" replace state={{ from: '/compte' }} />
 
   async function handleLogOut() {
-    if (isSending) return // second clic ignoré, voir RegisterPage.jsx
+    if (isSending) return // second clic ignoré, voir RegisterForm.jsx
     setIsSending(true)
     setError('')
     try {

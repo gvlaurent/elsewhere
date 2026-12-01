@@ -32,3 +32,22 @@ export function focusFirstInvalidField(fields, fieldErrors, refs) {
   const field = fields.find((name) => name in fieldErrors)
   refs[field]?.current?.focus()
 }
+
+// Les phrases écrites par l'interface elle-même (et non par l'API), dans
+// leur version tutoyée, pour la refonte Atlas (ELS-106). Les messages de
+// l'API tutoient déjà (« Réessaie dans 15 minutes. ») : ils ne sont pas ici.
+const FAMILIAR_FORM = {
+  [FIELD_ERROR_SUMMARY]: 'Le formulaire n’a pas été envoyé : corrige le ou les champs signalés.',
+  'Une erreur inattendue est survenue. Réessayez.': 'Une erreur inattendue est survenue. Réessaie.',
+  'Impossible de joindre Elsewhere. Vérifiez votre connexion, puis réessayez.':
+    'Impossible de joindre Elsewhere. Vérifie ta connexion, puis réessaie.',
+  'Le serveur ne répond pas correctement. Réessayez dans un instant.':
+    'Le serveur ne répond pas correctement. Réessaie dans un instant.',
+}
+
+// Reçoit un message d'erreur de formulaire (ou une chaîne vide). Renvoie
+// sa version tutoyée s'il en a une, sinon le message tel quel. Les
+// écrans du téléphone gardent le vouvoiement jusqu'au tiroir (ELS-113).
+export function familiarFormError(message) {
+  return FAMILIAR_FORM[message] ?? message
+}

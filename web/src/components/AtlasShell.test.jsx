@@ -79,7 +79,7 @@ describe('Ordinateur : la carte à gauche, une colonne passeport à droite', () 
       ['/passeport', CONNECTED, () => within(column()).getByRole('heading', { level: 1, name: 'Passeport' })],
       ['/moments', CONNECTED, () => within(column()).getByRole('heading', { level: 1, name: 'Mes moments' })],
       ['/compte', CONNECTED, () => within(column()).getByRole('heading', { level: 1, name: 'Mon compte' })],
-      ['/compte', null, () => within(column()).getByRole('heading', { level: 1, name: 'Se connecter' })],
+      ['/compte', null, () => within(column()).getByRole('heading', { level: 1, name: 'Fais tamponner ton passeport' })],
     ]
     for (const [path, overrides, view] of cases) {
       openDesktop(path, overrides ?? {})
