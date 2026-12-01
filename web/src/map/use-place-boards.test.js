@@ -19,6 +19,13 @@ describe('Lecture d’avance des radios d’une ville', () => {
     expect(boardKey(null, 'jazz')).toBeNull()
   })
 
+  it('renvoie le même objet à chaque affichage : ce qui en dépend ne change pas (ELS-101)', () => {
+    const { result, rerender } = renderHook(() => usePlaceBoards())
+    const first = result.current
+    rerender()
+    expect(result.current).toBe(first)
+  })
+
   it('rien de prêt avant la réponse ; une seule demande par ville, même lue trois fois', async () => {
     const fetchMock = stubApi({ 'GET /places/2/stations': { status: 200, body: LAGOS_BOARD } })
     const { result } = renderHook(() => usePlaceBoards())

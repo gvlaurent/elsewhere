@@ -2960,3 +2960,115 @@ html:has(.entry--leaving) {
 .places-map__message:empty {
   display: none;
 }
+
+/* --- ELS-101 : le passeport fermé, l'entrée de l'ordinateur
+   (ClosedPassport.jsx, maquette docs/design/atlas/accueil.html). La
+   couverture prend toute la colonne encre, à côté de la carte : un cadre
+   arrondi, l'emblème, « ELSEWHERE » en très grand, la phrase, le bouton
+   « Écouter <Ville>, <heure> » et « ou touche une ville sur la carte ».
+   Contrastes : seulement des couples vérifiés à 4,5:1 par
+   atlas-tokens.test.js (texte de la colonne, texte secondaire, ciel sur
+   encre ; encre sur la page claire pour le bouton). */
+
+/* Sur le fond encre, le contour du focus est bleu ciel, comme dans
+   l'en-tête de la colonne. */
+.passport-column__view--cover {
+  --focus-couleur: var(--tampon-ciel);
+  display: flex;
+  margin: 18px;
+}
+
+.closed-passport {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 40px 36px;
+  border: 2px solid var(--bordure-colonne);
+  border-radius: 18px;
+  text-align: center;
+  animation: closed-passport-arrive 0.4s ease-out;
+}
+
+/* L'emblème (cercles et antenne) : décoratif, tracé à la couleur ciel. */
+.closed-passport__emblem {
+  flex: none;
+  stroke: var(--tampon-ciel);
+}
+
+/* « Elsewhere » écrit normalement dans le code, mis en capitales ici : le
+   lecteur d'écran lit le mot au lieu de l'épeler. */
+.closed-passport__title {
+  margin: 0;
+  color: var(--page-passeport);
+  font-family: var(--police-titre);
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.closed-passport__lead {
+  max-width: 280px;
+  margin: 0;
+  color: var(--texte-colonne-2);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Le bouton : une pilule claire de 54 px de haut (au-delà des 44 px de
+   cible), le triangle de lecture et le texte. */
+.closed-passport__listen {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 22px 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--page-passeport);
+  color: var(--encre);
+  font: 600 16px var(--police-texte);
+  cursor: pointer;
+}
+
+.closed-passport__listen svg {
+  flex: none;
+  fill: currentColor;
+}
+
+/* La consigne et, au-dessus, le message de la recherche. Le message n'est
+   jamais caché (display: none) : une zone aria-live cachée risque de ne pas
+   être annoncée quand son texte arrive. Vide, il ne fait que 6 px. */
+.closed-passport__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.closed-passport__status,
+.closed-passport__hint {
+  margin: 0;
+  color: var(--tampon-ciel);
+  font-size: 14px;
+}
+
+/* L'arrivée de la couverture : un simple fondu. */
+@keyframes closed-passport-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Moins d'animations, si la personne l'a demandé à son système (RGAA
+   13.8) : la couverture apparaît sans fondu. */
+@media (prefers-reduced-motion: reduce) {
+  .closed-passport {
+    animation: none;
+  }
+}
+
+/* --- fin ELS-101 */

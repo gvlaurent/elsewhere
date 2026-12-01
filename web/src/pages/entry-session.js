@@ -1,10 +1,14 @@
 // Rôle : la règle d'affichage de l'écran d'entrée (ELS-78, ADR-0015 ;
-// ELS-80, ADR-0017). L'écran d'entrée, repris du prototype, ne s'affiche
-// que quand on ouvre Elsewhere par « / » : jamais sur un lien direct
-// (/lieux/3, /passeport…), jamais quand on revient à « / » depuis un autre
-// écran (retour d'une connexion, par exemple). Sur téléphone, une seule
-// fois par séance ; sur ordinateur (64rem de large et plus, comme le menu
-// latéral), à chaque ouverture par « / », choix de Gabriel (ELS-80).
+// ELS-80, ADR-0017 ; ELS-101, ADR-0026 §9). L'entrée n'est pas la même
+// selon la largeur : sur téléphone, l'antenne en pixel art du prototype
+// (EntryPage.jsx) ; sur ordinateur (64rem de large et plus, useDesktop),
+// depuis ELS-101, le passeport fermé (ClosedPassport.jsx), à côté de la
+// carte. La règle, elle, est commune : l'entrée ne s'affiche que quand on
+// ouvre Elsewhere par « / », jamais sur un lien direct (/lieux/3,
+// /passeport…), jamais quand on revient à « / » depuis un autre écran
+// (retour d'une connexion, par exemple). Sur téléphone, une seule fois par
+// séance ; sur ordinateur, à chaque ouverture par « / », choix de Gabriel
+// (ELS-80).
 //
 // « Séance » = l'onglet du navigateur : sessionStorage est vidé quand on
 // ferme l'onglet, et n'est pas partagé avec les autres onglets.

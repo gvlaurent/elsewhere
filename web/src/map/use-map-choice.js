@@ -62,7 +62,13 @@ export function useMapChoice() {
 // - chooseFromMap, chooseStation, chooseTheme : les gestes de la carte, de
 //   la recherche et des puces ;
 // - replayMoment(placeId, stationId), prefetchCity(placeId) : les gestes
-//   d'une ligne de Mes moments (ELS-104).
+//   d'une ligne de Mes moments (ELS-104). replayMoment sert aussi au bouton
+//   du passeport fermé (ELS-101) : lancer une radio précise d'une ville,
+//   lue dans le cache sans thème, pendant le clic ;
+// - choosePlace(placeId), loadCity(placeId), peekCity(placeId) : pour le
+//   passeport fermé (ELS-101) : choisir la ville suggérée sur la carte sans
+//   son, lire ses radios par le cache commun (une promesse), et les relire
+//   dans le cache sans attendre.
 export function useMapChoiceState({ status, places }) {
   const loadedPlaces = status === 'success' ? places : NO_PLACES
   const location = useLocation()
@@ -185,8 +191,10 @@ export function useMapChoiceState({ status, places }) {
   // pendant le geste : changer d'adresse ne touche pas au son. La colonne ne
   // change de vue que si une radio de la ville joue : sinon, l'indice reste
   // sur la carte (relecture d'ELS-98).
+  // Depuis « / » (le passeport fermé, ELS-101), /lieux remplace « / » dans
+  // l'historique : le retour du navigateur ne ramène pas à la couverture.
   function showListenView() {
-    if (location.pathname !== '/lieux') navigate('/lieux')
+    if (location.pathname !== '/lieux') navigate('/lieux', { replace: location.pathname === '/' })
   }
 
   // Choisir une ville ou lancer une radio, depuis la carte, la recherche ou
@@ -241,5 +249,8 @@ export function useMapChoiceState({ status, places }) {
     chooseTheme,
     replayMoment,
     prefetchCity: boards.prefetchCity,
+    choosePlace,
+    loadCity: boards.loadCity,
+    peekCity: boards.peekCity,
   }
 }

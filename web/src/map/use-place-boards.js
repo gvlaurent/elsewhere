@@ -16,7 +16,7 @@
 // Le même cache sert la recherche au-dessus de la carte (ELS-99) : ses
 // radios suggérées viennent des villes déjà lues, et une ville choisie
 // n'est pas redemandée.
-import { useCallback, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { getPlaceBoard } from '../api/places-api.js'
 
 // Durée de vie d'un tableau gardé en mémoire.
@@ -30,8 +30,9 @@ export function boardKey(placeId, themeSlug) {
   return placeId === null ? null : JSON.stringify([placeId, themeSlug])
 }
 
-// Ne reçoit rien. Renvoie { load, prefetch, peek }, trois fonctions stables
-// (les mêmes à chaque affichage), qui reçoivent une clé de boardKey :
+// Ne reçoit rien. Renvoie { load, prefetch, peek }, le même objet à chaque
+// affichage, avec trois fonctions stables, qui reçoivent une clé de
+// boardKey :
 // - load(key) : une promesse du tableau { place, stations } (null pour une
 //   clé null), lu une seule fois tant qu'il est frais ; à donner à
 //   useApiData ;
@@ -86,5 +87,9 @@ export function usePlaceBoards() {
 
   const peek = useCallback((key) => (key === null ? null : (freshEntry(key)?.board ?? null)), [freshEntry])
 
-  return { load, prefetch, peek }
+  // useMemo : le même objet tant que les fonctions ne changent pas (donc
+  // toujours). Sans lui, un nouvel objet à chaque affichage changerait tout
+  // ce qui en dépend (use-city-boards.js), jusqu'à relancer la recherche de
+  // la ville suggérée (ELS-101).
+  return useMemo(() => ({ load, prefetch, peek }), [load, prefetch, peek])
 }

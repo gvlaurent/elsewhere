@@ -50,8 +50,9 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, la 
     await page.goto('/');
     await passEntryScreen(page);
     // Même onglet, nouvelle ouverture : sur téléphone, il ne reviendrait pas.
+    // Sur ordinateur, c'est le passeport fermé (ELS-101).
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Cliquez sur l’antenne pour commencer' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Elsewhere' })).toBeVisible();
     await passEntryScreen(page);
   });
 
