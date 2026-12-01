@@ -441,7 +441,7 @@ web/src/
 │   ├── map-markers.js        points des lieux : un par case de la grille, lieux d'une même case réunis (ELS-70)
 │   └── map-markers.test.js
 ├── passport/
-│   ├── passport-views.js     quelle vue du passeport (Écoute, Passeport, Mes moments, Compte, Connexion) pour quelle adresse : fonction pure, pour la colonne et le futur tiroir (ELS-97)
+│   ├── passport-views.js     quelle vue du passeport (Écoute, Passeport, Mes moments, Compte, Connexion) pour quelle adresse : fonction pure, pour la colonne et le futur tiroir (ELS-97) ; hasAtlasPage : les vues qui ont déjà leur rendu Atlas (ELS-105)
 │   └── passport-views.test.js
 ├── places/
 │   ├── match-place.js        recherche d'un lieu : nom du lieu ou du pays, sans accents, majuscules ni espaces en trop (ELS-92)

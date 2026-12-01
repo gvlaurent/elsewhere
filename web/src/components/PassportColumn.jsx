@@ -27,9 +27,10 @@
 // (un membre, c'est un e-mail), et on n'en invente pas. Le bouton rond
 // montre l'initiale de l'e-mail quand on est connecté, entourée d'un
 // anneau rose quand la vue Compte est ouverte (ELS-105).
+import { useEffect } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
-import { viewForPath } from '../passport/passport-views.js'
+import { hasAtlasPage, viewForPath } from '../passport/passport-views.js'
 import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
 import { Icon } from './Icon.jsx'
 import { PassportMiniPlayer } from './PassportMiniPlayer.jsx'
@@ -37,7 +38,7 @@ import { PassportMiniPlayer } from './PassportMiniPlayer.jsx'
 // Reçoit mainRef, la référence de la zone de la vue (le lien d'évitement
 // de Layout.jsx lui donne le focus). Renvoie la colonne.
 export function PassportColumn({ mainRef }) {
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
   const { user, loadError } = useAuth()
   // Si l'API n'a pas pu dire qui est connecté (ELS-69), on mène au compte,
   // qui affiche le message et « Réessayer » : on ne renvoie pas un membre
@@ -45,11 +46,21 @@ export function PassportColumn({ mainRef }) {
   const isSignedIn = Boolean(user || loadError)
   const view = viewForPath(pathname, { isSignedIn })
   const isListening = view === 'listen'
-  // Les vues qui ont reçu leur rendu Atlas posent elles-mêmes leurs pages
-  // claires sur le fond encre, et le Compte a son propre lien « Retour au
-  // passeport » : la colonne ne leur ajoute ni page claire ni « Retour à
-  // l'écoute ».
-  const hasAtlasPage = isListening || view === 'account'
+  // Les vues qui ont reçu leur rendu Atlas (passport-views.js) posent
+  // elles-mêmes leurs pages claires sur le fond encre, avec leur propre
+  // lien de retour : la colonne ne leur ajoute ni page claire ni « Retour
+  // à l'écoute ».
+  const isAtlasPage = hasAtlasPage(view)
+  const shouldFocusView = Boolean(state?.focusView)
+
+  // Une vue qui vient de remplacer la précédente après un clic (la
+  // déconnexion, ELS-105) le demande par l'état de l'adresse (focusView) :
+  // le bouton cliqué a disparu, et sans cela le focus retomberait sur
+  // <body>. On le donne à la zone de la vue, toujours montée, après
+  // l'affichage (d'où l'effet).
+  useEffect(() => {
+    if (shouldFocusView) mainRef.current?.focus()
+  }, [shouldFocusView, mainRef])
 
   // Une section nommée, et non un <aside> comme sur la maquette : la vue
   // est le <main> de la page, et un <main> ne peut pas être dans un <aside>.
@@ -69,9 +80,9 @@ export function PassportColumn({ mainRef }) {
           id="contenu"
           ref={mainRef}
           tabIndex={-1}
-          className={hasAtlasPage ? `passport-column__view passport-column__view--${view}` : 'passport-column__view'}
+          className={isAtlasPage ? `passport-column__view passport-column__view--${view}` : 'passport-column__view'}
         >
-          {!hasAtlasPage && (
+          {!isAtlasPage && (
             <Link className="back-link passport-column__back" to="/lieux">
               <Icon name="back" />
               Retour à l’écoute

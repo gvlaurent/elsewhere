@@ -52,8 +52,21 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
       await avatar.click();
       await expect(page).toHaveURL(/\/compte$/);
       await expect(avatar).toHaveAttribute('aria-current', 'page');
-      // L'anneau est rose (--tampon-rose, #ff8fb3) et plus épais que le contour ordinaire.
-      await expect(avatar).toHaveCSS('border-top-color', 'rgb(255, 143, 179)');
+      // L'anneau a la couleur du jeton --tampon-rose, lue dans la page
+      // (aucune couleur écrite ici), et il est plus épais que le contour
+      // ordinaire. Le navigateur rend les couleurs en rgb() : on convertit
+      // le jeton de la même façon, sur un élément témoin.
+      const pink = await page.evaluate(() => {
+        const token = getComputedStyle(document.documentElement).getPropertyValue('--tampon-rose').trim();
+        const probe = document.createElement('span');
+        probe.style.color = token;
+        document.body.append(probe);
+        const rendered = getComputedStyle(probe).color;
+        probe.remove();
+        return { token, rendered };
+      });
+      expect(pink.token).not.toBe('');
+      await expect(avatar).toHaveCSS('border-top-color', pink.rendered);
       await expect(avatar).toHaveCSS('border-top-width', '2px');
     });
 

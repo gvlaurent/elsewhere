@@ -150,6 +150,38 @@ describe('Ordinateur : se déconnecter depuis la vue Compte', () => {
     expect(within(column()).getByRole('button', { name: 'Mettre en pause Cool FM' })).toBeInTheDocument()
   })
 
+  it('après la déconnexion, le focus va à la vue de la colonne, et non à la page entière', async () => {
+    const user = userEvent.setup()
+    openDesktop('/compte')
+    await user.click(await within(column()).findByRole('button', { name: 'Se déconnecter' }))
+
+    await within(column()).findByRole('region', { name: 'En écoute' })
+    // Le bouton cliqué a disparu : sans cela, le focus retomberait sur
+    // <body>, et le clavier repartirait du haut de la page.
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+    expect(column()).toContainElement(document.activeElement)
+  })
+
+  it('une déconnexion ratée puis réussie mène quand même à la vue Écoute', async () => {
+    const user = userEvent.setup()
+    let attempt = 0
+    openDesktop('/compte', {
+      'POST /auth/logout': () => {
+        attempt += 1
+        return attempt === 1
+          ? { status: 500, body: { error: { message: 'Erreur interne du serveur', details: [] } } }
+          : { status: 204 }
+      },
+    })
+    await user.click(await within(column()).findByRole('button', { name: 'Se déconnecter' }))
+    await within(column()).findByRole('alert')
+
+    await user.click(within(column()).getByRole('button', { name: 'Se déconnecter' }))
+
+    expect(await within(column()).findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
+    expect(within(column()).getByRole('link', { name: 'Me connecter' })).toBeInTheDocument()
+  })
+
   it('une déconnexion qui échoue est signalée, et le membre reste sur son compte', async () => {
     const user = userEvent.setup()
     openDesktop('/compte', {

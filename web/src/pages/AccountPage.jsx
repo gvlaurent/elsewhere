@@ -27,6 +27,10 @@ export function AccountPage() {
   const { user, isLoading, loadError, logOut } = useAuth()
   const [error, setError] = useState('')
   const [isSending, setIsSending] = useState(false)
+  // Vrai seulement après une déconnexion réussie depuis cette page : c'est
+  // lui, et non isSending, qui distingue « on vient de se déconnecter ici »
+  // de « on est arrivé sans compte sur /compte ».
+  const [hasLoggedOut, setHasLoggedOut] = useState(false)
   const isDesktop = useDesktop()
 
   // On attend la réponse de l'API avant de décider : sinon un membre
@@ -35,11 +39,18 @@ export function AccountPage() {
   if (loadError) {
     return <SessionLoadError title="Mon compte" />
   }
-  // isSending reste vrai après une déconnexion réussie (il ne retombe
-  // qu'en cas d'échec) : « pas de membre et isSending » veut donc dire
-  // « on vient de se déconnecter ici », et non « on est arrivé sans
-  // compte sur /compte », qui mène toujours à la connexion.
-  if (!user) return <Navigate to={isSending && isDesktop ? '/lieux' : '/connexion'} replace />
+  if (!user) {
+    // Contournement : logOut() efface le membre avant que handleLogOut ne
+    // reprenne la main et note hasLoggedOut. Si React dessine entre les
+    // deux, on n'affiche rien plutôt que de partir vers la connexion.
+    if (isSending && !hasLoggedOut) return null
+    // Sur ordinateur, juste après la déconnexion : la vue Écoute, avec le
+    // focus sur la zone de la vue (focusView, PassportColumn.jsx), car le
+    // bouton cliqué disparaît. Sinon (téléphone, ou arrivée sans compte) :
+    // la connexion, comme avant.
+    if (hasLoggedOut && isDesktop) return <Navigate to="/lieux" replace state={{ focusView: true }} />
+    return <Navigate to="/connexion" replace />
+  }
 
   async function handleLogOut() {
     if (isSending) return // second clic ignoré, voir RegisterPage.jsx
@@ -49,6 +60,8 @@ export function AccountPage() {
       await logOut()
       // Réussi : user vaut null, la page se redessine et part ailleurs
       // (voir plus haut). Le lecteur n'est pas touché : la radio continue.
+      setHasLoggedOut(true)
+      setIsSending(false)
     } catch (logOutError) {
       // La session existe encore côté serveur : on le dit, au lieu de faire
       // croire au membre qu'il est sorti.

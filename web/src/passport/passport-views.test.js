@@ -1,7 +1,7 @@
 // Tests de la règle « adresse → vue du passeport » (ELS-97) : chaque
 // adresse existante ouvre une seule des cinq vues de la colonne.
 import { describe, expect, it } from 'vitest'
-import { viewForPath } from './passport-views.js'
+import { hasAtlasPage, viewForPath } from './passport-views.js'
 
 describe('Vues du passeport : quelle vue pour quelle adresse', () => {
   it('/ et /lieux ouvrent la vue Écoute, comme les anciennes adresses qui y ramènent', () => {
@@ -33,5 +33,18 @@ describe('Vues du passeport : quelle vue pour quelle adresse', () => {
     expect(viewForPath('/nulle-part', { isSignedIn: false })).toBe(null)
     // Un préfixe ne suffit pas : /passeports n'est pas /passeport.
     expect(viewForPath('/passeports', { isSignedIn: false })).toBe(null)
+  })
+})
+
+describe('Vues du passeport : celles qui ont déjà leur rendu Atlas', () => {
+  it('Écoute (ELS-100) et Compte (ELS-105) posent leur propre page claire', () => {
+    expect(hasAtlasPage('listen')).toBe(true)
+    expect(hasAtlasPage('account')).toBe(true)
+  })
+
+  it('les vues pas encore converties, et une adresse sans vue, gardent la page claire de la colonne', () => {
+    for (const view of ['passport', 'moments', 'login', null]) {
+      expect(hasAtlasPage(view)).toBe(false)
+    }
   })
 })
