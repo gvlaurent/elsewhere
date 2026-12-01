@@ -1,8 +1,8 @@
 // Rôle : le seul endroit où « Garder ce moment » est appelé pour les vues
 // du passeport (ELS-97). Il appelle useKeepMoment une fois et partage son
-// état par KeepMomentContext (keep-moment-context.js). La colonne passeport
-// de l'ordinateur l'entoure aujourd'hui ; le tiroir du téléphone (ELS-110)
-// l'entourera de la même façon, sans rien changer à la vue Écoute.
+// état par KeepMomentContext (keep-moment-context.js). Il est posé par
+// PassportProviders.jsx autour de la colonne de l'ordinateur et du tiroir
+// du téléphone (ELS-110), sans rien changer à la vue Écoute.
 //
 // Pourquoi une seule fois : un moment en attente (retour de l'inscription
 // ou de la connexion, ADR-0011) est envoyé par useKeepMoment dès que le

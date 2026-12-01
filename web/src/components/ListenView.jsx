@@ -37,7 +37,7 @@
 // « Garder ce moment » vient de KeepMomentProvider (player/), qui
 // l'appelle une seule fois et le partage par un contexte React : la vue
 // marche ainsi dans n'importe quel conteneur (la colonne de l'ordinateur,
-// le futur tiroir du téléphone, ELS-110).
+// le tiroir du téléphone à mi-hauteur, ELS-110).
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'

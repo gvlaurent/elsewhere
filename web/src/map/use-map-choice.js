@@ -43,7 +43,7 @@ export const MapChoiceContext = createContext(null)
 // et Mes moments n'existent que dans la coquille Atlas, qui le pose.
 export function useMapChoice() {
   const value = useContext(MapChoiceContext)
-  if (!value) throw new Error('useMapChoice doit être utilisé dans MapChoiceProvider (AtlasShell).')
+  if (!value) throw new Error('useMapChoice doit être utilisé dans MapChoiceProvider (PassportProviders).')
   return value
 }
 

@@ -138,8 +138,8 @@ describe("Écran d'un pays du passeport", () => {
     const fetchMock = stubApi()
     renderApp('/passeport/NG')
 
-    expect(await screen.findByText(/Connectez-vous pour retrouver vos moments/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription')
+    expect(await screen.findByText(/Connecte-toi pour retrouver tes moments/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Crée ton passeport' })).toHaveAttribute('href', '/inscription')
     expect(callsTo(fetchMock, 'GET', '/passport/NG')).toHaveLength(0)
   })
 
@@ -150,7 +150,7 @@ describe("Écran d'un pays du passeport", () => {
     })
     renderApp('/passeport/NG')
 
-    expect(await screen.findByText(/Connectez-vous pour retrouver vos moments/)).toBeInTheDocument()
+    expect(await screen.findByText(/Connecte-toi pour retrouver tes moments/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/connexion')
     expect(within(drawer()).queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -167,8 +167,8 @@ describe("Écran d'un pays du passeport", () => {
     await user.click(await screen.findByRole('button', { name: 'Supprimer le moment Cool FM' }))
     await user.click(screen.getByRole('button', { name: 'Oui, supprimer' }))
 
-    expect(await screen.findByText(/Connectez-vous pour retrouver vos moments/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription')
+    expect(await screen.findByText(/Connecte-toi pour retrouver tes moments/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Crée ton passeport' })).toHaveAttribute('href', '/inscription')
     expect(screen.queryByText('Cool FM')).not.toBeInTheDocument()
     expect(within(drawer()).queryByRole('alert')).not.toBeInTheDocument()
   })

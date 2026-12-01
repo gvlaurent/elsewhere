@@ -23,7 +23,7 @@ test('sans compte, le passeport et « Mes moments » ne montrent rien de privé,
   await expect(drawer.getByRole('list', { name: 'Pays de mon passeport' })).toHaveCount(0);
   for (const path of ['/passeport/NG', '/moments']) {
     await page.goto(path);
-    await expect(drawer.getByText('Votre passeport est privé.')).toBeVisible();
+    await expect(drawer.getByText('Ton passeport est privé.')).toBeVisible();
     await expect(drawer.getByRole('link', { name: 'Se connecter' })).toBeVisible();
     // Aucune liste de pays ni de moments n'est affichée.
     await expect(drawer.getByRole('list')).toHaveCount(0);

@@ -247,7 +247,7 @@ const WAITING = { stationId: 9, stationName: 'Joy FM', placeName: 'Accra', theme
 describe('Garder ce moment : pas de « Fermer »', () => {
   it('ni l’invitation ni l’erreur n’ont « Fermer » ; l’erreur garde « Réessayer »', () => {
     renderPanel({ status: 'needs-account', moment: WAITING, stored: true })
-    expect(screen.getByRole('region', { name: 'Créez un compte pour garder ce moment' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Crée ton passeport pour tamponner ce moment' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
     cleanup()
 

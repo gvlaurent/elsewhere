@@ -3,7 +3,7 @@
 // titre ou « Titre non transmis »), une seule lecture des moments, le clic
 // sur une ligne qui relance la radio pendant le geste, et la suppression
 // avec « Annuler » pendant 5 secondes (fausses minuteries). Sur téléphone,
-// l'écran Mes moments ne change pas (MomentsPage.test.jsx, inchangé).
+// la même vue s'ouvre dans le tiroir (PassportDrawer.test.jsx, ELS-110).
 // Après relecture : liste des lieux ou liste du thème pas encore lues au
 // moment du clic, et lignes qui ne se redessinent pas à chaque changement
 // du lecteur.

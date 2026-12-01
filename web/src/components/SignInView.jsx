@@ -2,9 +2,9 @@
 // refonte Atlas, maquette docs/design/atlas/telephone-connexion.html pour
 // le contenu : e-mail et mot de passe ; la maquette d'ordinateur montre un
 // lien par e-mail, ELS-108, en attente). Les adresses /connexion et
-// /inscription l'affichent (LoginPage.jsx, RegisterPage.jsx), et /compte y
-// mène quand personne n'est connecté. Sur téléphone, ces adresses gardent
-// leurs écrans actuels jusqu'au tiroir (ELS-113).
+// /inscription l'affichent (App.jsx), et /compte y mène quand personne
+// n'est connecté. Sur téléphone, la même vue s'ouvre dans le tiroir en
+// plein écran (ELS-110).
 //
 //   ← Retour à l'écoute                     ← lien bleu ciel, fond encre
 //   Fais tamponner ton passeport
@@ -110,11 +110,11 @@ export function SignInView({ tab }) {
         })}
       </nav>
 
-      <PendingMomentNote atlas when={isLogin ? 'dès ta connexion' : 'dès ton passeport créé'} />
+      <PendingMomentNote when={isLogin ? 'dès ta connexion' : 'dès ton passeport créé'} />
 
       {/* key : changer d'onglet repart d'un formulaire vide, sans erreur
           affichée de l'autre onglet. */}
-      {isLogin ? <LoginForm key="login" atlas /> : <RegisterForm key="register" atlas />}
+      {isLogin ? <LoginForm key="login" /> : <RegisterForm key="register" />}
     </div>
   )
 }

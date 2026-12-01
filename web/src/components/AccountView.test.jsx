@@ -2,8 +2,8 @@
 // d'identité du passeport, ouverte par le bouton rond de la colonne. Toutes
 // les données viennent de l'API existante (/auth/me et /moments). Après
 // « Se déconnecter », la colonne passe sur Écoute, le bouton rond devient
-// la silhouette, et la radio continue. Sur téléphone, la page du compte ne
-// change pas (AccountPage.test.jsx, inchangé).
+// la silhouette, et la radio continue. Sur téléphone, la même vue s'ouvre
+// dans le tiroir (PassportDrawer.test.jsx, ELS-110).
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'

@@ -3,8 +3,8 @@
 // « Tout le passeport » (la liste des pays), les compteurs du pied, le
 // clic sur un tampon qui choisit la ville sur la carte sans lancer le son,
 // et le visiteur sans compte (le moment en attente, puis « Crée ton
-// passeport pour les garder »). Sur téléphone, rien ne change
-// (PassportPage.test.jsx, inchangé).
+// passeport pour les garder »). Sur téléphone, la même vue s'ouvre dans le
+// tiroir (dernier test, et PassportDrawer.test.jsx, ELS-110).
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'

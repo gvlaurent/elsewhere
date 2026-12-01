@@ -8,9 +8,10 @@
 // relue une seule fois après chaque tampon. Une suppression dans Mes
 // moments la met à jour pour tous (hideMoment, showMoment).
 //
-// Il est posé dans AtlasShell, juste sous KeepMomentProvider, dont il lit
-// l'état : ainsi player/ (« Garder ce moment ») ne dépend pas de passport/.
-// Le tiroir du téléphone (ELS-110) le posera au même niveau.
+// Il est posé par PassportProviders.jsx (ELS-110), juste sous
+// KeepMomentProvider, dont il lit l'état : ainsi player/ (« Garder ce
+// moment ») ne dépend pas de passport/. Le même pour l'ordinateur et le
+// téléphone.
 import { useMemo } from 'react'
 import { MemberMomentsContext, useMemberMomentsReader } from './use-member-moments.js'
 
