@@ -21,6 +21,12 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
   test(`à ${viewport.width} px : la page d’identité du compte, puis la déconnexion sans couper le son`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
     const column = page.getByRole('region', { name: 'Passeport' });
+    // Ce test ne lit aucun titre : on coupe la demande du titre en cours,
+    // comme carte-des-lieux.test.js. Sinon l'API relèverait en base le titre
+    // de Lagos Groove, et parcours-principal.test.js, lancé après, qui
+    // attend « Titre non transmis par la radio » sur cette radio encore
+    // jamais écoutée, échouerait.
+    await page.route('**/api/stations/*/now-playing', (route) => route.abort());
     // Un e-mail long (environ 60 caractères), sans espace où couper.
     const { email } = await registerMember(page.request, 'titulaire-avec-une-adresse-longue');
     expect(email.length).toBeGreaterThanOrEqual(58);
