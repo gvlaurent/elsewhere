@@ -7,8 +7,12 @@
 import { defineConfig } from '@playwright/test';
 import { API_PORT, WEB_PORT, hasDatabase } from './support/environment.js';
 
-// Les ports et la présence de la base (DATABASE_URL, lue au besoin dans
-// api/.env) sont réglés dans support/environment.js. Sans base, aucun
+// Les ports (E2E_API_PORT et E2E_WEB_PORT, 3100 et 4173 par défaut) et la
+// présence de la base (DATABASE_URL, lue au besoin dans api/.env) sont
+// réglés dans support/environment.js. Tout ce qui dépend des ports les lit
+// ici : l'adresse de base du navigateur, les deux serveurs et le relais /api
+// de Vite. L'API ne vérifie pas l'origine des requêtes (pas de CORS : même
+// adresse que l'interface, grâce au relais), rien d'autre à régler. Sans base, aucun
 // serveur n'est lancé, et chaque test se saute lui-même (support/fixtures.js).
 
 export default defineConfig({
@@ -48,6 +52,9 @@ export default defineConfig({
           command: 'node --env-file-if-exists=.env ../e2e/servers/start-api.js',
           cwd: '../api',
           url: `http://localhost:${API_PORT}/api/health`,
+          // Le port choisi ici (E2E_API_PORT ou 3100), redonné tel quel au
+          // lanceur, qui relit support/environment.js (ELS-117).
+          env: { E2E_API_PORT: String(API_PORT) },
           // Les migrations sur Supabase prennent quelques secondes.
           timeout: 120_000,
           reuseExistingServer: false,
