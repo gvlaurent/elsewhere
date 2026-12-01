@@ -31,7 +31,7 @@ const ATLAS_COLORS = {
 }
 
 // Les couples texte/fond prévus par le ticket ELS-96 (colonne « Usage »)
-// et relevés dans les maquettes Atlas ecran-principal.html (carte et
+// et relevés dans les maquettes docs/design/atlas/ecran-principal.html (carte et
 // colonne, ordinateur) et telephone-ecoute.html (tiroir, téléphone), avec
 // seulement les couleurs des jetons.
 const TEXT_PAIRS = [
