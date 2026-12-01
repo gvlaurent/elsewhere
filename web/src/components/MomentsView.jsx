@@ -25,7 +25,13 @@
 // qui partage avec la carte le cache des radios des villes : survoler ou
 // atteindre une ligne au clavier lit d'avance le tableau de sa ville. S'il
 // n'est pas encore là, la ville est choisie sans son, et le clic suivant
-// sur la même ligne joue.
+// sur la même ligne joue. Si c'est la liste des lieux elle-même qui n'est
+// pas encore lue, le moment est retenu, et le tableau de sa ville est lu
+// dès qu'elle arrive : là aussi, le clic suivant joue.
+//
+// Les lignes sont mémorisées (memo) : la valeur de MapChoiceProvider
+// change à chaque nouvel état du lecteur (son qui part, titre lu), et la
+// liste ne doit pas se redessiner pour autant.
 //
 // Corbeille : le moment disparaît tout de suite, avec « Moment supprimé » et
 // « Annuler » pendant 5 secondes ; l'appel DELETE est retardé d'autant
@@ -33,7 +39,7 @@
 //
 // Jamais de faux titre : sans titre gardé, « Titre non transmis », en
 // italique.
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { NOT_LIVE_HINT, REPLAY_AGAIN_HINT, offMapHint } from '../map/map-text.js'
 import { CHOICE } from '../map/use-choose-or-play.js'
@@ -51,7 +57,7 @@ import { MembersOnly } from './MembersOnly.jsx'
 
 const TITLE = 'Mes moments'
 // Le texte du ticket pour un moment sans titre (plus court que celui du
-// lecteur : la ligne est étroite).
+// lecteur : la ligne est étroite), à l'écran comme dans le nom du bouton.
 const MISSING_TITLE = 'Titre non transmis'
 const EMPTY = 'Ton passeport est vierge. Tamponne un moment depuis la vue Écoute.'
 
@@ -82,6 +88,10 @@ function MemberMoments() {
   // L'indice d'une ligne dont le clic n'a pas relancé la radio :
   // { momentId, text }, ou null. Une seule ligne à la fois.
   const [hint, setHint] = useState(null)
+  // Le moment cliqué avant que la liste des lieux soit lue, ou null : on
+  // lira le tableau de sa ville dès qu'elle arrive (effet plus bas). Une
+  // référence : la retenir ne change rien à l'écran.
+  const awaitedMomentRef = useRef(null)
   // Où mettre le focus après une suppression ou une annulation :
   // { momentId, target: 'replay' | 'delete' }, 'heading', ou null. Une
   // référence et non un état : la demande est lue une fois après
@@ -108,6 +118,27 @@ function MemberMoments() {
     row?.querySelector(`.moment-line__${request.target}`)?.focus()
   })
 
+  // La ville d'un moment sur la carte : un moment ne garde pas l'identifiant
+  // de son lieu, on la retrouve par le pays et le nom. Reçoit le moment ;
+  // renvoie le lieu, ou null (liste pas encore lue, ou ville qui n'est
+  // plus sur la carte).
+  const placeOf = useCallback(
+    (moment) => findCityPlace(loadedPlaces, moment.countryCode, moment.placeName),
+    [loadedPlaces],
+  )
+
+  // La liste des lieux vient d'arriver, et un moment avait été cliqué
+  // avant : le tableau de sa ville est lu d'avance (sans son), pour que le
+  // clic suivant joue. Un effet : c'est une lecture réseau, qui suit
+  // l'affichage, jamais un play().
+  useEffect(() => {
+    const awaited = awaitedMomentRef.current
+    if (!placesReady || awaited === null) return
+    awaitedMomentRef.current = null
+    const place = placeOf(awaited)
+    if (place) prefetchCity(place.id)
+  }, [placesReady, placeOf, prefetchCity])
+
   // Clic sur une corbeille. Reçoit le moment. Le focus va à la ligne
   // suivante (ou à la précédente, ou au titre s'il n'en reste aucune).
   function remove(moment) {
@@ -128,11 +159,17 @@ function MemberMoments() {
   // Clic sur une ligne. Reçoit le moment. Synchrone de bout en bout :
   // replayMoment appelle play() pendant ce clic, ou ne joue pas du tout.
   function replay(moment) {
-    const place = findCityPlace(loadedPlaces, moment.countryCode, moment.placeName)
+    const place = placeOf(moment)
+    if (!place && placesReady) {
+      setHint({ momentId: moment.id, text: offMapHint(moment.placeName) })
+      return
+    }
     if (!place) {
       // Liste des lieux pas encore lue : on ne peut pas encore dire que la
-      // ville a quitté la carte ; le clic suivant réessaiera.
-      setHint({ momentId: moment.id, text: placesReady ? offMapHint(moment.placeName) : REPLAY_AGAIN_HINT })
+      // ville a quitté la carte. Le moment est retenu : son tableau sera lu
+      // dès que la liste arrive (effet plus haut).
+      awaitedMomentRef.current = moment
+      setHint({ momentId: moment.id, text: REPLAY_AGAIN_HINT })
       return
     }
     const choice = replayMoment(place.id, moment.stationId)
@@ -144,9 +181,24 @@ function MemberMoments() {
   // Survol ou focus d'une ligne : le tableau de sa ville est lu d'avance,
   // pour que le clic puisse jouer. Reçoit le moment.
   function prefetch(moment) {
-    const place = findCityPlace(loadedPlaces, moment.countryCode, moment.placeName)
+    const place = placeOf(moment)
     if (place) prefetchCity(place.id)
   }
+
+  // Les lignes reçoivent des fonctions stables (les mêmes à chaque
+  // affichage), sinon memo ne servirait à rien : chacune appelle la
+  // dernière version de replay, prefetch ou remove, mise à jour après
+  // chaque affichage, jamais pendant. useLayoutEffect et non useEffect :
+  // il passe aussitôt l'affichage fait, avant tout clic possible, alors
+  // qu'un effet ordinaire peut être retardé. L'appel reste synchrone, donc
+  // play() part bien pendant le clic.
+  const latestRef = useRef({ replay, prefetch, remove })
+  useLayoutEffect(() => {
+    latestRef.current = { replay, prefetch, remove }
+  })
+  const onReplay = useCallback((moment) => latestRef.current.replay(moment), [])
+  const onPrefetch = useCallback((moment) => latestRef.current.prefetch(moment), [])
+  const onRemove = useCallback((moment) => latestRef.current.remove(moment), [])
 
   let content = <p role="status">Chargement…</p>
   if (status === 'error') content = <LoadError error={error} onRetry={retry} />
@@ -159,9 +211,9 @@ function MemberMoments() {
             key={moment.id}
             moment={moment}
             hint={hint?.momentId === moment.id ? hint.text : null}
-            onReplay={replay}
-            onPrefetch={prefetch}
-            onRemove={remove}
+            onReplay={onReplay}
+            onPrefetch={onPrefetch}
+            onRemove={onRemove}
           />
         ))}
       </ul>
@@ -201,8 +253,10 @@ function MemberMoments() {
 
 // Une ligne de la liste. Reçoit le moment (tel que l'API le renvoie), hint
 // (l'indice de la ligne, ou null), et les gestes : onReplay, onPrefetch et
-// onRemove, qui reçoivent le moment. Renvoie un élément <li>.
-function MomentLine({ moment, hint, onReplay, onPrefetch, onRemove }) {
+// onRemove, des fonctions stables qui reçoivent le moment. Renvoie un
+// élément <li>. memo : la ligne ne se redessine que si l'une de ces
+// valeurs change.
+const MomentLine = memo(function MomentLine({ moment, hint, onReplay, onPrefetch, onRemove }) {
   const { id, stationName, placeName, countryCode, localTime, trackTitle } = moment
   // Le même dessin que les tampons de la semaine : la clé est la ville
   // (cityKey), donc une ville a le même tampon partout. La forme, elle,
@@ -210,7 +264,7 @@ function MomentLine({ moment, hint, onReplay, onPrefetch, onRemove }) {
   // l'angle viennent de stampStyle.
   const { line, color, angle } = stampStyle(cityKey(countryCode, placeName))
   const time = formatMomentShortTime(localTime)
-  const titleText = trackTitle ? `titre : ${trackTitle}` : 'titre non transmis'
+  const titleText = trackTitle ? `titre : ${trackTitle}` : MISSING_TITLE
 
   return (
     <li className="moment-line" data-moment-id={id}>
@@ -262,4 +316,4 @@ function MomentLine({ moment, hint, onReplay, onPrefetch, onRemove }) {
       </p>
     </li>
   )
-}
+})

@@ -28,9 +28,9 @@ export async function getMoments() {
 
 // Supprime un moment du membre connecté. Reçoit son identifiant (un nombre
 // reçu de l'API) et, en option, { keepalive } : true pour une suppression
-// envoyée pendant la fermeture de l'onglet (ELS-104). Ne renvoie rien. Lève une ApiError si l'API refuse
-// (404 si le moment n'existe plus ou n'est pas à ce membre, 401 si la
-// session a expiré).
+// envoyée pendant la fermeture de l'onglet (ELS-104). Ne renvoie rien.
+// Lève une ApiError si l'API refuse (404 si le moment n'existe plus ou
+// n'est pas à ce membre, 401 si la session a expiré).
 export async function deleteMoment(momentId, { keepalive = false } = {}) {
   await apiRequest(`/moments/${momentId}`, { method: 'DELETE', keepalive })
 }

@@ -15,7 +15,8 @@ import { MapChoiceContext, useMapChoiceState } from './use-map-choice.js'
 // contexte du choix sur la carte.
 // Pas de useMemo sur la valeur : elle change avec le lecteur (chaque titre
 // lu), comme le faisait PlacesDesktop avant ELS-104 ; seuls la carte et Mes
-// moments la lisent, et la carte garde ses 200 points en memo.
+// moments la lisent, et ni les 200 points de la carte ni les lignes de Mes
+// moments ne se redessinent pour autant (memo, fonctions stables).
 export function MapChoiceProvider({ status, places, children }) {
   const value = useMapChoiceState({ status, places })
   return <MapChoiceContext.Provider value={value}>{children}</MapChoiceContext.Provider>
