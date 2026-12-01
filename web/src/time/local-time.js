@@ -41,3 +41,38 @@ export function withLocalTime(label, timeZone, date) {
   const time = timeZone ? formatLocalTime(timeZone, date) : null
   return time ? `${label}, ${time}` : label
 }
+
+// Formateurs de la date et de l'heure complètes, un par fuseau.
+const dateTimeFormatters = new Map()
+
+// La date et l'heure sur place à un instant donné, écrites comme l'API
+// écrit l'heure locale d'un moment (« 2026-11-30T22:05:00 », sans fuseau,
+// à la minute). Existe pour le tampon du visiteur (ELS-103) : le moment en
+// attente note l'heure sur place au toucher, que formatMomentShortTime
+// sait ensuite écrire. Reçoit un fuseau IANA (ou null) et un instant
+// (Date). Renvoie le texte, ou null sans fuseau ou pour un fuseau inconnu :
+// jamais une heure inventée.
+export function localDateTimeAt(timeZone, date) {
+  if (!timeZone) return null
+  let formatter = dateTimeFormatters.get(timeZone)
+  if (!formatter) {
+    try {
+      formatter = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      })
+    } catch {
+      return null // fuseau inconnu (RangeError)
+    }
+    dateTimeFormatters.set(timeZone, formatter)
+  }
+  // formatToParts : chaque nombre à part, sans dépendre de l'ordre ni des
+  // séparateurs de la langue choisie.
+  const parts = Object.fromEntries(formatter.formatToParts(date).map((part) => [part.type, part.value]))
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:00`
+}
