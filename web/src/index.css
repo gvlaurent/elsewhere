@@ -24,6 +24,7 @@
   --gris-eteint: #efeeea; /* vignette d'une station sans titre */
   --contour-drapeau: rgb(15 39 71 / 18%); /* liseré des drapeaux : le blanc du Nigeria reste visible sur fond clair */
   --sur-primaire: #ffffff; /* texte et icônes posés sur un bouton bleu ou rouge */
+  --focus-couleur: var(--primaire); /* contour de focus : 5,1:1 sur le fond crème */
 
   /* Formes, ombres et lueurs. */
   --rayon-carte: 20px;
@@ -63,10 +64,14 @@ body {
   margin: 0;
 }
 
-/* Focus visible au clavier, sur tout ce qui peut le recevoir (RGAA 10.7). */
+/* Focus visible au clavier, sur tout ce qui peut le recevoir (RGAA 10.7) :
+   un contour de 2 px, décalé de 2 px, règle commune à l'ordinateur et au
+   téléphone (ELS-96). La couleur suit --focus-couleur, pour qu'une zone de
+   la refonte puisse la changer selon son fond : sur la colonne encre, par
+   exemple, --tampon-ciel (7,9:1) plutôt que le bleu, trop sombre. */
 :focus-visible {
-  outline: 3px solid var(--primaire);
-  outline-offset: 3px;
+  outline: 2px solid var(--focus-couleur);
+  outline-offset: 2px;
 }
 
 /* Les dessins en pixels restent nets, sans flou, s'ils sont agrandis. */
