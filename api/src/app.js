@@ -9,6 +9,8 @@ import { notFound } from './middlewares/not-found.js';
 import { errorHandler } from './middlewares/error-handler.js';
 import { createNowPlayingService } from './services/now-playing-service.js';
 import { createIcyClient } from './clients/icy-client.js';
+import { readProxyConfig } from './config/proxy.js';
+import { createLogProxyHops } from './middlewares/log-proxy-hops.js';
 
 // Fabrique l'application. Reçoit { db }, le pool de connexions à la base :
 // server.js passe celui de la vraie base, un test celui de sa base jetable.
@@ -16,12 +18,18 @@ import { createIcyClient } from './clients/icy-client.js';
 // Reçoit aussi, en option, nowPlaying : le service du titre en cours
 // (ELS-71). Par défaut, createApp le fabrique et lui branche le vrai client
 // ICY ; un test y passe un service dont le flux est simulé.
-// Renvoie l'application Express, prête à être mise à l'écoute.
+// Reçoit enfin env, les variables d'environnement (process.env par défaut,
+// un objet écrit à la main dans un test) : on y lit le réglage des relais.
+// Renvoie l'application Express, prête à être mise à l'écoute. Lève une
+// erreur si le réglage des relais est invalide : server.js s'arrête alors
+// au démarrage (ELS-93).
 export function createApp({
   db,
   nowPlaying = createNowPlayingService({ readStreamTitle: createIcyClient().readStreamTitle }),
+  env = process.env,
 } = {}) {
   const app = express();
+  const proxy = readProxyConfig(env);
 
   // Le pool est rangé dans app.locals : les contrôleurs et les middlewares
   // le retrouvent par req.app.locals.db et le passent aux services.
@@ -31,16 +39,25 @@ export function createApp({
   // commune à toutes les requêtes de cette application (ADR-0010).
   app.locals.nowPlaying = nowPlaying;
 
-  // En ligne, l'API est derrière des relais (la réécriture /api/* du site
-  // statique, puis le répartiteur de Render) : l'adresse qui se connecte à
-  // Express est celle du dernier relais, la même pour tous les visiteurs.
-  // « trust proxy » à true fait lire à Express l'adresse du visiteur dans
-  // la première entrée de X-Forwarded-For (req.ip), pour la limite par
-  // visiteur du titre en cours (ELS-90). Sécurité : cette entrée peut être
-  // écrite par le client ; on ne s'en sert que pour cette limite, jamais
-  // pour une autorisation (ADR-0023). Sans relais (tests, poste local),
-  // req.ip reste l'adresse de la connexion.
-  app.set('trust proxy', true);
+  // Adresse du visiteur (req.ip), lue par la limite du titre en cours
+  // (ELS-90). En ligne, l'API est derrière les relais de Render : la
+  // connexion qui arrive à Express vient du dernier relais, et chaque relais
+  // ajoute à la fin de X-Forwarded-For l'adresse d'où il a reçu la demande.
+  // Avec N = TRUST_PROXY_HOPS relais, les N dernières entrées sont écrites
+  // par eux, et Express prend la première d'entre elles (la N-ième en
+  // partant de la fin) : l'adresse vue par le premier relais (ELS-93,
+  // ADR-0025). Sécurité : ce que le client a écrit avant n'est jamais lu.
+  // Par défaut (0), aucun relais n'est cru et req.ip est l'adresse de la
+  // connexion ; on passe alors false, pour qu'express-rate-limit signale
+  // dans le journal un X-Forwarded-For reçu sans relais réglé.
+  app.set('trust proxy', proxy.trustProxyHops === 0 ? false : proxy.trustProxyHops);
+
+  // Diagnostic temporaire, coupé par défaut (LOG_PROXY_HOPS) : pour les
+  // seules demandes marquées ?relais=<étiquette>, note l'étiquette et le
+  // nombre d'adresses de X-Forwarded-For, jamais les adresses.
+  if (proxy.logProxyHops) {
+    app.use(createLogProxyHops());
+  }
 
   // En-têtes de sécurité (ELS-28, ADR-0013), branchés en premier pour
   // accompagner toutes les réponses, erreurs comprises. Sécurité :

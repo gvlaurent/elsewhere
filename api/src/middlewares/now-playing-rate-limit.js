@@ -33,15 +33,11 @@ export function createNowPlayingRateLimit() {
     windowMs: WINDOW_MS,
     limit: NOW_PLAYING_MAX_PER_MINUTE,
     // Clé par défaut : req.ip, l'adresse du visiteur. Derrière les relais
-    // de Render, Express la lit dans X-Forwarded-For grâce au réglage
-    // « trust proxy » d'app.js.
-    // Sécurité, limite connue (ADR-0023) : « trust proxy » à true prend la
-    // première adresse de cet en-tête, qu'un client peut écrire lui-même ;
-    // un script peut donc changer d'adresse à chaque demande. La limite
-    // freine un usage abusif ordinaire ; le plafond de 10 lectures du
-    // service protège le serveur dans tous les cas. On coupe donc le
-    // contrôle de la bibliothèque qui refuse ce réglage, choisi exprès.
-    validate: { trustProxy: false },
+    // de Render, Express la lit dans X-Forwarded-For en ne croyant que les
+    // entrées écrites par ces relais (TRUST_PROXY_HOPS, app.js, ADR-0025) :
+    // une adresse écrite par le client ne change pas le compteur. Les
+    // contrôles de la bibliothèque restent actifs : ils signalent dans le
+    // journal un réglage « trust proxy » qui croirait le client.
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     // Le refus suit le chemin de toutes les erreurs : format commun de l'API.
