@@ -54,15 +54,18 @@ function openDesktop(path, overrides = {}) {
   return fetchMock
 }
 
-const placeMenu = () => screen.getByRole('combobox', { name: 'Lieu' })
+// La recherche au-dessus de la carte (ELS-99), et le point de Lagos.
+const findSearch = () => screen.findByRole('combobox', { name: 'Chercher une ville ou une radio' })
+const lagosPoint = () => screen.getByRole('button', { name: /^Lagos, Nigeria/ })
 // La vue Écoute, dans la colonne passeport.
 const bar = () => screen.getByRole('region', { name: 'En écoute' })
 
-// Choisit Lagos et lance Cool FM avec « Écouter », puis le son arrive.
+// Lance Cool FM depuis la recherche au-dessus de la carte (ELS-99) : le nom
+// de la ville fait lire ses radios d'avance, puis le clic sur la radio la
+// lance pendant le geste. Puis le son arrive.
 async function listenToCoolFm(user) {
-  await user.selectOptions(await screen.findByRole('combobox', { name: 'Lieu' }), 'Nigeria — Lagos')
-  await within(screen.getByRole('combobox', { name: 'Radio' })).findByRole('option', { name: /Cool FM/ })
-  await user.click(screen.getByRole('button', { name: 'Écouter' }))
+  await user.type(await screen.findByRole('combobox', { name: 'Chercher une ville ou une radio' }), 'lagos')
+  await user.click(await screen.findByRole('option', { name: 'Cool FM — Lagos, Nigeria' }))
   fireEvent(theAudio(), new Event('playing'))
 }
 
@@ -189,7 +192,8 @@ describe('Vue Écoute sur ordinateur : « Tamponner ce moment » (l’action « 
     expect(JSON.parse(callsTo(fetchMock, 'POST', '/moments')[0][1].body)).toEqual({
       stationId: 21, themeSlug: null, seenTitle: ZOMBIE,
     })
-    expect(screen.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
+    // On reste sur la page Lieux : la carte et sa recherche sont toujours là.
+    expect(await findSearch()).toBeInTheDocument()
   })
 
   it('visiteur : le moment attend, et la vue Écoute invite à créer un compte ou à se connecter', async () => {
@@ -283,23 +287,24 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
   it('/lecteur ramène à la page Lieux, sans page blanche', async () => {
     openDesktop('/lecteur')
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
+    expect(await findSearch()).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Lecteur' })).not.toBeInTheDocument()
   })
 
   it('/lieux/:id ramène à la page Lieux avec ce lieu choisi ; un lieu inconnu, sans lieu choisi', async () => {
     openDesktop('/lieux/2')
-    await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })
-    await vi.waitFor(() => expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos'))
-    expect(await within(screen.getByRole('combobox', { name: 'Radio' })).findByRole('option', { name: 'Beat FM' })).toBeInTheDocument()
+    await findSearch()
+    // Lagos est choisie sur la carte, sans son.
+    await vi.waitFor(() => expect(lagosPoint()).toHaveAttribute('aria-pressed', 'true'))
+    expect(document.querySelector('.map-label')).toHaveTextContent('Lagos')
   })
 
   it('/lieux/:id d’un lieu absent de la liste, ou mal formé : la page Lieux, sans lieu choisi', async () => {
     for (const path of ['/lieux/99', '/lieux/abc']) {
       openDesktop(path)
       await screen.findByRole('button', { name: /^Lagos, Nigeria/ })
-      expect(placeMenu()).toHaveDisplayValue('Choisir un lieu')
-      expect(screen.getByRole('combobox', { name: 'Radio' })).toBeDisabled()
+      expect(lagosPoint()).toHaveAttribute('aria-pressed', 'false')
+      expect(document.querySelector('.map-label')).toBeNull()
       cleanup()
     }
   })
@@ -312,8 +317,8 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
 
     act(() => setMedia({ desktop: true }))
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
-    await vi.waitFor(() => expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos'))
+    expect(await findSearch()).toBeInTheDocument()
+    await vi.waitFor(() => expect(lagosPoint()).toHaveAttribute('aria-pressed', 'true'))
   })
 
   it('sur téléphone, /lecteur et /lieux/:id gardent leur écran', async () => {

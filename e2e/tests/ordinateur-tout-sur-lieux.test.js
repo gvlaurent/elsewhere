@@ -3,12 +3,13 @@
 // Depuis la refonte Atlas (ELS-97), le lecteur est dans la vue Écoute de la
 // colonne passeport, à droite de la carte, et non plus dans un bandeau en
 // bas de l'écran.
-// Preuve attendue : on choisit un thème, un lieu et une radio, on écoute et
-// on garde un moment sans quitter /lieux. La vue Écoute porte tout le
-// lecteur (titre récent, commandes, état, « Tamponner ce moment », qui est
-// l'action « Garder ce moment », ELS-100) et tient
-// en 1280 × 800 et en 1440 × 900 sans faire défiler la page. Le filtre
-// « Thème » restreint les menus et le tirage de « Surprends-moi ».
+// Preuve attendue : on choisit un thème (puces au-dessus de la carte,
+// ELS-99), une radio dans la recherche, on écoute et on garde un moment
+// sans quitter /lieux. La vue Écoute porte tout le lecteur (titre récent,
+// commandes, état, « Tamponner ce moment », qui est l'action « Garder ce
+// moment », ELS-100) et tient en 1280 × 800 et en 1440 × 900 sans faire
+// défiler la page. Le thème restreint la recherche et reste actif quand on
+// change de ville ; le moment gardé l'enregistre (ELS-87).
 // Le jeu de données (support/test-data.js) a deux radios Jazz : Lagos Jazz
 // Club (Lagos) et Lisboa Jazz (Lisbonne). Ces tests n'écoutent que des
 // radios Jazz : le titre relevé de Lagos Groove, qu'attend un autre test
@@ -33,24 +34,25 @@ function playedSources(page) {
   return page.evaluate(() => window.__e2eAudio.sources);
 }
 
-// Choisit le thème Jazz, puis Lagos, puis la seule radio Jazz de Lagos,
-// et lance l'écoute avec « Écouter ». Reçoit la page ; ne renvoie rien.
-async function listenToLagosJazz(page) {
-  const themeMenu = page.getByRole('combobox', { name: 'Thème' });
-  const placeMenu = page.getByRole('combobox', { name: 'Lieu' });
-  const radioMenu = page.getByRole('combobox', { name: 'Radio' });
+// La puce d'un thème, au-dessus de la carte (ELS-99). Reçoit la page et
+// le nom ; renvoie le bouton.
+function themeChip(page, name) {
+  return page.getByRole('group', { name: 'Thèmes' }).getByRole('button', { name, exact: true });
+}
 
-  await themeMenu.selectOption({ label: 'Jazz' });
-  // Seuls les lieux qui ont une radio Jazz restent dans le menu.
-  await expect(placeMenu.locator('option')).toHaveText(['Choisir un lieu', 'Nigeria — Lagos', 'Portugal — Lisbonne']);
-  // La carte, elle, garde toutes ses villes.
+// Choisit la puce Jazz, cherche « lagos », puis lance la seule radio Jazz
+// de Lagos depuis les suggestions. Reçoit la page ; ne renvoie rien.
+async function listenToLagosJazz(page) {
+  await themeChip(page, 'Jazz').click();
+  await expect(themeChip(page, 'Jazz')).toHaveAttribute('aria-pressed', 'true');
+  // Les deux villes du jeu de données ont une radio Jazz : elles restent.
   await expect(page.getByRole('list', { name: 'Villes en direct sur la carte' }).getByRole('button')).toHaveCount(2);
 
-  await placeMenu.selectOption({ label: 'Nigeria — Lagos' });
+  await page.getByRole('combobox', { name: 'Chercher une ville ou une radio' }).fill('lagos');
+  const suggestions = page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option');
   // Seules les radios Jazz de Lagos : Lagos Jazz Club, sans Lagos Groove.
-  await expect(radioMenu.locator('option')).toHaveCount(1);
-  await expect(radioMenu.locator('option')).toContainText('Lagos Jazz Club');
-  await page.getByRole('button', { name: 'Écouter' }).click();
+  await expect(suggestions).toHaveText(['Lagos, Nigeria', 'Lagos Jazz Club — Lagos, Nigeria']);
+  await suggestions.nth(1).click();
 }
 
 test.describe('en 1280 × 800', () => {
@@ -67,7 +69,7 @@ test.describe('en 1280 × 800', () => {
       await passEntryScreen(page);
     });
 
-    await test.step('thème Jazz, Lagos, Lagos Jazz Club, « Écouter » : la vue Écoute porte tout le lecteur', async () => {
+    await test.step('puce Jazz, recherche « lagos », Lagos Jazz Club : la vue Écoute porte tout le lecteur', async () => {
       await listenToLagosJazz(page);
       await expect(bar).toContainText('Lagos Jazz Club');
       await expect(bar).toContainText(/Nigeria, \d{1,2} h \d{2}/);
@@ -81,9 +83,9 @@ test.describe('en 1280 × 800', () => {
 
     await test.step('tout tient dans l’écran : pas de défilement, la colonne à droite de la carte', async () => {
       expect(await verticalOverflow(page)).toBeLessThanOrEqual(0);
-      const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
+      const map = await boxOf(page.locator('.places-map'));
       const box = await boxOf(column);
-      expect(picker.x + picker.width).toBeLessThanOrEqual(box.x);
+      expect(map.x + map.width).toBeLessThanOrEqual(box.x);
       // Chaque bouton de la vue Écoute fait au moins 44 × 44 px.
       for (const button of await bar.getByRole('button').all()) {
         const size = await boxOf(button);
@@ -127,26 +129,29 @@ test.describe('en 1280 × 800', () => {
 test.describe('en 1440 × 900', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
 
-  test('visiteur : « Surprends-moi » dans le thème, puis « Tamponner ce moment » invite à créer un compte, dans la vue Écoute', async ({ page }, testInfo) => {
+  test('visiteur : le thème Jazz reste actif d’une ville à l’autre, puis « Tamponner ce moment » invite à créer un compte', async ({ page }, testInfo) => {
     const bar = page.getByRole('region', { name: 'En écoute' });
     await page.goto('/lieux');
     await expect(page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' })).toBeVisible();
 
-    await test.step('« Surprends-moi » avec le thème Jazz ne tire qu’une radio Jazz', async () => {
-      await page.getByRole('combobox', { name: 'Thème' }).selectOption({ label: 'Jazz' });
-      const surprise = page.getByRole('button', { name: 'Surprends-moi' });
-      // Le tirage du thème est lu d'avance : le bouton attend, puis est prêt.
-      await expect(surprise).not.toHaveAttribute('aria-disabled', 'true');
-      await surprise.click();
-      await expect.poll(async () => (await playedSources(page)).length).toBe(1);
-      expect([
-        'https://flux.e2e.invalid/lagos-jazz-club',
-        'https://flux.e2e.invalid/lisboa-jazz',
-      ]).toContain((await playedSources(page))[0]);
-      await expect(bar).toContainText(/Lagos Jazz Club|Lisboa Jazz/);
-      // Les menus montrent le tirage, et « Écouter » est prêt à le relancer.
-      await expect(page.getByRole('combobox', { name: 'Radio' }).locator('option:checked')).toHaveText(/Lagos Jazz Club|Lisboa Jazz/);
-      await expect(page.getByRole('button', { name: 'Écouter' })).toBeEnabled();
+    await test.step('Jazz, puis Lisbonne puis Lagos sur la carte : chaque clic joue la radio Jazz de la ville, le thème reste', async () => {
+      await themeChip(page, 'Jazz').click();
+      // Dans le thème, Lisbonne et Lagos n'ont qu'une radio Jazz chacune.
+      const lisbon = page.getByRole('button', { name: 'Lisbonne, Portugal, 1 radio' });
+      const lagos = page.getByRole('button', { name: 'Lagos, Nigeria, 1 radio' });
+      for (const [city, source] of [
+        [lisbon, 'https://flux.e2e.invalid/lisboa-jazz'],
+        [lagos, 'https://flux.e2e.invalid/lagos-jazz-club'],
+      ]) {
+        // Le survol lit les radios d'avance ; le clic joue pendant le geste.
+        const read = page.waitForResponse((response) => /\/api\/places\/\d+\/stations\?theme=jazz$/.test(response.url()));
+        await city.hover();
+        await read;
+        await city.click();
+        await expect.poll(async () => (await playedSources(page)).at(-1)).toBe(source);
+        await expect(themeChip(page, 'Jazz')).toHaveAttribute('aria-pressed', 'true');
+      }
+      await expect(bar).toContainText('Lagos Jazz Club');
     });
 
     await test.step('« Tamponner ce moment » sans compte : l’invitation s’ouvre dans la vue Écoute', async () => {
@@ -174,17 +179,15 @@ test.describe('plus de page Thèmes sur ordinateur (ELS-87), en 1280 × 800', ()
   test('pas d’onglets, et /themes/jazz ramène à /lieux avec Jazz choisi', async ({ page }) => {
     await page.goto('/themes/jazz');
     await expect(page).toHaveURL(/\/lieux$/);
-    await expect(page.getByRole('combobox', { name: 'Thème' }).locator('option:checked')).toHaveText('Jazz');
-    await expect(page.getByRole('combobox', { name: 'Lieu' }).locator('option')).toHaveText([
-      'Choisir un lieu', 'Nigeria — Lagos', 'Portugal — Lisbonne',
-    ]);
+    await expect(themeChip(page, 'Jazz')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Lagos, Nigeria, 1 radio' })).toBeVisible();
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.locator('a[href^="/themes"]')).toHaveCount(0);
 
     // /themes seul : la page Lieux, sans thème choisi.
     await page.goto('/themes');
     await expect(page).toHaveURL(/\/lieux$/);
-    await expect(page.getByRole('combobox', { name: 'Thème' }).locator('option:checked')).toHaveText('Tous les thèmes');
+    await expect(themeChip(page, 'Tout')).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

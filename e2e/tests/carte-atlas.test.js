@@ -59,16 +59,15 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
         await expect(points).toHaveCount(2);
         const area = await boxOf(page.locator('.places-map'));
         const frame = await boxOf(page.locator('.places-map__frame'));
-        const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
         // La carte touche un bord de sa zone (en largeur ou en hauteur), et
         // garde ses proportions (360 degrés sur 138).
         const touchesWidth = Math.abs(frame.width - area.width) <= 1;
         const touchesHeight = Math.abs(frame.height - area.height) <= 1;
         expect(touchesWidth || touchesHeight).toBe(true);
         expect(frame.width / frame.height).toBeCloseTo(360 / 138, 1);
-        // Plus de vide sous la barre « Lieux en direct » : elle finit près du
-        // bas de la fenêtre (marge de la zone, 28 px).
-        expect(viewport.height - (picker.y + picker.height)).toBeLessThanOrEqual(40);
+        // Plus de barre sous la carte (ELS-99) : sa zone finit près du bas
+        // de la fenêtre (marge de la zone, 28 px).
+        expect(viewport.height - (area.y + area.height)).toBeLessThanOrEqual(40);
         const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
         expect(overflow).toBeLessThanOrEqual(0);
         // La légende, en bas à gauche : sans compte, pas de « Déjà tamponnée ».
@@ -91,7 +90,6 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
         await expect(lagos).toHaveAttribute('aria-pressed', 'true');
         await expect(listenView).toContainText('Lagos');
         await expect(page.locator('.map-label')).toContainText(/Lagos\s*\d{1,2} h \d{2}, 3 radios/);
-        await expect(page.getByRole('combobox', { name: 'Lieu' }).locator('option:checked')).toHaveText('Nigeria — Lagos');
         await page.mouse.move(5, 5);
         const capture = testInfo.outputPath(`els-98-carte-${viewport.width}.png`);
         await page.screenshot({ path: capture });

@@ -3,10 +3,11 @@
 // radio sur la carte, et la vue Écoute de la colonne passeport (ELS-97)
 // porte tout le lecteur. Une adresse ouverte directement (favori, lien partagé)
 // ramène donc à /lieux, au lieu d'une page blanche :
-// - /lieux/:id ramène à /lieux avec ce lieu choisi dans le menu « Lieu » ;
+// - /lieux/:id ramène à /lieux avec ce lieu choisi sur la carte ;
 // - /lecteur ramène à /lieux ;
 // - /themes ramène à /lieux, et /themes/:slug à /lieux avec ce thème
-//   choisi dans le filtre « Thème » (ELS-87).
+//   choisi dans le filtre des thèmes (ELS-87 ; les puces au-dessus de la
+//   carte depuis ELS-99).
 // Sur téléphone, rien ne change : l'écran d'origine s'affiche. La largeur
 // est suivie (useDesktop) : si la fenêtre passe de téléphone à ordinateur
 // sur l'une de ces adresses, le même renvoi s'applique.
@@ -45,7 +46,7 @@ export function PlayerRoute() {
 }
 
 // /themes. Ne reçoit rien. Sur ordinateur, renvoie un renvoi vers /lieux,
-// où le filtre « Thème » remplace la liste des thèmes (ELS-87) ; sur
+// où les puces de thèmes remplacent la liste des thèmes (ELS-87, ELS-99) ; sur
 // téléphone, la liste des thèmes.
 export function ThemesRoute() {
   const isDesktop = useDesktop()

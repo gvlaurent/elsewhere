@@ -62,10 +62,13 @@ export const HOVER_PREFETCH_DELAY_MS = 120
 // - isMember : un membre est-il connecté ? (la légende ne parle des villes
 //   tamponnées qu'à lui, comme les cercles) ;
 // - onChoose(id) : appelé au clic ou à Entrée sur une ville ;
-// - onPrefetch(id) : appelé au survol ou au focus d'une ville.
+// - onPrefetch(id) : appelé au survol ou au focus d'une ville ;
+// - message : un texte écrit au milieu de la carte quand elle n'a aucune
+//   ville à montrer (« Aucune radio de ce thème en ce moment. », ELS-99),
+//   ou null.
 // Renvoie la carte, ses points, l'étiquette de la ville choisie et la
 // légende.
-export function PlacesMap({ places, selectedId, stamped, hint, isMember, onChoose, onPrefetch }) {
+export function PlacesMap({ places, selectedId, stamped, hint, isMember, onChoose, onPrefetch, message = null }) {
   const [frameRef, size] = useElementSize()
   // useMemo : les points ne sont recalculés que si la liste ou la taille
   // de la carte change, jamais au survol.
@@ -188,6 +191,11 @@ export function PlacesMap({ places, selectedId, stamped, hint, isMember, onChoos
           />
         )}
         <MapLegend isMember={isMember} />
+        {/* Toujours présent, pour que le lecteur d'écran annonce le message
+            dès qu'il s'y écrit (thème sans radio, aucune ville). */}
+        <p role="status" className="places-map__message">
+          {message ?? ''}
+        </p>
       </div>
       <p id="map-help" className="visually-hidden">
         {KEYBOARD_HELP}

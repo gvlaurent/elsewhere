@@ -5,8 +5,8 @@
 //
 //   ┌──────────────────────────────────┬──────────────────┐
 //   │ la carte des lieux               │ la colonne       │
-//   │ (PlacesDesktop, avec ses menus   │ passeport        │
-//   │  « Lieux en direct »)            │ (PassportColumn) │
+//   │ (PlacesDesktop, avec sa ligne    │ passeport        │
+//   │  recherche et thèmes, ELS-99)    │ (PassportColumn) │
 //   └──────────────────────────────────┴──────────────────┘
 //
 // Layout.jsx l'affiche au-delà de 64rem de large (useDesktop) ; en dessous,

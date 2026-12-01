@@ -36,7 +36,8 @@ export async function getPlaceBoard(placeId, themeSlug) {
   return apiRequest(`/places/${placeId}/stations${themeQuery(themeSlug)}`)
 }
 
-// « Surprends-moi » (ELS-70, ADR-0019) : une radio tirée au hasard par
+// « Ailleurs » (ELS-100 ; avant, « Surprends-moi », ELS-70, ADR-0019) :
+// une radio tirée au hasard par
 // l'API. Reçoit, en option, le slug d'un thème : le tirage reste dans ce
 // thème (ELS-86). Renvoie { place, stations, stationId } (le tableau du
 // direct du lieu tiré et la radio tirée), ou null si aucune radio n'est en

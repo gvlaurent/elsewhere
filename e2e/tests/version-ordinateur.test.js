@@ -73,22 +73,20 @@ test('en grand écran : la carte à gauche, la colonne passeport à droite, de l
     await expect(column.getByRole('link', { name: 'Me connecter' })).toHaveAttribute('href', '/connexion');
   });
 
-  await test.step('les lieux : la carte du monde en grand, la barre « Lieux en direct » dessous', async () => {
+  await test.step('les lieux : la recherche et les thèmes, puis la carte du monde en grand dessous (ELS-99)', async () => {
     const map = await boxOf(page.locator('.places-map'));
-    const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
-    expect(picker.y).toBeGreaterThanOrEqual(map.y + map.height);
+    const search = await boxOf(page.getByRole('combobox', { name: 'Chercher une ville ou une radio' }));
+    expect(search.y + search.height).toBeLessThanOrEqual(map.y);
     expect(map.width).toBeGreaterThan(430);
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
   await test.step('écouter : la vue Écoute de la colonne porte tout le lecteur', async () => {
-    await page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' }).click();
-    const radioMenu = page.getByRole('combobox', { name: 'Radio' });
-    // Le texte de l'option dépend du titre en cours : on choisit par valeur.
-    const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
-    await radioMenu.selectOption(await groove.getAttribute('value'));
-    await page.getByRole('button', { name: 'Écouter' }).click();
+    // La recherche au-dessus de la carte (ELS-99) : « lagos » fait lire
+    // les radios de Lagos d'avance, puis le clic sur l'une la lance.
+    await page.getByRole('combobox', { name: 'Chercher une ville ou une radio' }).fill('lagos');
+    await page.getByRole('option', { name: 'Lagos Groove — Lagos, Nigeria' }).click();
     await expect(listen.getByRole('heading', { level: 2, name: 'Lagos' })).toBeVisible();
     await expect(listen).toContainText(/Nigeria, \d{1,2} h \d{2}/);
     await expect(listen).toContainText('Lagos Groove');
@@ -164,15 +162,18 @@ test('au clavier : d’abord le lien d’évitement, puis la carte (un seul arr�
   const skip = page.getByRole('link', { name: 'Aller au contenu' });
   await expect(skip).toBeFocused();
   await expect(skip).toBeVisible();
-  // La carte n'est qu'un seul arrêt de la touche Tab (ELS-98, ADR-0027) :
-  // la première ville d'ouest en est (Lisbonne) ; les flèches mènent aux
-  // autres. Puis le menu « Thème » (ELS-86) et le menu « Lieu ».
+  // Puis la recherche et les puces de thèmes, au-dessus de la carte
+  // (ELS-99), puis la carte, un seul arrêt de la touche Tab (ELS-98,
+  // ADR-0027) : la première ville d'ouest en est (Lisbonne) ; les flèches
+  // mènent aux autres.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('combobox', { name: 'Chercher une ville ou une radio' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  const chips = page.getByRole('group', { name: 'Thèmes' }).getByRole('button');
+  await expect(chips.first()).toBeFocused();
+  await chips.last().focus();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Lisbonne, Portugal, 2 radios' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('combobox', { name: 'Thème' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('combobox', { name: 'Lieu' })).toBeFocused();
 
   // Le lien d'évitement mène à la vue de la colonne.
   await skip.focus();
@@ -213,11 +214,8 @@ test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle d
 
 test('le son continue quand la fenêtre passe d’ordinateur à téléphone et revient', async ({ page }) => {
   await page.goto('/lieux');
-  await page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' }).click();
-  const radioMenu = page.getByRole('combobox', { name: 'Radio' });
-  const jazz = radioMenu.locator('option', { hasText: 'Lagos Jazz Club' });
-  await radioMenu.selectOption(await jazz.getAttribute('value'));
-  await page.getByRole('button', { name: 'Écouter' }).click();
+  await page.getByRole('combobox', { name: 'Chercher une ville ou une radio' }).fill('lagos');
+  await page.getByRole('option', { name: 'Lagos Jazz Club — Lagos, Nigeria' }).click();
   await expect(page.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
   const before = (await playedSources(page)).length;
 
