@@ -1360,8 +1360,9 @@ html:has(.entry--leaving) {
   color: var(--encre);
 }
 
-/* La vue reçoit le focus du lien d'évitement par le code (tabIndex -1) :
-   pas de contour autour de toute la vue. */
+/* La vue reçoit le focus par le code (tabIndex -1) : lien d'évitement,
+   changement de vue (ELS-107). Pas de contour à la souris ; au clavier, le
+   bloc ELS-107 (fin du fichier) en dessine un, bleu ciel. */
 .passport-column__view:focus {
   outline: none;
 }
@@ -2774,7 +2775,8 @@ html:has(.entry--leaving) {
 
 /* Une seule ligne : la marque (.places-desktop__brand, plus haut, avec la
    coquille) et la recherche gardent leur taille, les puces prennent le
-   reste et défilent si elles débordent. */
+   reste. Si elles ne tiennent pas, elles passent à la ligne (ELS-107, bloc
+   en fin de fichier). */
 .places-desktop__bar {
   display: flex;
   align-items: center;
@@ -2890,8 +2892,8 @@ html:has(.entry--leaving) {
   color: var(--encre-claire);
 }
 
-/* Les puces de thèmes : une rangée qui défile horizontalement si elle
-   déborde (à 1280 px, les onze thèmes ne tiennent pas). */
+/* Les puces de thèmes : une rangée. Depuis ELS-107, elle ne défile plus
+   si elle déborde : elle passe à la ligne (bloc ELS-107, fin du fichier). */
 .theme-chips {
   display: flex;
   flex: 1 1 0;
@@ -3072,3 +3074,53 @@ html:has(.entry--leaving) {
 }
 
 /* --- fin ELS-101 */
+
+/* --- ELS-107 : corrections de la vérification de la refonte Atlas
+   (clavier, contrastes, tailles d'écran). Mesures et preuves :
+   docs/accessibilite.md. */
+
+/* Au clavier, la zone de la vue qui reçoit le focus par le code (lien
+   d'évitement, changement de vue, PassportColumn.jsx) montre où l'on est :
+   un contour bleu ciel autour de la vue, sur le fond encre (7,9:1). À la
+   souris, :focus-visible ne s'applique pas : rien ne change. */
+.passport-column__view:focus-visible {
+  outline: 2px solid var(--tampon-ciel);
+  outline-offset: 2px;
+}
+
+/* Survol d'une ligne de Mes moments : un trait bleu ciel autour de la
+   ligne, comme le bouton « Se déconnecter » de la vue Compte. Avant, le
+   fond passait en --encre-claire, où le lieu (3,7:1) et les tampons (2,7
+   à 3,6:1) n'atteignaient plus 4,5:1. Le fond reste encre : chaque texte
+   garde son contraste. */
+.moment-line__replay:hover {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--tampon-ciel);
+}
+
+/* Les puces de thèmes passent à la ligne au lieu de défiler (décision du
+   coordinateur, 1er décembre 2026 : à 1024 px, seules deux puces sur
+   douze se voyaient, et la molette ne faisait pas défiler la rangée). La
+   ligne du haut se replie : si les puces ne tiennent pas à côté de la
+   recherche, elles prennent toute la largeur dessous, et y passent à la
+   ligne (deux rangées à 1024 et 1280 px, avec les thèmes actuels). À
+   1920 px, tout tient sur une ligne, comme avant. */
+.places-desktop__bar {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.theme-chips {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+/* « Écouter Lisbonne, 19 h 06 » sur la couverture : à 1024 px, le texte
+   tient sur deux lignes ; on les équilibre pour ne pas couper l'heure
+   (« 19 h » / « 06 »). */
+.closed-passport__listen {
+  text-wrap: balance;
+}
+
+/* --- fin ELS-107 */

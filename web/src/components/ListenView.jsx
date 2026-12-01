@@ -1,6 +1,8 @@
 // Rôle : la vue Écoute du passeport (refonte Atlas), en haut de la colonne
-// sur ordinateur, à l'adresse /lieux (« / » garde l'écran d'entrée
-// jusqu'à ELS-101). ELS-97 l'a posée dans la colonne ; ELS-100 lui donne
+// sur ordinateur, à l'adresse /lieux. À l'ouverture par « / », la colonne
+// montre d'abord le passeport fermé (ELS-101, ClosedPassport.jsx) ; au
+// premier son, « / » devient /lieux et cette vue le remplace (Layout.jsx,
+// AtlasShell.jsx). ELS-97 l'a posée dans la colonne ; ELS-100 lui donne
 // le rendu de la maquette (docs/design/atlas/ecran-principal.html) :
 //
 //   ┌──────────────────────────────────────┐

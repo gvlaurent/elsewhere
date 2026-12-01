@@ -27,16 +27,32 @@
 // mini-lecteur, à la place de la vue : la vue de l'adresse (l'Écoute) n'est
 // pas montée tant qu'elle est là, et la page garde un seul <h1>.
 //
+// Changer de vue ne perd pas le focus et s'annonce (ELS-107, vérification
+// au clavier) : si l'élément qui avait le focus a disparu avec l'ancienne
+// vue (« Tout le passeport », « Se déconnecter »…), le focus va à la zone
+// de la vue, où la touche Tab reprend ; et une zone annoncée (aria-live)
+// dit le nom de la nouvelle vue au lecteur d'écran, même quand le focus
+// reste en place (bouton rond de l'en-tête, recherche au-dessus de la carte).
+//
 // Le titre dit « Passeport » pour tous : l'API ne connaît pas de prénom
 // (un membre, c'est un e-mail), et on n'en invente pas. Le bouton rond
 // montre l'initiale de l'e-mail quand on est connecté, entourée d'un
 // anneau rose quand la vue Compte est ouverte (ELS-105).
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { viewForPath } from '../passport/passport-views.js'
 import { Icon } from './Icon.jsx'
 import { PassportMiniPlayer } from './PassportMiniPlayer.jsx'
+
+// Le nom de chaque vue, tel que la zone annoncée le dit (ELS-107).
+const VIEW_NAMES = {
+  listen: 'Écoute',
+  passport: 'Passeport',
+  moments: 'Mes moments',
+  account: 'Mon compte',
+  login: 'Connexion',
+}
 
 // Reçoit mainRef, la référence de la zone de la vue (le lien d'évitement
 // de Layout.jsx lui donne le focus), et cover : la couverture du passeport
@@ -58,16 +74,33 @@ export function PassportColumn({ mainRef, cover = null }) {
   // colonne pose une page claire et « Retour à l'écoute ». Les cinq vues
   // posent les leurs.
   const isNotFound = view === null
-  const shouldFocusView = Boolean(state?.focusView)
+  // Ce que montre la colonne : la couverture (ELS-101) ou une vue (null
+  // pour la page introuvable).
+  const shownView = cover ? 'cover' : view
+  // Le texte de la zone annoncée, recalculé quand la vue change. Ajusté
+  // pendant l'affichage (le modèle « ajuster l'état quand une donnée
+  // change » de React, comme dans Layout.jsx) plutôt que dans un effet.
+  // Rien n'est annoncé au premier affichage, ni à la fermeture de la
+  // couverture (AtlasShell donne alors le focus à la vue Écoute).
+  const [announced, setAnnounced] = useState({ view: shownView, text: '' })
+  if (announced.view !== shownView) {
+    const text = announced.view === 'cover' ? '' : (VIEW_NAMES[shownView] ?? 'Page introuvable')
+    setAnnounced({ view: shownView, text })
+  }
+  const previousView = useRef(shownView)
 
-  // Une vue qui vient de remplacer la précédente après un clic (la
-  // déconnexion, ELS-105) le demande par l'état de l'adresse (focusView) :
-  // le bouton cliqué a disparu, et sans cela le focus retomberait sur
-  // <body>. On le donne à la zone de la vue, toujours montée, après
-  // l'affichage (d'où l'effet).
+  // Après un changement de vue, si le focus est retombé sur <body> (le
+  // bouton ou le lien activé a disparu avec l'ancienne vue), on le donne à
+  // la zone de la vue : sans cela, le clavier repartirait du haut de la
+  // page. Un focus resté ailleurs (bouton rond, recherche, carte) ne bouge
+  // pas. Dans un effet : la nouvelle vue doit être affichée.
   useEffect(() => {
-    if (shouldFocusView) mainRef.current?.focus()
-  }, [shouldFocusView, mainRef])
+    const before = previousView.current
+    previousView.current = shownView
+    if (before === shownView || before === 'cover' || shownView === 'cover') return
+    const focused = document.activeElement
+    if (!focused || focused === document.body) mainRef.current?.focus()
+  }, [shownView, mainRef])
 
   // Le passeport fermé : la couverture seule, dans la même zone de contenu
   // (le lien d'évitement y mène aussi).
@@ -85,6 +118,11 @@ export function PassportColumn({ mainRef, cover = null }) {
   // est le <main> de la page, et un <main> ne peut pas être dans un <aside>.
   return (
     <section className="passport-column" aria-label="Passeport">
+      {/* La zone annoncée (ELS-107) : toujours présente, pour que le lecteur
+          d'écran dise ce qui s'y écrit. Masquée à l'écran. */}
+      <p className="visually-hidden" aria-live="polite" data-testid="view-announcer">
+        {announced.text}
+      </p>
       <header className="passport-column__header">
         <p className="passport-column__title">Passeport</p>
         <AccountButton user={user} isSignedIn={isSignedIn} isCurrent={view === 'account'} from={from} />
