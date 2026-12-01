@@ -1,5 +1,5 @@
 // Tests de la ligne de station (composant « ligne de station » des
-// maquettes) : titre en cours ou « titre indisponible », lieu seulement
+// maquettes) : titre en cours ou « titre non transmis par la radio », lieu seulement
 // s'il est fourni, bouton de lecture (ELS-25).
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -30,13 +30,13 @@ describe('StationRow', () => {
 
     expect(screen.getByText('Radio Teranga')).toBeInTheDocument()
     expect(screen.getByText("Youssou N'Dour – Birima")).toBeInTheDocument()
-    expect(screen.queryByText('Titre indisponible')).not.toBeInTheDocument()
+    expect(screen.queryByText('Titre non transmis par la radio')).not.toBeInTheDocument()
   })
 
-  it('écrit « Titre indisponible » quand le titre manque, sans rien inventer', () => {
+  it('écrit « Titre non transmis par la radio » quand le titre manque, sans rien inventer', () => {
     renderRow({ id: 2, name: 'Sabar FM', title: null })
 
-    expect(screen.getByText('Titre indisponible')).toBeInTheDocument()
+    expect(screen.getByText('Titre non transmis par la radio')).toBeInTheDocument()
   })
 
   it("n'affiche le lieu que s'il est fourni", () => {

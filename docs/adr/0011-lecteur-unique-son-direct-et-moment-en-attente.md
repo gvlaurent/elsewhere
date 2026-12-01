@@ -1,6 +1,6 @@
 # ADR-0011 : un seul lecteur en contexte React, le son lu en direct sans relais, la radio suivante prise dans la liste d'entrée, et le moment en attente gardé dans sessionStorage
 
-Date : 29 novembre 2026 (ELS-25, ELS-65, ELS-26 ; pause revue avec ELS-76). Statut : accepté.
+Date : 29 novembre 2026 (ELS-25, ELS-65, ELS-26 ; pause revue avec ELS-76). Statut : accepté. Le texte « Titre indisponible » est remplacé par « Titre non transmis par la radio » (ELS-100).
 
 ## Contexte
 

@@ -3,7 +3,7 @@
 // 30 secondes ; il s'arrête à la pause, au changement de radio et quand le
 // lecteur disparaît (ADR-0011). Le son, lui, ne passe jamais par l'API.
 //
-// Jamais de faux titre : un appel en échec donne « titre indisponible »,
+// Jamais de faux titre : un appel en échec donne « titre non transmis par la radio »,
 // jamais l'ancien titre ; une autre radio ne montre jamais le titre de la
 // précédente.
 import { useEffect, useState } from 'react'
@@ -16,8 +16,8 @@ export const NOW_PLAYING_INTERVAL_MS = 30_000
 const CALL_FAILED = { title: null, readAt: null, failed: true }
 
 // Reçoit l'identifiant de la station en cours (ou null) et active : true
-// pendant la lecture. Renvoie { title, readAt } (title null = « titre
-// indisponible » ; failed: true en plus si l'appel a échoué), ou null
+// pendant la lecture. Renvoie { title, readAt } (title null = « titre non
+// transmis par la radio » ; failed: true en plus si l'appel a échoué), ou null
 // tant qu'aucune réponse n'est arrivée pour cette station, ou quand la
 // radio ne joue pas.
 export function useNowPlaying(stationId, active) {

@@ -1,6 +1,6 @@
 // Rôle : l'écran Lecteur (maquettes 06 et 07, ELS-25, ELS-26), à l'adresse
 // /lecteur. Il montre la radio en cours du lecteur commun : station, lieu
-// et heure locale, titre en cours et son âge (ou « Titre indisponible »),
+// et heure locale, titre en cours et son âge (ou « Titre non transmis par la radio »),
 // lecture et pause, radio suivante, garder ce moment. Flux en panne : la
 // cause en mots simples, « Réessayer » et « Radio suivante ». Son bloqué
 // par le navigateur : un bouton pour relancer.

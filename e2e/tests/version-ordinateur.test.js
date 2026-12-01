@@ -123,7 +123,7 @@ test('en grand écran : la carte à gauche, la colonne passeport à droite, de l
     await expect(page).toHaveURL(/\/passeport$/);
     const mini = column.getByRole('region', { name: 'Mini-lecteur' });
     await expect(mini).toContainText('Lagos Jazz Club');
-    await expect(mini).toContainText(/Lagos · \d{1,2} h \d{2}/);
+    await expect(mini).toContainText(/Lagos, \d{1,2} h \d{2}/);
     await expect(mini.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^(Écouter|Mettre en pause) Lagos Jazz Club$/ })).toHaveCount(1);
     // Aucun flux redemandé : c'est le même son qui continue.

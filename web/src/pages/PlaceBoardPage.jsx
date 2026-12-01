@@ -1,6 +1,6 @@
 // Rôle : le tableau du direct d'un lieu (maquette 02, F1), à l'adresse
 // /lieux/:id. Montre chaque radio active du lieu avec son titre en cours,
-// ou « Titre indisponible » : l'API ne donne un titre que s'il a été lu il
+// ou « Titre non transmis par la radio » : l'API ne donne un titre que s'il a été lu il
 // y a moins de 5 minutes, et l'écran n'en invente jamais.
 //
 // Chaque station a son bouton de lecture (ELS-25) : la liste d'entrée est
@@ -100,7 +100,7 @@ function StationList({ place, stations }) {
     <>
       <p className="note">
         <Icon name="clock" />
-        Titres relevés il y a moins de 5 minutes. Sinon : « titre indisponible ».
+        Titres relevés il y a moins de 5 minutes. Sinon : « titre non transmis par la radio ».
       </p>
       {stations.length === 0 ? (
         <p className="note">Aucune radio n'est en direct ici pour l'instant.</p>

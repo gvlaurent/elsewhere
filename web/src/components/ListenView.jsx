@@ -1,44 +1,56 @@
-// Rôle : la vue Écoute de la colonne passeport, sur ordinateur (ELS-97,
-// refonte Atlas), à l'adresse /lieux (« / » garde l'écran d'entrée
-// jusqu'à ELS-101). Elle porte tout le lecteur, que portait avant le
-// bandeau de lecture du bas (ELS-86, ADR-0021) :
+// Rôle : la vue Écoute du passeport (refonte Atlas), en haut de la colonne
+// sur ordinateur, à l'adresse /lieux (« / » garde l'écran d'entrée
+// jusqu'à ELS-101). ELS-97 l'a posée dans la colonne ; ELS-100 lui donne
+// le rendu de la maquette (docs/design/atlas/ecran-principal.html) :
 //
-//   [drapeau] Lagos                ← la ville en grand
-//             Nigeria, 22 h 58     ← le pays et l'heure locale
-//   Cool FM
-//   ♪ Fela Kuti - Zombie           ← titre transmis (jamais de faux titre)
-//   (⏸) (⏭)  En direct
-//   [Garder ce moment]
-//   Tout le passeport
+//   ┌──────────────────────────────────────┐
+//   │ [drapeau] Séoul          [En direct] │ ← la ville en grand, l'état
+//   │ Corée du Sud, 17 h 24                │ ← le pays et l'heure locale
+//   │ Fred Film Radio                      │
+//   │ Titre non transmis par la radio      │ ← jamais de faux titre
+//   │ (⏸) [Radio suivante] [Ailleurs]      │
+//   │ [- - - Tamponner ce moment - - - -]  │
+//   └──────────────────────────────────────┘   ← la page claire s'arrête là
+//   Tout le passeport                          ← sur le fond encre
 //
-// Son nouveau rendu (tampons, « Ailleurs »…) est l'objet d'ELS-100 ; ici,
-// seule la forme en colonne change. Aucune règle n'est recopiée : le
-// titre (NowPlayingTitle), les textes de l'état (STATUS_TEXT), les
-// problèmes du flux (PlayerProblems) et « Garder ce moment »
-// (KeepMomentPanel) sont ceux de l'écran Lecteur du téléphone.
+// Aucune règle n'est recopiée : le titre (NowPlayingTitle), les textes de
+// l'état (STATUS_TEXT), les problèmes du flux (PlayerProblems), le bouton
+// lecture/pause (PlayToggle), l'heure locale (withLocalTime) et l'action
+// « Garder ce moment » (KeepMomentPanel, ici sous le nom « Tamponner ce
+// moment ») sont partagés avec le reste de l'interface.
+//
+// « Ailleurs » (décision de Gabriel, 1er décembre 2026) remplace
+// « Surprends-moi » : une radio tirée au hasard dans le monde entier, sans
+// thème (GET /api/places/random). Le tirage est lu d'avance
+// (useRandomDraw) : au clic, la radio est déjà connue, et player.play()
+// part pendant le clic lui-même (règle Safari, ELS-65).
 //
 // « Garder ce moment » vient de KeepMomentProvider (player/), qui
 // l'appelle une seule fois et le partage par un contexte React : la vue
 // marche ainsi dans n'importe quel conteneur (la colonne de l'ordinateur,
 // le futur tiroir du téléphone, ELS-110).
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { placeEntry } from '../player/entry-list.js'
 import { useSharedKeepMoment } from '../player/keep-moment-context.js'
-import { STATUS_TEXT, isSoundOn, toggleLabel, usePlayer } from '../player/player-context.js'
-import { formatLocalTime } from '../time/local-time.js'
+import { STAMP_WORDING } from '../player/keep-moment-wording.js'
+import { STATUS_TEXT, usePlayer } from '../player/player-context.js'
+import { DRAW_WAIT_TEXT, useRandomDraw } from '../player/use-random-draw.js'
+import { withLocalTime } from '../time/local-time.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
-import { Icon } from './Icon.jsx'
 import { KeepMomentPanel } from './KeepMomentPanel.jsx'
 import { NowPlayingTitle } from './NowPlayingTitle.jsx'
+import { PlayToggle } from './PlayToggle.jsx'
 import { PixelFlag } from './PixelArt.jsx'
 import { SoundBlocked, StreamFailure } from './PlayerProblems.jsx'
 
 // Ne reçoit rien (le lecteur vient de usePlayer, « Garder ce moment » de
-// KeepMomentProvider). Renvoie la vue : le lecteur de la radio en cours, ou une
-// invitation à choisir une ville sur la carte s'il n'y en a pas.
+// KeepMomentProvider). Renvoie la vue : la carte claire du lecteur de la
+// radio en cours, ou une invitation à choisir une ville sur la carte s'il
+// n'y en a pas, puis le lien vers tout le passeport, sur le fond encre.
 export function ListenView() {
   const player = usePlayer()
   const keeping = useSharedKeepMoment()
-  const now = useCurrentMinute()
 
   return (
     <section className="listen-view" aria-label="En écoute">
@@ -46,16 +58,18 @@ export function ListenView() {
           la ville en grand (h2) le montre déjà. Chaque vue a ainsi un seul
           <h1>, comme les autres écrans. */}
       <h1 className="visually-hidden">En écoute</h1>
-      {player.station ? (
-        <NowListening player={player} keeping={keeping} now={now} />
-      ) : (
-        <>
-          <p className="listen-view__empty">Choisis une ville sur la carte pour l’écouter.</p>
-          {/* Page rechargée après l'inscription : plus de radio en cours,
-              mais la confirmation du moment en attente reste visible. */}
-          <KeepMomentPanel keeping={keeping} onKeep={null} />
-        </>
-      )}
+      <div className="listen-view__card">
+        {player.station ? (
+          <NowListening player={player} keeping={keeping} />
+        ) : (
+          <>
+            <p className="listen-view__empty">Choisis une ville sur la carte pour l’écouter.</p>
+            {/* Page rechargée après l'inscription : plus de radio en cours,
+                mais la confirmation du moment en attente reste visible. */}
+            <KeepMomentPanel keeping={keeping} onKeep={null} wording={STAMP_WORDING} />
+          </>
+        )}
+      </div>
       <p className="listen-view__more">
         <Link to="/passeport">Tout le passeport</Link>
       </p>
@@ -63,15 +77,14 @@ export function ListenView() {
   )
 }
 
-// La radio en cours. Reçoit le lecteur (usePlayer), « Garder ce moment »
-// (keeping) et l'heure actuelle, à la minute (now). Renvoie le lecteur en
-// colonne. Composant à part entière, défini hors de ListenView : sinon
-// React le recréerait à chaque affichage, et le bouton pause perdrait le
-// focus du clavier.
-function NowListening({ player, keeping, now }) {
+// La radio en cours. Reçoit le lecteur (usePlayer) et « Garder ce moment »
+// (keeping). Renvoie le contenu de la carte claire. Composant à part
+// entière, défini hors de ListenView : sinon React le recréerait à chaque
+// affichage, et le bouton pause perdrait le focus du clavier.
+function NowListening({ player, keeping }) {
   const { station, entry, status } = player
-  const isOn = isSoundOn(status)
-  const time = station.timezone ? formatLocalTime(station.timezone, now) : null
+  // L'heure locale avance chaque minute.
+  const now = useCurrentMinute()
   return (
     <>
       {/* Les problèmes du flux d'abord : on lit l'alerte avant les
@@ -80,46 +93,120 @@ function NowListening({ player, keeping, now }) {
       {status === 'blocked' && <SoundBlocked player={player} />}
 
       <div className="listen-view__place">
-        <span className="listen-view__flag">
-          <PixelFlag countryCode={station.countryCode} size={48} />
-        </span>
-        <div>
-          <h2 className="listen-view__city">{station.placeName}</h2>
-          <p className="listen-view__country">{time ? `${station.countryName}, ${time}` : station.countryName}</p>
+        <div className="listen-view__where">
+          {/* Le drapeau en pixels reste (ELS-85), sur la ligne de la ville.
+              Décoratif : le pays est écrit juste dessous. « Pays, heure »
+              s'aligne à gauche sous ce bloc, comme sur la maquette. */}
+          <div className="listen-view__city-row">
+            <span className="listen-view__flag">
+              <PixelFlag countryCode={station.countryCode} size={36} />
+            </span>
+            <h2 className="listen-view__city">{station.placeName}</h2>
+          </div>
+          <p className="listen-view__country">{withLocalTime(station.countryName, station.timezone, now)}</p>
         </div>
-      </div>
-      <p className="listen-view__station">{station.name}</p>
-      <NowPlayingTitle nowPlaying={player.nowPlaying} isPlaying={status === 'playing'} />
-
-      <div className="listen-view__controls">
-        {/* Le son ne démarre qu'au clic sur ce bouton (ELS-65). Après une
-            panne ou un son bloqué, il relance le flux. */}
-        <button
-          type="button"
-          className="listen-view__toggle"
-          aria-label={toggleLabel(station.name, isOn)}
-          onClick={isOn ? player.pause : player.resume}
-        >
-          <Icon name={isOn ? 'pause' : 'play'} size={26} />
-        </button>
-        {/* Seulement s'il y a une autre radio dans la liste d'entrée (le
-            lieu, ou le lieu et le thème choisis). */}
-        {player.nextInEntry && (
-          <button type="button" className="listen-view__next" aria-label="Radio suivante" onClick={player.next}>
-            <Icon name="next" size={22} />
-          </button>
-        )}
         {/* L'état écrit en toutes lettres et annoncé : le seul
-            role="status" de l'état du lecteur dans la page. */}
-        <p role="status" className="listen-view__state">
+            role="status" de l'état du lecteur dans la page. En magenta
+            seulement quand la radio joue (« En direct »). */}
+        <p role="status" className={status === 'playing' ? 'listen-view__state listen-view__state--live' : 'listen-view__state'}>
           {STATUS_TEXT[status] ?? ''}
         </p>
       </div>
 
+      <div className="listen-view__now">
+        <p className="listen-view__station">{station.name}</p>
+        <NowPlayingTitle nowPlaying={player.nowPlaying} isPlaying={status === 'playing'} />
+      </div>
+
+      <div className="listen-view__controls">
+        {/* Le son ne démarre qu'au clic sur ce bouton (ELS-65). Après une
+            panne ou un son bloqué, il relance le flux. */}
+        <PlayToggle className="listen-view__toggle" iconSize={22} />
+        {/* Seulement s'il y a une autre radio dans la liste d'entrée (le
+            lieu choisi sur la carte). */}
+        {player.nextInEntry && (
+          <button type="button" className="listen-view__pill" onClick={player.next}>
+            Radio suivante
+          </button>
+        )}
+        <ElsewhereButton player={player} />
+      </div>
+
       <KeepMomentPanel
         keeping={keeping}
+        stationId={station.id}
+        wording={STAMP_WORDING}
         onKeep={() => keeping.keep({ station, entry, title: player.nowPlaying?.title ?? null })}
       />
+    </>
+  )
+}
+
+// Le bouton « Ailleurs » (ELS-100) : une radio au hasard dans le monde
+// entier, qui joue tout de suite. Reçoit le lecteur. Renvoie le bouton,
+// sa raison d'attendre s'il n'est pas prêt, et la zone de message.
+//
+// Pourquoi le tirage est lu d'avance (useRandomDraw) : il demande un appel
+// réseau, et Safari refuse un son lancé après une attente. Au clic, tout
+// est donc synchrone : on joue le tirage déjà reçu (play() pendant le
+// clic), puis on demande le tirage suivant. C'est la technique de
+// « Surprends-moi » (ELS-70, ADR-0019), qu'« Ailleurs » remplace.
+function ElsewhereButton({ player }) {
+  // null : « Ailleurs » tire dans le monde entier, sans thème.
+  const draw = useRandomDraw(null)
+  // Le message annoncé quand le clic n'a rien pu lancer, ou null.
+  const [notice, setNotice] = useState(null)
+  const isReady = draw.status === 'ready'
+
+  // Le clic. Ne reçoit rien, ne renvoie rien.
+  function goElsewhere() {
+    setNotice(null)
+    // Le tirage n'a pas pu être lu : le même bouton, devenu « Réessayer le
+    // tirage », le relit, sans son.
+    if (draw.status === 'error') {
+      draw.renew()
+      return
+    }
+    // aria-disabled n'empêche pas le clic : on l'ignore ici.
+    if (!isReady) return
+    if (!draw.draw) {
+      setNotice('Aucune radio n’est en direct ailleurs pour l’instant.')
+      return
+    }
+    // La liste d'entrée du lieu tiré : « Radio suivante » restera dans ce
+    // lieu. Sans thème : rien n'a été filtré.
+    const entry = placeEntry(draw.draw.place, draw.draw.stations, null)
+    const station = entry.stations.find((candidate) => candidate.id === draw.draw.stationId)
+    // Synchrone, pendant le clic : le son part ici (règle Safari).
+    if (station) player.play(station, entry)
+    draw.renew()
+  }
+
+  return (
+    <>
+      {/* aria-disabled plutôt que disabled : le bouton reste atteignable
+          au clavier, et sa raison d'attendre est lue avec lui. */}
+      <button
+        type="button"
+        className="listen-view__pill"
+        aria-disabled={draw.status === 'loading' ? 'true' : undefined}
+        aria-describedby={isReady ? undefined : 'elsewhere-wait'}
+        onClick={goElsewhere}
+      >
+        {/* Comme « Surprends-moi » : après un échec, le bouton dit ce
+            qu'il fera, relire le tirage. */}
+        {draw.status === 'error' ? 'Réessayer le tirage' : 'Ailleurs'}
+      </button>
+      {!isReady && (
+        <span id="elsewhere-wait" className="listen-view__wait">
+          {DRAW_WAIT_TEXT[draw.status]}
+        </span>
+      )}
+      {/* Toujours présent, pour que le lecteur d'écran annonce le message
+          dès qu'il s'y écrit. */}
+      <p role="status" className="listen-view__notice">
+        {notice}
+      </p>
     </>
   )
 }

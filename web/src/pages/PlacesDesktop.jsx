@@ -48,10 +48,10 @@
 // lieu (ELS-90, ADR-0023), le titre des radios qui donnent leurs titres est
 // demandé une fois (useLiveTitles) et s'écrit dans leur option du menu
 // « Radio », à leur place : aucun nouvel élément à l'écran.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router'
-import { getPlaceBoard, getPlaces, getRandomStation } from '../api/places-api.js'
+import { getPlaceBoard, getPlaces } from '../api/places-api.js'
 import { getThemes } from '../api/themes-api.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
@@ -61,6 +61,8 @@ import { useApiData } from '../hooks/use-api-data.js'
 import { placeEntry } from '../player/entry-list.js'
 import { useLiveTitles } from '../hooks/use-live-titles.js'
 import { usePlayer } from '../player/player-context.js'
+// ELS-100 : le tirage lu d'avance, partagé avec « Ailleurs ».
+import { DRAW_WAIT_TEXT, useRandomDraw } from '../player/use-random-draw.js'
 
 // La clé de chargement du tableau du direct : le lieu et le thème du
 // filtre, réunis en un texte (useApiData compare ses clés comme du texte).
@@ -109,51 +111,10 @@ function playFromBoard(player, board, stationId, themeSlug) {
   if (playable) player.play(playable, entry)
 }
 
-// Lit d'avance un tirage de « Surprends-moi » auprès de l'API, dès
-// l'affichage de la page : ainsi le clic n'a plus rien à attendre avant de
-// lancer le son. Reçoit le slug du thème du filtre, ou null : le tirage
-// reste dans ce thème, et il est relu dès que le thème change (ELS-86).
-// Renvoie { status, draw, renew } :
-// - status : 'loading' (lecture en cours), 'ready' (draw est le tirage
-//   { place, stations, stationId }, ou null si aucune radio n'est en
-//   direct) ou 'error' (le tirage n'a pas pu être lu) ;
-// - renew() : lit un nouveau tirage, à appeler après chaque clic, pour que
-//   le suivant tombe ailleurs.
-function useSurpriseDraw(themeSlug) {
-  // round : le numéro du tirage demandé ; renew l'augmente, ce qui relance
-  // la lecture. request réunit le thème et ce numéro : un nouveau thème ou
-  // un nouveau numéro relance la lecture (dépendance de useEffect).
-  const [round, setRound] = useState(0)
-  const request = `${themeSlug ?? ''}#${round}`
-  const [result, setResult] = useState({ request: null, status: 'loading', draw: null })
-
-  useEffect(() => {
-    // Asynchrone : si un autre tirage est demandé avant la réponse (autre
-    // thème, nouveau clic), ou si la page se ferme, celle-ci est ignorée.
-    let isCurrent = true
-    getRandomStation(themeSlug).then(
-      (draw) => isCurrent && setResult({ request, status: 'ready', draw }),
-      () => isCurrent && setResult({ request, status: 'error', draw: null }),
-    )
-    return () => {
-      isCurrent = false
-    }
-  }, [themeSlug, request])
-
-  const renew = useCallback(() => setRound((current) => current + 1), [])
-  // La réponse porte sur un tirage précédent : on est en chargement.
-  if (result.request !== request) return { status: 'loading', draw: null, renew }
-  return { ...result, renew }
-}
-
-// Ce qui est écrit à côté du bouton « Surprends-moi » quand il n'est pas
-// prêt, par état de la lecture d'avance (lié au bouton par
-// aria-describedby). En erreur, le bouton lui-même devient « Réessayer le
-// tirage » : pas besoin de recharger la page.
-const SURPRISE_WAIT = {
-  loading: 'Préparation du tirage…',
-  error: 'Le tirage n’a pas pu être préparé.',
-}
+// --- ELS-100 : le tirage lu d'avance (useSurpriseDraw) et ses textes
+// d'attente sont partagés avec « Ailleurs » de la vue Écoute : ils vivent
+// désormais dans player/use-random-draw.js (useRandomDraw, DRAW_WAIT_TEXT).
+// --- fin ELS-100
 
 // Reçoit l'état de la liste de tous les lieux, lue par PlacesPage avec
 // useApiData ({ status, places, error, retry }), déjà triée par l'API (par
@@ -215,7 +176,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
     }
   }
   const themePlaces = useApiData(loadThemePlaces, themeSlug)
-  const surpriseDraw = useSurpriseDraw(themeSlug)
+  const surpriseDraw = useRandomDraw(themeSlug)
   const player = usePlayer()
   const stationMenuRef = useRef(null)
 
@@ -467,7 +428,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
               </button>
               {!isSurpriseReady && (
                 <span id="surprise-wait" className="place-picker__wait">
-                  {SURPRISE_WAIT[surpriseDraw.status]}
+                  {DRAW_WAIT_TEXT[surpriseDraw.status]}
                 </span>
               )}
             </div>

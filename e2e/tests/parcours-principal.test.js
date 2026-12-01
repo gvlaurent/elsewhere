@@ -24,8 +24,8 @@ test('un auditeur écoute sans compte, garde un moment, crée son compte, le ret
     await expect(page.getByRole('heading', { level: 1, name: 'Lagos' })).toBeVisible();
     const board = page.getByRole('list', { name: 'Radios en direct à Lagos' });
     await expect(board.getByText('Lagos Groove')).toBeVisible();
-    // Personne n'a encore écouté : jamais de faux titre, « Titre indisponible ».
-    await expect(board.getByRole('listitem').filter({ hasText: 'Lagos Groove' })).toContainText('Titre indisponible');
+    // Personne n'a encore écouté : jamais de faux titre, « Titre non transmis par la radio ».
+    await expect(board.getByRole('listitem').filter({ hasText: 'Lagos Groove' })).toContainText('Titre non transmis par la radio');
   });
 
   await test.step('écouter une station : le mini-lecteur s’affiche', async () => {

@@ -10,11 +10,15 @@ import { useAuth } from '../auth/auth-context.js'
 import { clearPendingMoment, readPendingMoment, savePendingMoment } from './pending-moment.js'
 
 // Ne reçoit rien. Renvoie { status, moment, message, retryable, stored,
-// keep, retry } :
+// keptPlaceId, keep, retry } :
 // - status : 'idle', 'sending', 'kept' (gardé), 'needs-account' (compte
 //   demandé) ou 'error' ;
-// - moment : le moment concerné ({ stationId, stationName, placeName,
-//   themeSlug, seenTitle }) ;
+// - moment : le moment concerné ({ stationId, stationName, placeId,
+//   placeName, themeSlug, seenTitle }) ; placeId n'est jamais envoyé à
+//   l'API (moments-api.js ne prend que stationId, themeSlug, seenTitle) ;
+// - keptPlaceId : l'identifiant du lieu du moment qui vient d'être gardé
+//   (status 'kept'), ou null. Sert à la carte, qui passe cette ville en
+//   pointillé (ELS-98, ELS-100) ;
 // - message, retryable : le message d'erreur, et si « Réessayer » a un sens ;
 // - stored : false si le navigateur a refusé de retenir le moment en attente ;
 // - keep({ station, entry, title }) : à appeler au toucher du bouton ;
@@ -58,12 +62,14 @@ export function useKeepMoment() {
   }, [user, isLoading, send])
 
   // Reçoit la station en cours, la liste d'entrée et le titre affiché à
-  // l'écran au moment du toucher (null si « titre indisponible »).
+  // l'écran au moment du toucher (null si « titre non transmis par la radio »).
   const keep = useCallback(
     ({ station, entry, title }) => {
       const moment = {
         stationId: station.id,
         stationName: station.name,
+        // Le lieu (ELS-100) : null quand on l'ignore (page d'un thème).
+        placeId: station.placeId ?? null,
         placeName: station.placeName ?? null,
         // Le thème d'entrée, posé par la liste d'entrée (entry-list.js) : la
         // page d'un thème, ou le thème choisi dans le filtre de la page
@@ -90,7 +96,8 @@ export function useKeepMoment() {
     send(state.moment)
   }, [state.moment, send])
 
-  return { ...state, keep, retry }
+  const keptPlaceId = state.status === 'kept' ? (state.moment.placeId ?? null) : null
+  return { ...state, keptPlaceId, keep, retry }
 }
 
 // Décide quoi faire d'un envoi refusé. Reçoit le moment et l'erreur (une

@@ -4,39 +4,60 @@
 // player/use-keep-moment.js ; ce composant ne fait qu'afficher. Partagé par
 // l'écran Lecteur du téléphone et la vue Écoute de la colonne passeport de
 // l'ordinateur (ListenView.jsx, ELS-97).
+//
+// Les mots changent selon l'écran (ELS-100) : « Garder ce moment » sur le
+// téléphone, « Tamponner ce moment » puis « Moment tamponné » dans la vue
+// Écoute de la refonte Atlas. L'action, elle, est la même (mêmes appels à
+// l'API, avec ou sans compte) : seul le vocabulaire est passé en paramètre.
 import { Link } from 'react-router'
+import { KEEP_WORDING } from '../player/keep-moment-wording.js'
 import { describeMoment } from '../player/pending-moment.js'
 import { Icon } from './Icon.jsx'
 
-// Reçoit keeping (ce que renvoie useKeepMoment), onKeep, la fonction à
-// appeler au toucher du bouton, ou null quand aucune radio n'est en cours
-// (le bouton est alors absent, mais la confirmation d'un moment en attente
-// reste affichée). Renvoie le bloc.
-export function KeepMomentPanel({ keeping, onKeep }) {
+// Reçoit :
+// - keeping : ce que renvoie useKeepMoment ;
+// - onKeep : la fonction à appeler au toucher du bouton, ou null quand
+//   aucune radio n'est en cours (le bouton est alors absent, mais la
+//   confirmation d'un moment en attente reste affichée) ;
+// - stationId : la radio en cours, pour savoir si le moment gardé est le
+//   sien (le bouton dit alors wording.done) ;
+// - wording : les mots de l'écran (keep-moment-wording.js ; KEEP_WORDING
+//   par défaut).
+// Renvoie le bloc.
+export function KeepMomentPanel({ keeping, onKeep, stationId = null, wording = KEEP_WORDING }) {
   const isSending = keeping.status === 'sending'
+  // Déjà tamponné pour cette radio : le bouton le dit, et un nouveau clic
+  // n'enverrait qu'un doublon. Une autre radio remet le bouton d'origine.
+  const isDone = Boolean(wording.done) && keeping.status === 'kept' && keeping.moment?.stationId === stationId
+  const isUnavailable = isSending || isDone
 
   return (
     <div className="keep-moment">
       {onKeep && (
         <button
           type="button"
-          className="button-primary"
-          aria-disabled={isSending}
+          className="button-primary keep-moment__button"
+          // aria-disabled plutôt que disabled : le bouton reste atteignable
+          // au clavier, et son nom (« Moment tamponné ») reste lu.
+          aria-disabled={isUnavailable}
           onClick={() => {
-            if (!isSending) onKeep()
+            if (!isUnavailable) onKeep()
           }}
         >
-          Garder ce moment
+          {isDone ? wording.done : wording.action}
         </button>
       )}
 
       {/* Zone toujours présente : un lecteur d'écran annonce ce qui y
           apparaît (role="status"), sans déplacer le focus. */}
-      <p role="status" className="keep-moment__status">
-        {statusText(keeping)}
+      {/* Quand le bouton dit déjà « Moment tamponné » (vue Écoute), la
+          confirmation répéterait la même chose à l'écran : elle reste lue
+          par le lecteur d'écran, mais n'est pas dessinée. */}
+      <p role="status" className={isDone ? 'keep-moment__status visually-hidden' : 'keep-moment__status'}>
+        {statusText(keeping, wording)}
       </p>
 
-      {keeping.status === 'needs-account' && <AccountProposal keeping={keeping} />}
+      {keeping.status === 'needs-account' && <AccountProposal keeping={keeping} wording={wording} />}
 
       {keeping.status === 'error' && (
         <div role="alert" className="form-alert">
@@ -52,17 +73,18 @@ export function KeepMomentPanel({ keeping, onKeep }) {
   )
 }
 
-// Le texte de la zone d'état. Reçoit l'état ; renvoie un texte, ou rien.
-function statusText({ status, moment }) {
+// Le texte de la zone d'état. Reçoit l'état et les mots de l'écran ;
+// renvoie un texte, ou rien.
+function statusText({ status, moment }, wording) {
   if (status === 'sending') return 'Enregistrement du moment…'
-  if (status === 'kept') return `Moment gardé : ${describeMoment(moment)}.`
+  if (status === 'kept') return `${wording.kept} : ${describeMoment(moment)}.`
   return ''
 }
 
 // Sans compte (maquette 08) : on propose de créer un compte ou de se
 // connecter ; le moment attend, et sera gardé sans ressaisie. Reçoit
-// keeping.
-function AccountProposal({ keeping }) {
+// keeping et les mots de l'écran (wording).
+function AccountProposal({ keeping, wording }) {
   return (
     <section className="empty-card" aria-labelledby="keep-account-title">
       <Icon name="info" size={24} />
@@ -72,7 +94,7 @@ function AccountProposal({ keeping }) {
       {keeping.stored === false ? (
         <p className="empty-text">
           Votre navigateur empêche de retenir ce moment pendant l’inscription : une fois connecté, revenez au
-          lecteur et touchez de nouveau « Garder ce moment ».
+          lecteur et touchez de nouveau « {wording.action} ».
         </p>
       ) : (
         <p className="empty-text">

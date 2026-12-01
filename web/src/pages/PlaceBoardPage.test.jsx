@@ -1,5 +1,5 @@
 // Tests du tableau du direct d'un lieu (maquette 02) : chaque station avec
-// son titre, ou « titre indisponible » ; chargement, erreur et lieu inconnu.
+// son titre, ou « titre non transmis par la radio » ; chargement, erreur et lieu inconnu.
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -19,7 +19,7 @@ afterEach(() => {
 })
 
 describe('Tableau du direct', () => {
-  it("montre le lieu, son heure locale, et chaque station avec son titre ou « Titre indisponible »", async () => {
+  it("montre le lieu, son heure locale, et chaque station avec son titre ou « Titre non transmis par la radio »", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-11-28T21:58:00Z') })
     stubApi({ 'GET /places/1/stations': { status: 200, body: BOARD } })
     renderApp('/lieux/1')
@@ -29,7 +29,7 @@ describe('Tableau du direct', () => {
     const list = screen.getByRole('list', { name: 'Radios en direct à Dakar' })
     const [teranga, sabar] = within(list).getAllByRole('listitem')
     expect(teranga).toHaveTextContent("Radio TerangaYoussou N'Dour – Birima")
-    expect(sabar).toHaveTextContent('Sabar FMTitre indisponible')
+    expect(sabar).toHaveTextContent('Sabar FMTitre non transmis par la radio')
     // Chaque radio porte le drapeau en pixels de son pays (ELS-78).
     expect([flagOf(teranga), flagOf(sabar)]).toEqual(['SN', 'SN'])
     // L'onglet Lieux reste actif dans un lieu, comme sur la maquette.
@@ -37,12 +37,12 @@ describe('Tableau du direct', () => {
     expect(within(tabs).getByRole('link', { name: 'Lieux' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('montre « Titre indisponible » partout quand aucun titre récent n\'est connu', async () => {
+  it('montre « Titre non transmis par la radio » partout quand aucun titre récent n\'est connu', async () => {
     const stations = BOARD.stations.map((station) => ({ ...station, title: null }))
     stubApi({ 'GET /places/1/stations': { status: 200, body: { place: DAKAR, stations } } })
     renderApp('/lieux/1')
 
-    expect(await screen.findAllByText('Titre indisponible')).toHaveLength(2)
+    expect(await screen.findAllByText('Titre non transmis par la radio')).toHaveLength(2)
     expect(screen.queryByText("Youssou N'Dour – Birima")).not.toBeInTheDocument()
   })
 
@@ -69,7 +69,7 @@ describe('Tableau du direct', () => {
       'Radio Teranga', 'Sabar FM', 'Zik FM', 'Dunya FM',
     ])
     expect(rows[0]).toHaveTextContent("Radio TerangaYoussou N'Dour – Birima")
-    expect(rows[3]).toHaveTextContent('Dunya FMTitre indisponible')
+    expect(rows[3]).toHaveTextContent('Dunya FMTitre non transmis par la radio')
     expect(screen.queryByText(/Trop de demandes/)).not.toBeInTheDocument()
     // Seules les stations « oui » sont demandées, jamais « non » ni « pas encore testée ».
     expect(callsTo(fetchMock, 'GET', '/stations/10/now-playing')).toHaveLength(1)

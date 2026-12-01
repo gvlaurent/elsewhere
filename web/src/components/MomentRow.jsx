@@ -1,10 +1,12 @@
 // Rôle : une ligne de moment (maquette 11, F6), partagée par l'écran d'un
 // pays du passeport et par « Mes moments » : la station, le lieu, l'heure
-// sur place au moment gardé, le titre ou « Titre indisponible », le thème
-// d'entrée s'il existe, et la suppression avec confirmation.
+// sur place au moment gardé, le titre ou « Titre non transmis par la
+// radio », le thème d'entrée s'il existe, et la suppression avec
+// confirmation.
 import { useEffect, useRef, useState } from 'react'
 import { deleteMoment } from '../api/moments-api.js'
 import { useSessionExpired } from '../hooks/use-session-expired.js'
+import { MISSING_TITLE } from '../player/player-context.js'
 import { formatMomentLocalTime } from '../time/moment-time.js'
 import { FormAlert } from './FormAlert.jsx'
 import { Icon } from './Icon.jsx'
@@ -93,7 +95,7 @@ export function MomentRow({ moment, onDeleted }) {
         ) : (
           <p className="moment-row__title moment-row__title--missing">
             <Icon name="info" size={16} />
-            Titre indisponible
+            {MISSING_TITLE}
           </p>
         )}
         {themeName && <p className="moment-row__meta">Thème d’entrée : {themeName}</p>}
