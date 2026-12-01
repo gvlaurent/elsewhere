@@ -1,5 +1,5 @@
-// Rôle : la page des lieux dans la version ordinateur (ELS-80, ADR-0017),
-// affichée par PlacesPage au-delà de 64rem de large. La carte du monde en
+// Rôle : la carte des lieux de la version ordinateur (ELS-80, ADR-0017),
+// à gauche de la coquille Atlas (AtlasShell.jsx, ELS-97). La carte du monde en
 // pixels prend le plus de place possible, avec un point par case qui a des
 // lieux (environ 200 lieux, ELS-70, ADR-0019) ; sous elle, la barre
 // « Lieux en direct » :
@@ -7,11 +7,19 @@
 //   [Thème ▾ Jazz]  [Lieu ▾ Nigeria — Lagos]  [Radio ▾ Cool FM — Fela Kuti - Zombie]
 //                  [▶ Écouter]  [🎲 Surprends-moi]
 //
-// Depuis ELS-86 (ADR-0021), c'est l'écran unique de l'ordinateur : on y
-// choisit un thème, un lieu et une radio, on écoute, et le bandeau de
-// lecture (PlayerBar.jsx) porte tout le lecteur. Il n'y a plus de lien
-// vers le tableau du direct ni vers l'écran Lecteur ; /lieux/:id ramène
-// ici avec ce lieu choisi (desktop-redirects.jsx, state.placeId).
+// On y choisit un thème, un lieu et une radio, et on écoute (ELS-86,
+// ADR-0021) ; depuis ELS-97, le lecteur est dans la vue Écoute de la
+// colonne passeport (ListenView.jsx). Ces trois menus restent jusqu'à
+// ELS-99 (recherche et thèmes sur la carte) : ce sont eux qui permettent
+// de choisir un lieu et une radio au clavier. /lieux/:id ramène ici avec
+// ce lieu choisi (desktop-redirects.jsx, state.placeId).
+//
+// Depuis ELS-97, ce composant est monté une seule fois, dans la coquille,
+// et plus par la route /lieux : il reste affiché sous toutes les vues de
+// la colonne. Il ne lit donc plus le lieu ou le thème demandés
+// (state.placeId, state.themeSlug) seulement à son premier affichage, mais
+// à chaque navigation : une adresse /lieux/:id ou /themes/:slug ouverte
+// pendant qu'il est déjà là doit quand même choisir ce lieu ou ce thème.
 //
 // Le filtre « Thème » (ELS-86) restreint les menus « Lieu » et « Radio »
 // et le tirage de « Surprends-moi » (paramètre ?theme= de l'API) ; la
@@ -42,7 +50,7 @@
 // « Radio », à leur place : aucun nouvel élément à l'écran.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { getPlaceBoard, getPlaces, getRandomStation } from '../api/places-api.js'
 import { getThemes } from '../api/themes-api.js'
 import { Icon } from '../components/Icon.jsx'
@@ -178,6 +186,24 @@ export function PlacesDesktop({ status, places, error, retry }) {
   const [drawnPlace, setDrawnPlace] = useState(null)
   // La dernière liste filtrée déjà comparée au lieu choisi (voir plus bas).
   const [checkedThemeList, setCheckedThemeList] = useState(null)
+  // La dernière navigation déjà lue (location.key change à chaque
+  // navigation, même vers la même adresse).
+  const [readLocationKey, setReadLocationKey] = useState(location.key)
+  const navigate = useNavigate()
+  // Une nouvelle navigation porte un lieu ou un thème demandé (renvoi de
+  // /lieux/:id ou /themes/:slug, desktop-redirects.jsx) : on le prend
+  // comme au premier affichage. Fait pendant l'affichage, une fois par
+  // navigation (le modèle « ajuster l'état quand une donnée change » de
+  // React, comme plus bas).
+  if (location.key !== readLocationKey) {
+    setReadLocationKey(location.key)
+    if (Number.isInteger(location.state?.placeId)) {
+      setPlaceId(location.state.placeId)
+      setStationId(null)
+      setNotice(null)
+    }
+    if (typeof location.state?.themeSlug === 'string') setRequestedTheme(location.state.themeSlug)
+  }
   const themes = useApiData(getThemes)
   // Liste des thèmes lue (ou en erreur) : le thème demandé est choisi s'il
   // existe, sinon le filtre reste « Tous les thèmes ». Une seule fois,
@@ -233,7 +259,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
     // Seule exception : le lieu d'un tirage absent de la liste chargée,
     // que la page a ajouté elle-même au menu (drawnPlace). Un lieu tiré
     // qui est dans la liste est remis à vide comme les autres, même si sa
-    // radio joue encore dans le bandeau (ADR-0021).
+    // radio joue encore dans la vue Écoute (ADR-0021).
     if (isMissing && drawnPlace?.id !== placeId) {
       const name = placeName(placeId)
       setPlaceId(null)
@@ -286,10 +312,21 @@ export function PlacesDesktop({ status, places, error, retry }) {
     [choosePlace, themeList, loadedPlaces, themeName],
   )
 
+  // Après un lancement, la colonne passe à la vue Écoute (/lieux) si elle
+  // montrait une autre vue : on voit la radio qu'on vient de lancer. Appelé
+  // après play(), qui est déjà parti pendant le clic : changer d'adresse ne
+  // touche pas au son.
+  function showListenView() {
+    if (location.pathname !== '/lieux') navigate('/lieux')
+  }
+
   // « Écouter » : lance la radio choisie dans le lecteur commun. Le son
   // démarre ici, pendant le clic, et nulle part ailleurs.
   function listen() {
-    if (boardData && chosenStation) playFromBoard(player, boardData, chosenStation.id, themeSlug)
+    if (boardData && chosenStation) {
+      playFromBoard(player, boardData, chosenStation.id, themeSlug)
+      showListenView()
+    }
   }
 
   // « Surprends-moi » : joue le tirage lu d'avance (un lieu qui a des
@@ -320,14 +357,17 @@ export function PlacesDesktop({ status, places, error, retry }) {
     choosePlace(draw.place.id)
     setStationId(draw.stationId)
     playFromBoard(player, draw, draw.stationId, themeSlug)
+    showListenView()
     surpriseDraw.renew()
   }
 
   return (
     <div className="places-desktop">
-      {/* Le titre de la page, lu par les lecteurs d'écran mais pas dessiné :
-          le menu latéral montre déjà le logo et « Elsewhere » (ADR-0016). */}
-      <h1 className="visually-hidden">Elsewhere</h1>
+      {/* Le nom d'Elsewhere, en haut à gauche de la carte, comme sur la
+          maquette Atlas. Une marque, pas un titre : le seul <h1> de la page
+          est celui de la vue de la colonne passeport, que le lien
+          d'évitement met au focus et que le lecteur d'écran annonce. */}
+      <p className="places-desktop__brand">Elsewhere</p>
       <PlacesMap places={loadedPlaces} selectedId={place?.id ?? null} onChoose={chooseFromMap} />
       <section className="place-picker" aria-labelledby="places-title">
         <h2 id="places-title">Lieux en direct</h2>

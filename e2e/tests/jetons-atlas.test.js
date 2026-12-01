@@ -1,8 +1,10 @@
 // Rôle : les jetons de design de la refonte Atlas (ELS-96) dans un vrai
 // navigateur, sur l'interface construite, en grand écran et sur téléphone.
 // Preuve attendue :
-// - les écrans actuels ne téléchargent aucune police : les jetons sont
-//   posés, mais aucun écran ne les emploie encore ;
+// - sur téléphone, les écrans actuels ne téléchargent aucune police : les
+//   jetons sont posés, mais aucun écran du téléphone ne les emploie encore ;
+//   sur ordinateur, la coquille Atlas (ELS-97) les emploie déjà : les
+//   polices se chargent dès l'arrivée, depuis Elsewhere lui-même ;
 // - dès qu'un texte emploie --police-titre ou --police-texte, les deux
 //   polices se chargent, depuis Elsewhere lui-même (jamais un autre site),
 //   aux graisses du ticket ;
@@ -45,19 +47,28 @@ function watchFontRequests(page) {
 }
 
 for (const screen of [
-  { name: 'ordinateur', use: { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false } },
-  { name: 'téléphone', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  { name: 'ordinateur', usesAtlasFonts: true, use: { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false } },
+  { name: 'téléphone', usesAtlasFonts: false, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
 ]) {
   test.describe(`jetons Atlas, ${screen.name}`, () => {
     test.use(screen.use);
 
-    test('aucune police téléchargée par les écrans actuels, puis les deux polices servies par Elsewhere', async ({ page, baseURL }, testInfo) => {
+    test(screen.usesAtlasFonts
+      ? 'la coquille Atlas emploie les polices, servies par Elsewhere (ELS-97), puis les deux polices de la planche'
+      : 'aucune police téléchargée par les écrans actuels, puis les deux polices servies par Elsewhere', async ({ page, baseURL }, testInfo) => {
       const fontUrls = watchFontRequests(page);
       await page.goto('/');
       await passEntryScreen(page);
       await expect(page).toHaveURL(/\/lieux$/);
       await page.waitForLoadState('networkidle');
-      expect(fontUrls, 'les écrans actuels n’emploient pas encore les polices Atlas').toEqual([]);
+      if (screen.usesAtlasFonts) {
+        // La coquille de l'ordinateur (marque, titre de la colonne, textes)
+        // emploie déjà les jetons de police (ELS-97).
+        expect(fontUrls.length).toBeGreaterThan(0);
+        for (const url of fontUrls) expect(url.startsWith(`${baseURL}/assets/`), url).toBe(true);
+      } else {
+        expect(fontUrls, 'les écrans du téléphone n’emploient pas encore les polices Atlas').toEqual([]);
+      }
 
       // Un texte qui emploie les jetons : le navigateur demande alors les
       // polices. document.fonts.load attend qu'elles soient prêtes.

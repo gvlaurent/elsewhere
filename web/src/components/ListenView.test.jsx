@@ -1,12 +1,18 @@
-// Tests de la version ordinateur où la page Lieux est l'écran unique
-// (ELS-86, ADR-0021) : le bandeau de lecture porte tout le lecteur (titre,
-// commandes, état, « Garder ce moment », problèmes du flux), aucun lien ne
-// mène plus à /lecteur ni à /lieux/:id, et ces deux adresses ramènent à
-// /lieux. Sur téléphone, rien ne change (voir aussi MiniPlayer.test.jsx et
-// PlayerPage.test.jsx, inchangés).
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+// Tests de la vue Écoute de la colonne passeport, sur ordinateur (ELS-97,
+// refonte Atlas). Elle reprend tout ce que portait le bandeau de lecture
+// d'ELS-86 (ADR-0021) : ville, heure locale, radio, titre (jamais de faux
+// titre), commandes, état annoncé, « Garder ce moment » et problèmes du
+// flux. Aucun lien ne mène à /lecteur ni à /lieux/:id, et ces deux
+// adresses ramènent à /lieux, vue Écoute. Sur téléphone, rien ne change
+// (voir aussi MiniPlayer.test.jsx et PlayerPage.test.jsx, inchangés).
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
+import { AuthProvider } from '../auth/AuthProvider.jsx'
+import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
+import { PlayerProvider } from '../player/PlayerProvider.jsx'
+import { ListenView } from './ListenView.jsx'
 import { MEMBER, callsTo, flagOf, renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
 
 const LAGOS = {
@@ -46,7 +52,8 @@ function openDesktop(path, overrides = {}) {
 }
 
 const placeMenu = () => screen.getByRole('combobox', { name: 'Lieu' })
-const bar = () => screen.getByRole('region', { name: 'Bandeau de lecture' })
+// La vue Écoute, dans la colonne passeport.
+const bar = () => screen.getByRole('region', { name: 'En écoute' })
 
 // Choisit Lagos et lance Cool FM avec « Écouter », puis le son arrive.
 async function listenToCoolFm(user) {
@@ -68,7 +75,7 @@ afterEach(() => {
   sessionStorage.clear()
 })
 
-describe('Bandeau de lecture sur ordinateur : tout le lecteur', () => {
+describe('Vue Écoute sur ordinateur : tout le lecteur', () => {
   it('drapeau, nom, lieu et heure locale, titre récent et son âge, commandes et état annoncé', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-11-28T21:58:00Z') })
     stubAudio()
@@ -83,16 +90,18 @@ describe('Bandeau de lecture sur ordinateur : tout le lecteur', () => {
     await listenToCoolFm(user)
 
     expect(flagOf(bar())).toBe('NG')
+    // La ville en grand, puis le pays et l'heure locale, puis la radio.
+    expect(within(bar()).getByRole('heading', { level: 2, name: 'Lagos' })).toBeInTheDocument()
+    expect(within(bar()).getByText('Nigeria, 22 h 58')).toBeInTheDocument()
     expect(within(bar()).getByText('Cool FM')).toBeInTheDocument()
-    expect(within(bar()).getByText('Lagos, Nigeria · 22 h 58 heure locale')).toBeInTheDocument()
     expect(await within(bar()).findByText(ZOMBIE)).toBeInTheDocument()
     expect(within(bar()).getByText('Titre relevé il y a 2 minutes')).toBeInTheDocument()
     expect(within(bar()).getByRole('button', { name: 'Mettre en pause Cool FM' })).toBeInTheDocument()
     // L'état, écrit et annoncé : un seul role="status" le porte.
     const states = within(bar()).getAllByRole('status').filter((zone) => zone.textContent === 'En direct')
     expect(states).toHaveLength(1)
-    // Pas de lien vers l'écran Lecteur : le bandeau est le lecteur.
-    expect(within(bar()).queryAllByRole('link')).toHaveLength(0)
+    // Pas de lien vers l'écran Lecteur : la vue Écoute est le lecteur.
+    expect(linksToPlayerOrBoard()).toEqual([])
   })
 
   it('pause et reprise ; « Radio suivante » reste dans le lieu ; sans titre lisible, « Titre indisponible »', async () => {
@@ -116,7 +125,7 @@ describe('Bandeau de lecture sur ordinateur : tout le lecteur', () => {
     expect(within(bar()).queryByText(ZOMBIE)).not.toBeInTheDocument()
   })
 
-  it('flux en panne : la cause, « Réessayer » et la radio suivante, dans le bandeau', async () => {
+  it('flux en panne : la cause, « Réessayer » et la radio suivante, dans la vue Écoute', async () => {
     const { play } = stubAudio()
     const user = userEvent.setup()
     openDesktop('/lieux')
@@ -128,8 +137,8 @@ describe('Bandeau de lecture sur ordinateur : tout le lecteur', () => {
 
     const alert = await within(bar()).findByRole('alert')
     expect(within(alert).getByText('Cette radio ne répond pas')).toBeInTheDocument()
-    // Pas de « Fermer » sur un problème du flux (ADR-0021) : la bulle s'en
-    // va d'elle-même quand le son revient.
+    // Pas de « Fermer » sur un problème du flux : le message s'en va de
+    // lui-même quand le son revient.
     expect(within(alert).queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
     expect(within(bar()).getByText('Radio en panne')).toBeInTheDocument()
     await user.click(within(alert).getByRole('button', { name: 'Réessayer' }))
@@ -141,7 +150,7 @@ describe('Bandeau de lecture sur ordinateur : tout le lecteur', () => {
     expect(theAudio()).toHaveAttribute('src', 'https://flux.example/beat')
   })
 
-  it('son bloqué par le navigateur : le message et « Relancer le son », dans le bandeau', async () => {
+  it('son bloqué par le navigateur : le message et « Relancer le son », dans la vue Écoute', async () => {
     const blocked = Object.assign(new Error('play() refusé'), { name: 'NotAllowedError' })
     const { play } = stubAudio({ playError: blocked })
     const user = userEvent.setup()
@@ -159,7 +168,7 @@ describe('Bandeau de lecture sur ordinateur : tout le lecteur', () => {
   })
 })
 
-describe('Bandeau de lecture sur ordinateur : « Garder ce moment »', () => {
+describe('Vue Écoute sur ordinateur : « Garder ce moment »', () => {
   it('membre connecté : envoie la radio et le titre vu, puis confirme, sans quitter la page Lieux', async () => {
     stubAudio()
     const fetchMock = openDesktop('/lieux', {
@@ -179,7 +188,7 @@ describe('Bandeau de lecture sur ordinateur : « Garder ce moment »', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
   })
 
-  it('visiteur : le moment attend, et le bandeau invite à créer un compte ou à se connecter', async () => {
+  it('visiteur : le moment attend, et la vue Écoute invite à créer un compte ou à se connecter', async () => {
     stubAudio()
     const user = userEvent.setup()
     openDesktop('/lieux')
@@ -191,16 +200,11 @@ describe('Bandeau de lecture sur ordinateur : « Garder ce moment »', () => {
     expect(within(proposal).getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription')
     expect(within(proposal).getByRole('link', { name: 'J’ai déjà un compte' })).toHaveAttribute('href', '/connexion')
     expect(JSON.parse(sessionStorage.getItem('elsewhere.pendingMoment'))).toMatchObject({ stationId: 21 })
-
-    // La bulle couvre une partie de la page : « Fermer » la retire, rend le
-    // focus à « Garder ce moment », et le moment attend toujours.
-    await user.click(within(proposal).getByRole('button', { name: 'Fermer' }))
-    expect(within(bar()).queryByRole('region', { name: 'Créez un compte pour garder ce moment' })).not.toBeInTheDocument()
-    expect(within(bar()).getByRole('button', { name: 'Garder ce moment' })).toHaveFocus()
-    expect(JSON.parse(sessionStorage.getItem('elsewhere.pendingMoment'))).toMatchObject({ stationId: 21 })
+    // Dans la colonne, l'invitation ne couvre rien : pas de « Fermer ».
+    expect(within(proposal).queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
   })
 
-  it('erreur d’enregistrement : la bulle d’erreur, « Réessayer », puis « Fermer » qui rend le focus', async () => {
+  it('erreur d’enregistrement : le message d’erreur et « Réessayer », dans la vue Écoute', async () => {
     stubAudio()
     const fetchMock = openDesktop('/lieux', {
       'GET /auth/me': { status: 200, body: { user: MEMBER } },
@@ -211,13 +215,9 @@ describe('Bandeau de lecture sur ordinateur : « Garder ce moment »', () => {
 
     await user.click(within(bar()).getByRole('button', { name: 'Garder ce moment' }))
     const alert = await within(bar()).findByText(/Le moment n’a pas pu être gardé : Service indisponible/)
-    const bubble = alert.closest('[role="alert"]')
-    expect(within(bubble).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
-
-    await user.click(within(bubble).getByRole('button', { name: 'Fermer' }))
-    expect(within(bar()).queryByText(/Le moment n’a pas pu être gardé/)).not.toBeInTheDocument()
-    expect(within(bar()).getByRole('button', { name: 'Garder ce moment' })).toHaveFocus()
-    // Fermer n'envoie rien de plus.
+    const message = alert.closest('[role="alert"]')
+    expect(within(message).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(within(message).queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
     expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(1)
   })
 
@@ -236,8 +236,8 @@ describe('Bandeau de lecture sur ordinateur : « Garder ce moment »', () => {
     await user.type(screen.getByLabelText('Mot de passe'), 'un mot de passe solide')
     await user.click(screen.getByRole('button', { name: 'Se connecter' }))
 
-    // La connexion mène au lecteur, qui ramène à la page Lieux.
-    expect(await screen.findByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
+    // La connexion mène au lecteur, qui ramène à /lieux, vue Écoute.
+    expect(await screen.findByRole('region', { name: 'En écoute' })).toBeInTheDocument()
     expect(await within(bar()).findByText('Moment gardé : Cool FM, Lagos.')).toBeInTheDocument()
     expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(1)
   })
@@ -252,7 +252,7 @@ describe('Bandeau de lecture sur ordinateur : « Garder ce moment »', () => {
       'POST /moments': { status: 201, body: { moment: { id: 1, stationId: 9, trackTitle: null } } },
     })
 
-    expect(await within(await screen.findByRole('region', { name: 'Bandeau de lecture' })).findByText(
+    expect(await within(await screen.findByRole('region', { name: 'En écoute' })).findByText(
       'Moment gardé : Joy FM, Accra.',
     )).toBeInTheDocument()
     expect(callsTo(fetchMock, 'POST', '/moments')).toHaveLength(1)
@@ -268,10 +268,10 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
     expect(linksToPlayerOrBoard()).toEqual([])
     expect(screen.queryByRole('link', { name: /Voir tout le direct/ })).not.toBeInTheDocument()
 
-    // Les autres écrans de l'ordinateur ne mènent pas plus au lecteur ni
+    // Les autres vues de l'ordinateur ne mènent pas plus au lecteur ni
     // au tableau d'un lieu. (La page d'un thème n'existe plus sur
     // ordinateur depuis ELS-87 : voir pages/desktop-themes.test.jsx.)
-    await user.click(screen.getByRole('link', { name: 'Passeport' }))
+    await user.click(screen.getByRole('link', { name: 'Tout le passeport' }))
     await screen.findByRole('link', { name: 'Se connecter' })
     expect(linksToPlayerOrBoard()).toEqual([])
   })
@@ -317,6 +317,27 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
     stubApi(API)
     renderApp('/lecteur')
     expect(await screen.findByRole('heading', { name: 'Lecteur' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Bandeau de lecture' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'En écoute' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Vue Écoute : prête pour un autre conteneur (tiroir d’ELS-110)', () => {
+  it('s’affiche hors de la colonne passeport, avec « Garder ce moment » fourni par KeepMomentProvider', async () => {
+    stubApi(API)
+    // Pas de colonne ni d'Outlet : un conteneur quelconque, comme le futur
+    // tiroir du téléphone.
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <PlayerProvider>
+            <KeepMomentProvider>
+              <ListenView />
+            </KeepMomentProvider>
+          </PlayerProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    const listen = await screen.findByRole('region', { name: 'En écoute' })
+    expect(within(listen).getByText('Choisis une ville sur la carte pour l’écouter.')).toBeInTheDocument()
   })
 })

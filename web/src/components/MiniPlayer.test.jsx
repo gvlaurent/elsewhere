@@ -1,7 +1,5 @@
-// Tests du mini-lecteur (ELS-25), qui devient la barre de lecture en bas
-// de l'écran sur ordinateur (ELS-79, ADR-0016). C'est le même composant :
-// sur ordinateur, il montre en plus le lieu de la station et le bouton
-// « Radio suivante » (cachés sur téléphone par le CSS, index.css).
+// Tests du mini-lecteur du téléphone (ELS-25). Sur ordinateur, la colonne
+// passeport a le sien (PassportMiniPlayer, testé dans AtlasShell.test.jsx).
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -25,8 +23,8 @@ function nowPlaying(stationId, title) {
   return { status: 200, body: { stationId, title, readAt: title ? new Date().toISOString() : null } }
 }
 
-describe('Mini-lecteur et barre de lecture', () => {
-  it('montre la station et son lieu, le titre transmis, et passe à la radio suivante du lieu', async () => {
+describe('Mini-lecteur du téléphone', () => {
+  it('montre la station et le titre transmis, mène au lecteur, et suit le passage à la radio suivante', async () => {
     stubAudio()
     stubApi({
       'GET /places/3/stations': { status: 200, body: DAKAR_BOARD },
@@ -39,33 +37,26 @@ describe('Mini-lecteur et barre de lecture', () => {
     await user.click(await screen.findByRole('button', { name: 'Écouter Radio Teranga' }))
     fireEvent(theAudio(), new Event('playing'))
     const bar = screen.getByRole('region', { name: 'Mini-lecteur' })
-    expect(within(bar).getByText('Dakar, Sénégal')).toBeInTheDocument()
+    expect(within(bar).getByText('Radio Teranga')).toBeInTheDocument()
     expect(await within(bar).findByText("Youssou N'Dour – Birima")).toBeInTheDocument()
     // Un seul lien, vers le lecteur : la ligne de la station entière.
     expect(within(bar).getAllByRole('link')).toHaveLength(1)
     expect(within(bar).getByRole('link')).toHaveAttribute('href', '/lecteur')
 
-    await user.click(within(bar).getByRole('button', { name: 'Radio suivante' }))
+    // Pas de « Radio suivante » dans le mini-lecteur : elle est sur l'écran
+    // Lecteur. On passe à la radio suivante depuis lui.
+    expect(within(bar).queryByRole('button', { name: 'Radio suivante' })).not.toBeInTheDocument()
+    await user.click(within(bar).getByRole('link'))
+    await user.click(await screen.findByRole('button', { name: 'Radio suivante' }))
     expect(theAudio()).toHaveAttribute('src', 'https://sabar.example/live')
-    expect(await within(bar).findByText('Sabar FM')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: /Dakar/ }))
+    // De retour sur le tableau du lieu, le mini-lecteur montre Sabar FM.
+    const newBar = await screen.findByRole('region', { name: 'Mini-lecteur' })
+    expect(await within(newBar).findByText('Sabar FM')).toBeInTheDocument()
     // Sabar FM ne transmet pas de titre : jamais l'ancien, jamais un faux.
     fireEvent(theAudio(), new Event('playing'))
-    expect(await within(bar).findByText('Titre indisponible')).toBeInTheDocument()
-    expect(within(bar).queryByText("Youssou N'Dour – Birima")).not.toBeInTheDocument()
-  })
-
-  it('sans autre radio dans la liste d’entrée, pas de bouton « Radio suivante »', async () => {
-    stubAudio()
-    stubApi({
-      'GET /places/4/stations': { status: 200, body: SOLO_BOARD },
-      'GET /stations/9/now-playing': nowPlaying(9, null),
-    })
-    const user = userEvent.setup()
-    renderApp('/lieux/4')
-
-    await user.click(await screen.findByRole('button', { name: 'Écouter Joy FM' }))
-    const bar = screen.getByRole('region', { name: 'Mini-lecteur' })
-    expect(within(bar).queryByRole('button', { name: 'Radio suivante' })).not.toBeInTheDocument()
+    expect(await within(newBar).findByText('Titre indisponible')).toBeInTheDocument()
+    expect(within(newBar).queryByText("Youssou N'Dour – Birima")).not.toBeInTheDocument()
   })
 
   it('se place après le contenu dans l’ordre de lecture', async () => {

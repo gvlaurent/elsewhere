@@ -2,7 +2,7 @@
 // l'application à une adresse donnée, avec une fausse API : les tests
 // vérifient ce que voit et fait le membre, sans lancer de serveur.
 import { render } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { BrowserRouter, MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import App from './App.jsx'
 import { AuthProvider } from './auth/AuthProvider.jsx'
@@ -62,6 +62,21 @@ export function renderApp(path = '/') {
         <App />
       </AuthProvider>
     </MemoryRouter>,
+  )
+}
+
+// Comme renderApp, mais avec le vrai historique du navigateur (celui de
+// jsdom) : le test peut appuyer sur « retour » (window.history.back()) et
+// lire window.location, comme une personne avec son navigateur (ELS-97).
+// Reçoit l'adresse de départ ; l'historique repart d'elle.
+export function renderAppInBrowser(path = '/') {
+  window.history.replaceState(null, '', path)
+  return render(
+    <BrowserRouter>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </BrowserRouter>,
   )
 }
 

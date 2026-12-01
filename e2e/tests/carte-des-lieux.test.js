@@ -8,7 +8,8 @@
 //   au survol et sur le lieu choisi (ELS-70, ELS-83, ADR-0019) ;
 // - un clic sur le point de Lagos choisit Lagos dans le menu « Lieu » ;
 // - choisir une radio ne lance aucun son, « Écouter » la lance et fait
-//   apparaître le bandeau de lecture ;
+//   apparaître le lecteur dans la vue Écoute de la colonne passeport
+//   (ELS-97) ;
 // - « Surprends-moi » lance une radio ;
 // - plus aucun lien vers le tableau du direct (ELS-86, ADR-0021) :
 //   « Écouter » et « Surprends-moi » sont seuls, au centre de leur ligne.
@@ -36,7 +37,8 @@ function playedSources(page) {
 test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les menus, « Écouter » et « Surprends-moi »', async ({ page }) => {
   const placeMenu = page.getByRole('combobox', { name: 'Lieu' });
   const radioMenu = page.getByRole('combobox', { name: 'Radio' });
-  const bar = page.getByRole('region', { name: 'Bandeau de lecture' });
+  // Le lecteur : la vue Écoute de la colonne passeport (ELS-97).
+  const bar = page.getByRole('region', { name: 'En écoute' });
 
   // Ce test ne lit aucun titre : on coupe la demande du titre en cours.
   // Sinon l'API relèverait en base le titre de la radio jouée (et
@@ -54,12 +56,18 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     await passEntryScreen(page);
   });
 
-  await test.step('la carte prend toute la largeur du contenu, la page ne défile pas', async () => {
+  await test.step('la carte prend toute la largeur de sa zone, à gauche de la colonne passeport, la page ne défile pas', async () => {
     const map = await boxOf(page.locator('.places-map'));
     const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
-    expect(map.width).toBeGreaterThan(900);
-    // Sa largeur est celle de la barre de choix, posée dessous.
-    expect(Math.abs(map.width - picker.width)).toBeLessThanOrEqual(1);
+    // 1280 px moins la colonne passeport (ELS-97) et les marges.
+    expect(map.width).toBeGreaterThan(800);
+    // Sa largeur est celle de la barre de choix, posée dessous. On mesure
+    // après la fin du zoom d'arrivée, qui laisse des fractions de pixel.
+    await expect.poll(async () => {
+      const mapBox = await boxOf(page.locator('.places-map'));
+      const pickerBox = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
+      return Math.abs(mapBox.width - pickerBox.width);
+    }).toBeLessThanOrEqual(1);
     expect(picker.y).toBeGreaterThanOrEqual(map.y + map.height);
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -106,7 +114,7 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
   });
 
-  await test.step('choisir une radio ne lance aucun son ; « Écouter » la lance et fait apparaître la barre de lecture', async () => {
+  await test.step('choisir une radio ne lance aucun son ; « Écouter » la lance dans la vue Écoute', async () => {
     // Le texte de l'option dépend du titre en cours (montré seulement s'il
     // est récent) : on choisit la radio par sa valeur.
     const jazz = radioMenu.locator('option', { hasText: 'Lagos Jazz Club' });
@@ -115,14 +123,14 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     await radioMenu.press('ArrowUp');
     await radioMenu.selectOption(await jazz.getAttribute('value'));
     expect(await playedSources(page)).toEqual([]);
-    await expect(bar).toHaveCount(0);
+    await expect(bar).toContainText('Choisis une ville sur la carte pour l’écouter.');
 
     await page.getByRole('button', { name: 'Écouter' }).click();
     await expect(bar).toContainText('Lagos Jazz Club');
     expect((await playedSources(page)).at(-1)).toBe('https://flux.e2e.invalid/lagos-jazz-club');
     // La radio suivante reste dans le lieu, comme depuis le tableau du direct.
     await expect(bar.getByRole('button', { name: 'Radio suivante' })).toBeVisible();
-    // Avec la barre de lecture, la page ne défile toujours pas.
+    // Avec le lecteur, la page ne défile toujours pas.
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(0);
   });
@@ -134,7 +142,7 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
     await expect(surprise).not.toHaveAttribute('aria-disabled', 'true');
     await surprise.click();
     await expect.poll(async () => (await playedSources(page)).length).toBe(before + 1);
-    // Les deux menus montrent ce qui a été tiré, et la barre le joue.
+    // Les deux menus montrent ce qui a été tiré, et la vue Écoute le joue.
     await expect(placeMenu.locator('option:checked')).not.toHaveText('Choisir un lieu');
     // Le menu « Radio » lit le tableau du lieu tiré : il montre un court
     // instant « Chargement des radios… » (valeur vide). On attend la radio

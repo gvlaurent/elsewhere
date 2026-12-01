@@ -1,7 +1,7 @@
 // Tests de « Garder ce moment » (ELS-26, F5) sur l'application entière,
 // avec une fausse API et un faux son. Preuve du ticket : le parcours sans
 // compte → inscription → moment conservé, sans rien ressaisir.
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { cleanup, render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -210,52 +210,29 @@ describe('Garder ce moment', () => {
 })
 
 // Affiche le bloc seul, avec un état simulé de useKeepMoment. Reçoit
-// keeping (le statut et ce qui l'accompagne) et canDismiss ; renvoie la
-// fonction dismiss simulée, pour vérifier qu'elle est appelée.
-function renderPanel(keeping, canDismiss) {
-  const dismiss = vi.fn()
+// keeping (le statut et ce qui l'accompagne).
+function renderPanel(keeping) {
   render(
     <MemoryRouter>
-      <KeepMomentPanel keeping={{ ...keeping, dismiss, retry: vi.fn() }} onKeep={() => {}} canDismiss={canDismiss} />
+      <KeepMomentPanel keeping={{ ...keeping, retry: vi.fn() }} onKeep={() => {}} />
     </MemoryRouter>,
   )
-  return dismiss
 }
 
 const WAITING = { stationId: 9, stationName: 'Joy FM', placeName: 'Accra', themeSlug: null, seenTitle: null }
 
-describe('Garder ce moment : « Fermer » (canDismiss, bandeau de l’ordinateur, ELS-86)', () => {
-  it('sans canDismiss (écran Lecteur du téléphone), ni l’invitation ni l’erreur n’ont « Fermer »', () => {
-    renderPanel({ status: 'needs-account', moment: WAITING, stored: true }, false)
+// Depuis ELS-97, le bloc n'est plus jamais une bulle qui couvre la page
+// (l'ancien bandeau de l'ordinateur a disparu) : jamais de « Fermer ».
+describe('Garder ce moment : pas de « Fermer »', () => {
+  it('ni l’invitation ni l’erreur n’ont « Fermer » ; l’erreur garde « Réessayer »', () => {
+    renderPanel({ status: 'needs-account', moment: WAITING, stored: true })
     expect(screen.getByRole('region', { name: 'Créez un compte pour garder ce moment' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
-  })
+    cleanup()
 
-  it('avec canDismiss, « Fermer » de l’invitation appelle dismiss et rend le focus au bouton', async () => {
-    const user = userEvent.setup()
-    const dismiss = renderPanel({ status: 'needs-account', moment: WAITING, stored: true }, true)
-
-    await user.click(within(screen.getByRole('region', { name: 'Créez un compte pour garder ce moment' })).getByRole('button', { name: 'Fermer' }))
-
-    expect(dismiss).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Garder ce moment' })).toHaveFocus()
-  })
-
-  it('avec canDismiss, l’erreur a « Réessayer » et « Fermer » ; sans, seulement « Réessayer »', async () => {
-    const user = userEvent.setup()
-    const error = { status: 'error', moment: WAITING, message: 'Service indisponible', retryable: true }
-    const dismiss = renderPanel(error, true)
+    renderPanel({ status: 'error', moment: WAITING, message: 'Service indisponible', retryable: true })
     const alert = screen.getByRole('alert')
     expect(within(alert).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
-
-    await user.click(within(alert).getByRole('button', { name: 'Fermer' }))
-    expect(dismiss).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Garder ce moment' })).toHaveFocus()
-  })
-
-  it('sans canDismiss, l’erreur n’a pas « Fermer »', () => {
-    renderPanel({ status: 'error', moment: WAITING, message: 'Service indisponible', retryable: true }, false)
-    expect(within(screen.getByRole('alert')).queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
+    expect(within(alert).queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
   })
 })
-

@@ -12,10 +12,11 @@
 // nouvelle demande à l'API (comparaison dans places/match-place.js). Rien
 // n'est trié ici : la page garde l'ordre de l'API.
 //
-// Sur ordinateur (64rem de large et plus, ELS-80, ADR-0017), la page prend
-// une autre forme, dans PlacesDesktop.jsx : la carte du monde avec un point
-// par case qui a des lieux, et des menus « Lieu » et « Radio » à la place
-// de la liste. La recherche n'y est pas : elle ne vise que le téléphone.
+// Sur ordinateur (64rem de large et plus), depuis la refonte Atlas
+// (ELS-97), la carte (PlacesDesktop.jsx) est dans la coquille
+// (AtlasShell.jsx) et reste visible sous toutes les vues : l'adresse
+// /lieux n'ouvre plus que la vue Écoute de la colonne passeport
+// (ListenView.jsx). La recherche de cet écran ne vise que le téléphone.
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
@@ -27,18 +28,22 @@ import { useDesktop } from '../hooks/use-desktop.js'
 import { filterPlaces } from '../places/match-place.js'
 import { placeSummary } from '../time/place-summary.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'
-import { PlacesDesktop } from './PlacesDesktop.jsx'
+import { ListenView } from '../components/ListenView.jsx'
 
-// Ne reçoit rien. Sur ordinateur, renvoie la page de PlacesDesktop.jsx,
-// avec la même liste des lieux. Sinon, renvoie l'en-tête (logo en onde et
-// carte du monde en pixels, décoratifs, ELS-78), puis la liste des lieux,
-// ou l'état du chargement ou de l'erreur.
+// Ne reçoit rien. Sur ordinateur, renvoie la vue Écoute de la colonne
+// passeport (la carte est déjà dans la coquille, qui lit elle-même la
+// liste des lieux). Sur téléphone, renvoie l'écran des lieux.
+// La largeur est suivie : agrandir la fenêtre passe d'une forme à l'autre.
 export function PlacesPage() {
-  const { status, data: places, error, retry } = useApiData(getPlaces)
-  // La largeur est suivie : agrandir la fenêtre passe d'une forme à l'autre.
-  const isDesktop = useDesktop()
+  return useDesktop() ? <ListenView /> : <PhonePlacesPage />
+}
 
-  if (isDesktop) return <PlacesDesktop status={status} places={places} error={error} retry={retry} />
+// L'écran des lieux du téléphone. Ne reçoit rien ; renvoie l'en-tête (logo
+// en onde et carte du monde en pixels, décoratifs, ELS-78), puis la liste
+// des lieux, ou l'état du chargement ou de l'erreur. La liste n'est lue
+// qu'ici : sur ordinateur, la coquille la lit déjà.
+function PhonePlacesPage() {
+  const { status, data: places, error, retry } = useApiData(getPlaces)
 
   return (
     <div className="places-layout">

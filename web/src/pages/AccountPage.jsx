@@ -2,8 +2,8 @@
 // réduite à ce que l'API sait déjà faire : l'e-mail, la date du
 // consentement (C2) et la déconnexion (C1). Export, modification et
 // suppression viendront avec leurs tickets (F7).
-// Sur ordinateur (ELS-79), l'écran garde une colonne centrée d'environ
-// 480 px (page-narrow, index.css) : les champs ne s'étirent pas.
+// Sur ordinateur, l'écran s'affiche dans la colonne passeport (ELS-97),
+// assez étroite pour que les champs ne s'étirent pas.
 import { useState } from 'react'
 import { Navigate } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
@@ -25,11 +25,7 @@ export function AccountPage() {
   // connecté serait renvoyé vers la connexion pendant une fraction de seconde.
   if (isLoading) return <p role="status">Chargement…</p>
   if (loadError) {
-    return (
-      <div className="page-narrow">
-        <SessionLoadError title="Mon compte" />
-      </div>
-    )
+    return <SessionLoadError title="Mon compte" />
   }
   if (!user) return <Navigate to="/connexion" replace />
 
@@ -49,7 +45,7 @@ export function AccountPage() {
   }
 
   return (
-    <div className="page-narrow">
+    <>
       <header className="screen-header">
         <h1>Mon compte</h1>
         <p className="lead">{user.email}</p>
@@ -71,6 +67,6 @@ export function AccountPage() {
           Se déconnecter
         </button>
       </section>
-    </div>
+    </>
   )
 }

@@ -6,9 +6,10 @@
 // par le navigateur : un bouton pour relancer.
 //
 // Sur ordinateur, cet écran n'existe plus (ELS-86, ADR-0021) : /lecteur
-// ramène à /lieux, et le bandeau de lecture (PlayerBar.jsx) porte tout ce
-// qu'il montre, avec les mêmes composants (titre, problèmes, lieu et
-// heure, « Garder ce moment »). Il reste l'écran du téléphone.
+// ramène à /lieux, et la vue Écoute de la colonne passeport
+// (ListenView.jsx, ELS-97) porte tout ce qu'il montre, avec les mêmes
+// composants (titre, problèmes, « Garder ce moment »). Il reste l'écran du
+// téléphone.
 //
 // Hors périmètre : « Signaler » (C8), « Chercher ce titre » (F12) et le
 // guide du lieu (ELS-27).

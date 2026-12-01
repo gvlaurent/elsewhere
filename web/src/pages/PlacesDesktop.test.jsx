@@ -10,7 +10,6 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MiniPlayer } from '../components/MiniPlayer.jsx'
 import { PlayerProvider } from '../player/PlayerProvider.jsx'
 import { callsTo, renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
 import { PlacesDesktop } from './PlacesDesktop.jsx'
@@ -77,6 +76,8 @@ async function openDesktopPlaces(overrides = {}) {
 }
 
 const themeMenu = () => screen.getByRole('combobox', { name: 'Thème' })
+// La vue Écoute de la colonne passeport (ELS-97), qui porte le lecteur.
+const listenView = () => screen.getByRole('region', { name: 'En écoute' })
 const placeMenu = () => screen.getByRole('combobox', { name: 'Lieu' })
 const radioMenu = () => screen.getByRole('combobox', { name: 'Radio' })
 // Les animations de point affichées sur la carte (ondes autour du point
@@ -105,8 +106,10 @@ describe('Page des lieux sur ordinateur : la carte et ses points', () => {
     // La liste en cartes du téléphone n'est pas là.
     expect(screen.queryByRole('link', { name: /Dakar, Sénégal/ })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeInTheDocument()
-    // Le titre de la page reste « Elsewhere » pour un lecteur d'écran.
-    expect(screen.getByRole('heading', { level: 1, name: 'Elsewhere' })).toBeInTheDocument()
+    // « Elsewhere » est une marque, pas un titre : le seul <h1> de la page
+    // est celui de la vue de la colonne passeport (ELS-97).
+    expect(screen.getByText('Elsewhere')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Elsewhere' })).not.toBeInTheDocument()
   })
 
   it('les points sortent de l’ordre de tabulation : au clavier, le menu « Lieu » offre le même choix', async () => {
@@ -326,27 +329,25 @@ describe('Page des lieux sur ordinateur : les menus « Lieu » et « Radio »', 
     await user.selectOptions(radioMenu(), 'Beat FM')
     fireEvent.keyDown(radioMenu(), { key: 'ArrowUp' })
     expect(play).not.toHaveBeenCalled()
-    expect(screen.queryByRole('region', { name: 'Bandeau de lecture' })).not.toBeInTheDocument()
+    expect(within(listenView()).queryByText('Beat FM')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Écouter' }))
 
     expect(play).toHaveBeenCalledTimes(1)
     expect(theAudio()).toHaveAttribute('src', 'https://flux.example/beat')
-    // Le bandeau de lecture, avec la radio suivante du lieu (Cool FM).
-    const bar = screen.getByRole('region', { name: 'Bandeau de lecture' })
-    expect(bar).toHaveTextContent('Beat FM')
-    expect(within(bar).getByRole('button', { name: 'Radio suivante' })).toBeInTheDocument()
+    // La vue Écoute de la colonne, avec la radio suivante du lieu (Cool FM).
+    expect(listenView()).toHaveTextContent('Beat FM')
+    expect(within(listenView()).getByRole('button', { name: 'Radio suivante' })).toBeInTheDocument()
   })
 })
 
-// Affiche la page des lieux d'ordinateur seule, avec le lecteur commun et
-// sa barre de lecture. Reçoit les lieux.
+// Affiche la carte des lieux d'ordinateur seule, avec le lecteur commun.
+// Reçoit les lieux.
 function renderPlacesDesktop(places) {
   render(
     <MemoryRouter initialEntries={['/lieux']}>
       <PlayerProvider>
         <PlacesDesktop status="success" places={places} error={null} retry={() => {}} />
-        <MiniPlayer />
       </PlayerProvider>
     </MemoryRouter>,
   )
@@ -388,10 +389,8 @@ describe('Page des lieux sur ordinateur : « Surprends-moi »', () => {
     expect(theAudio()).toHaveAttribute('src', 'https://flux.example/beat')
 
     expect(placeMenu()).toHaveDisplayValue('Nigeria — Lagos')
-    const bar = await screen.findByRole('region', { name: 'Mini-lecteur' })
-    expect(bar).toHaveTextContent('Beat FM')
-    // « Radio suivante » reste dans le lieu tiré.
-    expect(within(bar).getByRole('button', { name: 'Radio suivante' })).toBeInTheDocument()
+    // (La vue Écoute qui montre Beat FM et « Radio suivante » est testée
+    // avec toute l'application, dans ListenView.test.jsx.)
     await within(radioMenu()).findByRole('option', { name: 'Beat FM' })
     expect(radioMenu()).toHaveDisplayValue('Beat FM')
   })

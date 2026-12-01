@@ -1,17 +1,16 @@
-// Rôle : la version ordinateur d'Elsewhere (ELS-79, ADR-0016) dans un vrai
-// navigateur en grand écran (1280 × 800, souris et clavier). Au-delà de
-// 1024 px de large, la même barre d'onglets devient un menu à gauche, le
-// contenu passe en deux colonnes, et le mini-lecteur devient une barre de
-// lecture fixe en bas, sur toute la largeur. Depuis ELS-86 (ADR-0021), la
-// page Lieux est l'écran unique : la barre devient le bandeau de lecture,
-// qui porte tout le lecteur, et l'écran Lecteur n'existe plus sur
-// ordinateur (/lecteur ramène à /lieux).
-// Preuve attendue : le menu latéral est visible et seul (pas de barre
-// d'onglets en bas), le bandeau apparaît pendant l'écoute et ne cache
-// jamais le contenu, et le parcours lieu → station → lecture → pause
-// → radio suivante marche avec lui, au clavier compris. En dessous de
-// 1024 px (fenêtre étroite, ou zoom du navigateur à 200 %), l'interface
-// redevient celle du téléphone, sans rien couper.
+// Rôle : la version ordinateur d'Elsewhere dans un vrai navigateur en grand
+// écran (1280 × 800, souris et clavier), depuis la refonte Atlas (ELS-97) :
+// la carte à gauche, sur toute la hauteur, et la colonne passeport à
+// droite, entre 320 et 420 px de large, avec ses cinq vues (Écoute,
+// Passeport, Mes moments, Compte, Connexion) et son mini-lecteur. Il n'y a
+// plus ni menu à gauche ni bandeau de lecture en bas (ELS-79, ELS-86).
+// Preuve attendue : la mise en page tient dans l'écran sans défiler ; le
+// parcours lieu → radio → lecture → pause → radio suivante marche dans la
+// vue Écoute, au clavier compris ; changer de vue change l'adresse sans
+// couper le son ni relancer le flux ; le bouton retour du navigateur
+// revient à la vue précédente. En dessous de 1024 px (fenêtre étroite, ou
+// zoom du navigateur à 200 %), l'interface redevient celle du téléphone,
+// sans rien couper.
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
 
 const WIDE = { width: 1280, height: 800 };
@@ -27,103 +26,123 @@ async function boxOf(locator) {
   return box;
 }
 
-test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, de l’accueil à la pause', async ({ page }) => {
-  const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-  const bar = page.getByRole('region', { name: 'Bandeau de lecture' });
+// Les adresses de flux demandées par le lecteur (son simulé, fixtures.js).
+function playedSources(page) {
+  return page.evaluate(() => window.__e2eAudio.sources);
+}
 
-  await test.step('l’accueil : une seule navigation, en menu latéral, avec le logo et le nom', async () => {
+test('en grand écran : la carte à gauche, la colonne passeport à droite, de l’accueil à la pause', async ({ page }) => {
+  const column = page.getByRole('region', { name: 'Passeport' });
+  const listen = column.getByRole('region', { name: 'En écoute' });
+
+  await test.step('l’accueil, puis la carte et la colonne : ni menu à gauche, ni bandeau en bas', async () => {
     await page.goto('/');
     // À la souris, la consigne de l'écran d'entrée dit « Cliquez », et
     // non « Touchez » : elle nomme aussi le bouton.
     await expect(page.getByRole('button', { name: 'Cliquez sur l’antenne pour commencer' })).toBeVisible();
     await passEntryScreen(page);
-    // Un seul jeu de liens dans la page : la barre d'onglets a changé de
-    // forme, elle n'a pas été doublée.
-    await expect(page.getByRole('navigation')).toHaveCount(1);
-    // Pas d'onglet Thèmes sur ordinateur (ELS-87) : le filtre « Thème » de
-    // la page Lieux le remplace.
-    await expect(nav.getByRole('link')).toHaveText(['Lieux', 'Passeport', 'Compte']);
-    await expect(nav.getByRole('link', { name: 'Lieux' })).toHaveAttribute('aria-current', 'page');
-    await expect(nav.getByText('Elsewhere')).toBeVisible();
-
-    // Collé à gauche, sur toute la hauteur : un menu latéral, et non une
-    // barre d'onglets en bas de l'écran.
-    const menu = await boxOf(nav);
-    expect(menu.x).toBe(0);
-    expect(menu.y).toBe(0);
-    expect(menu.width).toBeLessThan(320);
-    expect(menu.height).toBe(WIDE.height);
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Bandeau de lecture' })).toHaveCount(0);
+    // « Elsewhere » est une marque au-dessus de la carte, pas un titre : le
+    // seul <h1> est celui de la vue de la colonne.
+    await expect(page.getByRole('region', { name: 'Carte des lieux' }).getByText('Elsewhere', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(['En écoute']);
+    await expect(listen).toContainText('Choisis une ville sur la carte pour l’écouter.');
   });
 
-  await test.step('les lieux : « Elsewhere » n’est dessiné qu’une fois, dans le menu, mais reste le titre de la page', async () => {
-    // Le <h1> existe toujours pour un lecteur d'écran, masqué visuellement
-    // (une boîte d'un pixel) : le menu montre déjà le logo et le nom.
-    const title = page.getByRole('heading', { level: 1, name: 'Elsewhere' });
-    await expect(title).toHaveCount(1);
-    expect((await boxOf(title)).width).toBeLessThanOrEqual(1);
-    await expect(page.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeVisible();
+  await test.step('la colonne : à droite, sur toute la hauteur, entre 320 et 420 px ; la carte à sa gauche', async () => {
+    // La coquille arrive avec la fin du zoom de l'écran d'entrée : on
+    // attend qu'elle soit à sa taille finale avant de mesurer.
+    await expect.poll(async () => {
+      const { x, width } = await boxOf(column);
+      return Math.round(x + width);
+    }).toBe(WIDE.width);
+    // Arrondi au pixel : la fin du zoom laisse des fractions de pixel.
+    await expect.poll(async () => {
+      const { y, height } = await boxOf(column);
+      return [Math.round(y), Math.round(height)];
+    }).toEqual([0, WIDE.height]);
+    const box = await boxOf(column);
+    expect(box.width).toBeGreaterThanOrEqual(320);
+    expect(box.width).toBeLessThanOrEqual(420);
+    const map = await boxOf(page.getByRole('region', { name: 'Carte des lieux' }));
+    expect(Math.round(map.x)).toBe(0);
+    expect(Math.round(map.x + map.width)).toBeLessThanOrEqual(Math.round(box.x));
+    // L'en-tête : « Passeport » et le bouton rond vers la connexion.
+    await expect(column.getByText('Passeport', { exact: true }).first()).toBeVisible();
+    await expect(column.getByRole('link', { name: 'Me connecter' })).toHaveAttribute('href', '/connexion');
   });
 
-  await test.step('les lieux : la carte du monde en grand, la barre « Lieux en direct » dessous (ELS-80)', async () => {
+  await test.step('les lieux : la carte du monde en grand, la barre « Lieux en direct » dessous', async () => {
     const map = await boxOf(page.locator('.places-map'));
     const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
     expect(picker.y).toBeGreaterThanOrEqual(map.y + map.height);
-    // La carte est grande : plus large que tout l'écran d'un téléphone.
     expect(map.width).toBeGreaterThan(430);
+    const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  await test.step('écouter depuis la page Lieux : le bandeau de lecture s’affiche en bas, sur toute la largeur', async () => {
-    // Sur ordinateur, tout se fait ici (ELS-86) : le point du lieu, la
-    // radio dans le menu, puis « Écouter ».
+  await test.step('écouter : la vue Écoute de la colonne porte tout le lecteur', async () => {
     await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
     const radioMenu = page.getByRole('combobox', { name: 'Radio' });
     // Le texte de l'option dépend du titre en cours : on choisit par valeur.
     const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
     await radioMenu.selectOption(await groove.getAttribute('value'));
     await page.getByRole('button', { name: 'Écouter' }).click();
-    await expect(bar).toContainText('Lagos Groove');
-    await expect(bar).toContainText('Lagos, Nigeria');
+    await expect(listen.getByRole('heading', { level: 2, name: 'Lagos' })).toBeVisible();
+    await expect(listen).toContainText(/Nigeria, \d{1,2} h \d{2}/);
+    await expect(listen).toContainText('Lagos Groove');
     // Le titre vient de l'API, qui l'a lu dans le flux (simulé) : jamais inventé.
-    await expect(bar).toContainText('Burna Boy – Last Last');
-    // Le bandeau est le lecteur : aucun lien vers un écran Lecteur.
-    await expect(bar.getByRole('link')).toHaveCount(0);
-
-    const box = await boxOf(bar);
-    expect(box.x).toBe(0);
-    expect(box.width).toBe(WIDE.width);
-    expect(box.y + box.height).toBe(WIDE.height);
-    // Le menu s'arrête au-dessus de la barre : rien ne se chevauche.
-    const menu = await boxOf(nav);
-    expect(menu.y + menu.height).toBeLessThanOrEqual(box.y);
+    await expect(listen).toContainText('Burna Boy – Last Last');
+    // La vue Écoute est le lecteur : aucun lien vers un écran Lecteur.
+    await expect(page.locator('a[href="/lecteur"]')).toHaveCount(0);
+    // Un seul bouton lecture/pause de la radio : pas de mini-lecteur ici.
+    await expect(page.getByRole('button', { name: /^(Écouter|Mettre en pause) Lagos Groove$/ })).toHaveCount(1);
   });
 
-  await test.step('le contenu ne passe jamais sous le bandeau, et la page ne défile pas', async () => {
-    const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
-    const box = await boxOf(bar);
-    expect(picker.y + picker.height).toBeLessThanOrEqual(box.y);
-    const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-    expect(overflow).toBeLessThanOrEqual(0);
-  });
-
-  await test.step('pause et reprise depuis la barre, au clavier', async () => {
-    const pause = bar.getByRole('button', { name: 'Mettre en pause Lagos Groove' });
+  await test.step('pause et reprise depuis la vue Écoute, au clavier', async () => {
+    const pause = listen.getByRole('button', { name: 'Mettre en pause Lagos Groove' });
     await pause.focus();
     await page.keyboard.press('Enter');
-    await expect(bar).toContainText('En pause');
-    await expect(bar.getByRole('button', { name: 'Écouter Lagos Groove' })).toBeFocused();
+    await expect(listen).toContainText('En pause');
+    await expect(listen.getByRole('button', { name: 'Écouter Lagos Groove' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(bar).toContainText('Burna Boy – Last Last');
+    await expect(listen).toContainText('Burna Boy – Last Last');
   });
 
-  await test.step('radio suivante depuis la barre : elle reste dans le lieu', async () => {
+  await test.step('radio suivante depuis la vue Écoute : elle reste dans le lieu', async () => {
     // Ordre du tableau : Eko Highlife, Lagos Groove, Lagos Jazz Club.
-    await bar.getByRole('button', { name: 'Radio suivante' }).click();
-    await expect(bar).toContainText('Lagos Jazz Club');
-    const sources = await page.evaluate(() => window.__e2eAudio.sources);
-    expect(sources.at(-1)).toBe('https://flux.e2e.invalid/lagos-jazz-club');
+    await listen.getByRole('button', { name: 'Radio suivante' }).click();
+    await expect(listen).toContainText('Lagos Jazz Club');
+    expect((await playedSources(page)).at(-1)).toBe('https://flux.e2e.invalid/lagos-jazz-club');
   });
 
-  await test.step('/lecteur ramène à la page Lieux, où le bandeau garde la radio en cours', async () => {
+  await test.step('changer de vue : l’adresse change, le son continue, sans nouveau flux ; le mini-lecteur apparaît', async () => {
+    const before = (await playedSources(page)).length;
+    await listen.getByRole('link', { name: 'Tout le passeport' }).click();
+    await expect(page).toHaveURL(/\/passeport$/);
+    const mini = column.getByRole('region', { name: 'Mini-lecteur' });
+    await expect(mini).toContainText('Lagos Jazz Club');
+    await expect(mini).toContainText(/Lagos · \d{1,2} h \d{2}/);
+    await expect(mini.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Écouter|Mettre en pause) Lagos Jazz Club$/ })).toHaveCount(1);
+    // Aucun flux redemandé : c'est le même son qui continue.
+    expect((await playedSources(page)).length).toBe(before);
+    // Le mini-lecteur est en bas de la colonne.
+    const miniBox = await boxOf(mini);
+    expect(miniBox.y + miniBox.height).toBeLessThanOrEqual(WIDE.height);
+    expect(miniBox.y + miniBox.height).toBeGreaterThan(WIDE.height - 20);
+  });
+
+  await test.step('le bouton retour du navigateur revient à la vue Écoute, sans couper le son', async () => {
+    const before = (await playedSources(page)).length;
+    await page.goBack();
+    await expect(page).toHaveURL(/\/lieux$/);
+    await expect(listen.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
+    expect((await playedSources(page)).length).toBe(before);
+  });
+
+  await test.step('/lecteur ramène à la vue Écoute, qui garde la radio en cours', async () => {
     // Navigation interne, sans recharger la page (page.goto rechargerait
     // tout, et la radio avec) : on change l'adresse comme le ferait un lien,
     // puis on prévient React Router par l'événement popstate.
@@ -132,13 +151,11 @@ test('en grand écran : menu à gauche, deux colonnes, barre de lecture en bas, 
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     await expect(page).toHaveURL(/\/lieux$/);
-    await expect(page.getByRole('heading', { level: 2, name: 'Lieux en direct' })).toBeVisible();
-    await expect(bar).toContainText('Lagos Jazz Club');
-    await expect(bar.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
+    await expect(listen.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
   });
 });
 
-test('au clavier : d’abord le lien d’évitement, puis le menu, puis le contenu', async ({ page }) => {
+test('au clavier : d’abord le lien d’évitement, puis la carte et ses menus, puis la colonne', async ({ page }) => {
   await page.goto('/lieux');
   await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toBeVisible();
 
@@ -147,35 +164,38 @@ test('au clavier : d’abord le lien d’évitement, puis le menu, puis le conte
   const skip = page.getByRole('link', { name: 'Aller au contenu' });
   await expect(skip).toBeFocused();
   await expect(skip).toBeVisible();
+  // Les points de la carte sont hors de l'ordre de tabulation (ELS-70,
+  // ADR-0019) : le premier arrêt est le menu « Thème » (ELS-86), puis le
+  // menu « Lieu », qui offre le même choix que les points.
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Lieux' })).toBeFocused();
+  await expect(page.getByRole('combobox', { name: 'Thème' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('combobox', { name: 'Lieu' })).toBeFocused();
 
-  // Le lien d'évitement saute le menu : le Tab suivant va dans le contenu.
+  // Le lien d'évitement mène à la vue de la colonne.
   await skip.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
   await page.keyboard.press('Tab');
-  // Les points de la carte sont hors de l'ordre de tabulation (ELS-70,
-  // ADR-0019) : le premier arrêt est le menu « Thème » (ELS-86), puis le
-  // menu « Lieu », qui offre le même choix que les points.
-  await expect(page.getByRole('main').getByRole('combobox', { name: 'Thème' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('main').getByRole('combobox', { name: 'Lieu' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Tout le passeport' })).toBeFocused();
 });
 
 test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle du téléphone, sans rien couper', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+  const column = page.getByRole('region', { name: 'Passeport' });
   await page.goto('/lieux');
   await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toBeVisible();
 
-  // 1024 px : encore la version ordinateur (menu à gauche).
+  // 1024 px : encore la version ordinateur (la colonne passeport).
   await page.setViewportSize({ width: 1024, height: 768 });
-  expect((await boxOf(nav)).y).toBe(0);
+  await expect(column).toBeVisible();
+  await expect(nav).toHaveCount(0);
 
-  // 1023 px : la barre d'onglets revient en bas de l'écran.
+  // 1023 px : la barre d'onglets du téléphone revient en bas de l'écran.
   await page.setViewportSize({ width: 1023, height: 768 });
   const tabs = await boxOf(nav);
   expect(tabs.y + tabs.height).toBe(768);
+  await expect(column).toHaveCount(0);
   // La page des lieux redevient celle du téléphone : la liste, sans les
   // points de la carte ni les menus (ELS-80).
   await expect(page.getByRole('link', { name: /Lagos, Nigeria/ })).toBeVisible();
@@ -187,4 +207,25 @@ test('sous 1024 px de large, ou zoomé à 200 %, l’interface redevient celle d
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
   await expect(nav.getByRole('link', { name: 'Compte' })).toBeInViewport();
+});
+
+test('le son continue quand la fenêtre passe d’ordinateur à téléphone et revient', async ({ page }) => {
+  await page.goto('/lieux');
+  await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
+  const radioMenu = page.getByRole('combobox', { name: 'Radio' });
+  const jazz = radioMenu.locator('option', { hasText: 'Lagos Jazz Club' });
+  await radioMenu.selectOption(await jazz.getAttribute('value'));
+  await page.getByRole('button', { name: 'Écouter' }).click();
+  await expect(page.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
+  const before = (await playedSources(page)).length;
+
+  // Téléphone : le mini-lecteur du téléphone montre la même radio.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('region', { name: 'Mini-lecteur' }).getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
+  // Retour à l'ordinateur : la vue Écoute, toujours en lecture.
+  await page.setViewportSize(WIDE);
+  await expect(page.getByRole('region', { name: 'En écoute' }).getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' })).toBeVisible();
+  // Le même élément audio, jamais relancé.
+  expect((await playedSources(page)).length).toBe(before);
+  expect(await page.locator('audio').count()).toBe(1);
 });

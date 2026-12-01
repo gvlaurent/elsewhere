@@ -1,7 +1,7 @@
 // Rôle : les adresses qui n'ont plus d'écran sur ordinateur (ELS-86 et
-// ELS-87, ADR-0021). Sur ordinateur, la page Lieux est l'écran unique : on y
-// choisit un thème, un lieu et une radio, et le bandeau de lecture porte
-// tout le lecteur. Une adresse ouverte directement (favori, lien partagé)
+// ELS-87, ADR-0021). Sur ordinateur, on choisit un thème, un lieu et une
+// radio sur la carte, et la vue Écoute de la colonne passeport (ELS-97)
+// porte tout le lecteur. Une adresse ouverte directement (favori, lien partagé)
 // ramène donc à /lieux, au lieu d'une page blanche :
 // - /lieux/:id ramène à /lieux avec ce lieu choisi dans le menu « Lieu » ;
 // - /lecteur ramène à /lieux ;
@@ -36,7 +36,7 @@ export function PlaceBoardRoute() {
 
 // /lecteur. Ne reçoit rien. Sur ordinateur, renvoie un renvoi vers
 // /lieux ; sur téléphone, l'écran Lecteur. Le renvoi arrive avant que
-// l'écran Lecteur ne s'affiche : seul le bandeau de lecture envoie alors
+// l'écran Lecteur ne s'affiche : seule la colonne passeport envoie alors
 // un moment en attente (useKeepMoment), jamais les deux.
 export function PlayerRoute() {
   const isDesktop = useDesktop()

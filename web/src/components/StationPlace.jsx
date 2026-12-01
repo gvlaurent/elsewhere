@@ -1,7 +1,6 @@
 // Rôle : le lieu d'une radio en cours et son heure locale, « Dakar, Sénégal
-// · 21 h 58 heure locale ». Écrit à un seul endroit, partagé par l'écran
-// Lecteur du téléphone (ELS-25) et le bandeau de lecture de l'ordinateur
-// (ELS-86, ADR-0021). L'heure avance chaque minute (time/).
+// · 21 h 58 heure locale », sur l'écran Lecteur du téléphone (ELS-25).
+// L'heure avance chaque minute (time/).
 import { formatPlace } from '../pages/place-text.js'
 import { formatLocalTime } from '../time/local-time.js'
 import { useCurrentMinute } from '../time/use-current-minute.js'

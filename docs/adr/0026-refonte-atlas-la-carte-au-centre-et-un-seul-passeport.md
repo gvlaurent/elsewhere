@@ -1,6 +1,6 @@
 # ADR-0026 : refonte Atlas, la carte au centre et un seul passeport, sur ordinateur et sur téléphone
 
-Date : 1er décembre 2026 (ELS-109, pour le ticket parent ELS-95). Statut : accepté, **pas encore codé** (les sous-tickets du ticket parent ELS-95, sauf ELS-108). Remplace en partie l'[ADR-0016](0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md) (points 2 et 3 : le menu latéral et la barre de lecture), l'[ADR-0017](0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) (point 4 : la barre « Lieux en direct » sous la carte, et la règle « le téléphone ne change pas » : la carte arrive sur téléphone) et l'[ADR-0021](0021-page-lieux-ecran-unique-sur-ordinateur.md) (sections 2, 3 et 4 : le bandeau de lecture, le menu « Thème » et les boutons centrés), au fur et à mesure que les tickets de la refonte sont fusionnés. L'habillage pixel art de l'[ADR-0015](0015-habillage-pixel-art-et-ecran-d-entree.md) est retiré de la même façon, sauf les drapeaux en pixels ([ADR-0020](0020-drapeaux-en-pixels-de-tous-les-pays-tires-de-flag-icons.md)), qui restent. Le lecteur unique de l'[ADR-0011](0011-lecteur-unique-son-direct-et-moment-en-attente.md) ne change pas dans son fonctionnement : il sera seulement placé au-dessus des deux conteneurs avec ELS-97 (section 3).
+Date : 1er décembre 2026 (ELS-109, pour le ticket parent ELS-95). Statut : accepté, **en cours** : ELS-97 codé (la carte à gauche et la colonne passeport sur ordinateur, un seul lecteur) ; les autres sous-tickets du ticket parent ELS-95, sauf ELS-108, restent à coder. Remplace en partie l'[ADR-0016](0016-version-ordinateur-navigation-unique-et-barre-de-lecture.md) (points 2 et 3 : le menu latéral et la barre de lecture), l'[ADR-0017](0017-carte-des-lieux-sur-ordinateur-et-entree-a-chaque-visite.md) (point 4 : la barre « Lieux en direct » sous la carte, et la règle « le téléphone ne change pas » : la carte arrive sur téléphone) et l'[ADR-0021](0021-page-lieux-ecran-unique-sur-ordinateur.md) (sections 2, 3 et 4 : le bandeau de lecture, le menu « Thème » et les boutons centrés), au fur et à mesure que les tickets de la refonte sont fusionnés. L'habillage pixel art de l'[ADR-0015](0015-habillage-pixel-art-et-ecran-d-entree.md) est retiré de la même façon, sauf les drapeaux en pixels ([ADR-0020](0020-drapeaux-en-pixels-de-tous-les-pays-tires-de-flag-icons.md)), qui restent. Le lecteur unique de l'[ADR-0011](0011-lecteur-unique-son-direct-et-moment-en-attente.md) ne change pas dans son fonctionnement : depuis ELS-97, il est seulement placé au-dessus des deux conteneurs (section 3).
 
 ## Contexte
 
@@ -38,7 +38,7 @@ Tout le reste est regroupé dans **un seul panneau, le passeport**, avec cinq vu
 
 ```mermaid
 flowchart TB
-    PP["PlayerProvider<br/>le seul &lt;audio&gt; (ADR-0011),<br/>placé au-dessus avec ELS-97"] --> L["Layout"]
+    PP["PlayerProvider<br/>le seul &lt;audio&gt; (ADR-0011),<br/>placé au-dessus depuis ELS-97"] --> L["Layout"]
     L --> MAP["Carte (ou Liste sur téléphone)"]
     L --> C{"useDesktop ?"}
     C -- "oui" --> COL["Colonne à droite"]
@@ -48,7 +48,7 @@ flowchart TB
     V -- "usePlayer()" --> PP
 ```
 
-- **Un seul lecteur.** `PlayerProvider` garde le **seul élément `<audio>`** de l'application. Aujourd'hui, il est placé *dans* `Layout`, et l'écran d'entrée (`EntryRoute`) est hors de `Layout`. Avec ELS-97, il **sera placé au-dessus des deux conteneurs** (colonne et tiroir). Changer de vue, de hauteur de tiroir ou de largeur de fenêtre (passer de la colonne au tiroir) ne démonte jamais le lecteur : le son ne coupe pas, et Media Session garde la radio.
+- **Un seul lecteur.** `PlayerProvider` garde le **seul élément `<audio>`** de l'application. Il est placé *dans* `Layout`, et l'écran d'entrée (`EntryRoute`) est hors de `Layout`. Depuis ELS-97, il **est placé au-dessus des deux conteneurs** : la colonne de l'ordinateur et la mise en page actuelle du téléphone, que le tiroir remplacera (ELS-110). Changer de vue, de hauteur de tiroir ou de largeur de fenêtre (passer de la colonne au tiroir) ne démonte jamais le lecteur : le son ne coupe pas, et Media Session garde la radio.
 - **Les vues sont écrites une fois.** Écoute, Passeport, Mes moments, Compte et Connexion sont chacune **un seul composant**, posé dans la colonne ou dans le tiroir. Il n'y a jamais deux versions d'une même vue ; seul le conteneur change.
 - **Les adresses existantes sont gardées** et ouvrent la carte avec la bonne vue, sur les deux tailles (ELS-97) :
   - `/` garde l'écran d'entrée actuel jusqu'à ELS-101 (le passeport fermé) ;

@@ -1,12 +1,13 @@
-// Rôle : la page Lieux, écran unique de l'ordinateur (ELS-86, ADR-0021),
-// dans un vrai navigateur en grand écran (souris et clavier).
+// Rôle : choisir, écouter et garder un moment sur ordinateur (ELS-86,
+// ADR-0021), dans un vrai navigateur en grand écran (souris et clavier).
+// Depuis la refonte Atlas (ELS-97), le lecteur est dans la vue Écoute de la
+// colonne passeport, à droite de la carte, et non plus dans un bandeau en
+// bas de l'écran.
 // Preuve attendue : on choisit un thème, un lieu et une radio, on écoute et
-// on garde un moment sans jamais quitter la page Lieux. Le bandeau de
-// lecture porte tout le lecteur (titre récent, commandes, état, « Garder
-// ce moment ») et reste lisible en 1280 × 800 et en 1440 × 900 sans faire
-// défiler la page. Le filtre « Thème » restreint les menus et le tirage de
-// « Surprends-moi ». Les captures de la PR (docs/images/els-86-*.png) sont
-// prises ici et jointes au rapport.
+// on garde un moment sans quitter /lieux. La vue Écoute porte tout le
+// lecteur (titre récent, commandes, état, « Garder ce moment ») et tient
+// en 1280 × 800 et en 1440 × 900 sans faire défiler la page. Le filtre
+// « Thème » restreint les menus et le tirage de « Surprends-moi ».
 // Le jeu de données (support/test-data.js) a deux radios Jazz : Lagos Jazz
 // Club (Lagos) et Lisboa Jazz (Lisbonne). Ces tests n'écoutent que des
 // radios Jazz : le titre relevé de Lagos Groove, qu'attend un autre test
@@ -54,8 +55,9 @@ async function listenToLagosJazz(page) {
 test.describe('en 1280 × 800', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-  test('membre : thème, lieu, radio, écouter, garder ce moment, sans quitter la page Lieux', async ({ page }, testInfo) => {
-    const bar = page.getByRole('region', { name: 'Bandeau de lecture' });
+  test('membre : thème, lieu, radio, écouter, garder ce moment, sans quitter /lieux', async ({ page }, testInfo) => {
+    const column = page.getByRole('region', { name: 'Passeport' });
+    const bar = column.getByRole('region', { name: 'En écoute' });
     // Un membre connecté (page.request partage les cookies de la page).
     await registerMember(page.request, 'els86');
 
@@ -64,10 +66,10 @@ test.describe('en 1280 × 800', () => {
       await passEntryScreen(page);
     });
 
-    await test.step('thème Jazz, Lagos, Lagos Jazz Club, « Écouter » : le bandeau porte tout le lecteur', async () => {
+    await test.step('thème Jazz, Lagos, Lagos Jazz Club, « Écouter » : la vue Écoute porte tout le lecteur', async () => {
       await listenToLagosJazz(page);
       await expect(bar).toContainText('Lagos Jazz Club');
-      await expect(bar).toContainText(/Lagos, Nigeria · \d{1,2} h \d{2} heure locale/);
+      await expect(bar).toContainText(/Nigeria, \d{1,2} h \d{2}/);
       // Le titre vient de l'API, qui l'a lu dans le flux (simulé).
       await expect(bar).toContainText('Fela Kuti – Water No Get Enemy');
       await expect(bar.getByText('En direct', { exact: true })).toBeVisible();
@@ -76,41 +78,41 @@ test.describe('en 1280 × 800', () => {
       expect((await playedSources(page)).at(-1)).toBe('https://flux.e2e.invalid/lagos-jazz-club');
     });
 
-    await test.step('le bandeau tient dans l’écran : pas de défilement, rien sous lui', async () => {
+    await test.step('tout tient dans l’écran : pas de défilement, la colonne à droite de la carte', async () => {
       expect(await verticalOverflow(page)).toBeLessThanOrEqual(0);
       const picker = await boxOf(page.getByRole('region', { name: 'Lieux en direct' }));
-      const box = await boxOf(bar);
-      expect(picker.y + picker.height).toBeLessThanOrEqual(box.y);
-      // Chaque bouton du bandeau fait au moins 24 × 24 px (WCAG 2.5.8).
+      const box = await boxOf(column);
+      expect(picker.x + picker.width).toBeLessThanOrEqual(box.x);
+      // Chaque bouton de la vue Écoute fait au moins 44 × 44 px.
       for (const button of await bar.getByRole('button').all()) {
         const size = await boxOf(button);
-        expect(size.width).toBeGreaterThanOrEqual(24);
-        expect(size.height).toBeGreaterThanOrEqual(24);
+        expect(size.width).toBeGreaterThanOrEqual(44);
+        expect(size.height).toBeGreaterThanOrEqual(44);
       }
-      const capture = testInfo.outputPath('els-86-jazz-1280x800.png');
+      const capture = testInfo.outputPath('els-97-jazz-1280x800.png');
       await page.screenshot({ path: capture });
       await testInfo.attach('capture 1280 × 800', { path: capture, contentType: 'image/png' });
     });
 
-    await test.step('« Garder ce moment » depuis le bandeau : le moment est gardé, on reste sur la page Lieux', async () => {
+    await test.step('« Garder ce moment » depuis la vue Écoute : le moment est gardé, on reste sur /lieux', async () => {
       await bar.getByRole('button', { name: 'Garder ce moment' }).click();
       await expect(bar.getByText('Moment gardé : Lagos Jazz Club, Lagos.')).toBeAttached();
       await expect(page).toHaveURL(/\/lieux$/);
     });
 
     await test.step('le moment garde le thème du filtre : « Thème d’entrée : Jazz » dans « Mes moments » (ELS-87)', async () => {
-      const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-      await nav.getByRole('link', { name: 'Passeport' }).click();
+      await bar.getByRole('link', { name: 'Tout le passeport' }).click();
       await page.getByRole('link', { name: 'Tous mes moments' }).click();
       const moments = page.getByRole('list', { name: 'Tous mes moments' }).getByRole('listitem');
       await expect(moments).toHaveCount(1);
       await expect(moments.first()).toContainText('Lagos Jazz Club');
       await expect(moments.first()).toContainText('Thème d’entrée : Jazz');
-      // Le bandeau garde la radio pendant la navigation.
-      await expect(bar).toContainText('Lagos Jazz Club');
+      // Le mini-lecteur de la colonne garde la radio pendant la navigation.
+      await expect(column.getByRole('region', { name: 'Mini-lecteur' })).toContainText('Lagos Jazz Club');
+      await column.getByRole('link', { name: 'Retour à l’écoute' }).click();
     });
 
-    await test.step('au clavier, l’ordre du bandeau : lecture, radio suivante absente (une seule radio Jazz à Lagos), garder', async () => {
+    await test.step('au clavier, l’ordre de la vue Écoute : lecture, radio suivante absente (une seule radio Jazz à Lagos), garder', async () => {
       await bar.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' }).focus();
       await page.keyboard.press('Tab');
       await expect(bar.getByRole('button', { name: 'Garder ce moment' })).toBeFocused();
@@ -121,8 +123,8 @@ test.describe('en 1280 × 800', () => {
 test.describe('en 1440 × 900', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
 
-  test('visiteur : « Surprends-moi » dans le thème, puis « Garder ce moment » invite à créer un compte, au-dessus du bandeau', async ({ page }, testInfo) => {
-    const bar = page.getByRole('region', { name: 'Bandeau de lecture' });
+  test('visiteur : « Surprends-moi » dans le thème, puis « Garder ce moment » invite à créer un compte, dans la vue Écoute', async ({ page }, testInfo) => {
+    const bar = page.getByRole('region', { name: 'En écoute' });
     await page.goto('/lieux');
     await expect(page.getByRole('button', { name: 'Choisir Lagos, Nigeria' })).toBeVisible();
 
@@ -143,28 +145,21 @@ test.describe('en 1440 × 900', () => {
       await expect(page.getByRole('button', { name: 'Écouter' })).toBeEnabled();
     });
 
-    await test.step('« Garder ce moment » sans compte : l’invitation s’ouvre au-dessus du bandeau', async () => {
+    await test.step('« Garder ce moment » sans compte : l’invitation s’ouvre dans la vue Écoute', async () => {
       await bar.getByRole('button', { name: 'Garder ce moment' }).click();
       const proposal = bar.getByRole('region', { name: 'Créez un compte pour garder ce moment' });
       await expect(proposal).toBeVisible();
       await expect(proposal.getByRole('link', { name: 'Créer un compte' })).toBeVisible();
-      const proposalBox = await boxOf(proposal);
-      const barBox = await boxOf(page.locator('.player-bar'));
-      // Au-dessus du bandeau, entièrement dans l'écran.
-      expect(proposalBox.y + proposalBox.height).toBeLessThanOrEqual(barBox.y);
-      expect(proposalBox.y).toBeGreaterThanOrEqual(0);
+      // Dans la colonne, qui défile à l'intérieur : la page, elle, ne
+      // défile pas.
+      await proposal.getByRole('link', { name: 'Créer un compte' }).scrollIntoViewIfNeeded();
+      await expect(proposal.getByRole('link', { name: 'Créer un compte' })).toBeInViewport();
       expect(await verticalOverflow(page)).toBeLessThanOrEqual(0);
       await expect(page).toHaveURL(/\/lieux$/);
 
-      const capture = testInfo.outputPath('els-86-garder-ce-moment-1440x900.png');
+      const capture = testInfo.outputPath('els-97-garder-ce-moment-1440x900.png');
       await page.screenshot({ path: capture });
       await testInfo.attach('capture 1440 × 900', { path: capture, contentType: 'image/png' });
-    });
-
-    await test.step('« Fermer » retire la bulle et rend le focus à « Garder ce moment »', async () => {
-      await bar.getByRole('button', { name: 'Fermer' }).click();
-      await expect(bar.getByRole('region', { name: 'Créez un compte pour garder ce moment' })).toHaveCount(0);
-      await expect(bar.getByRole('button', { name: 'Garder ce moment' })).toBeFocused();
     });
   });
 });
@@ -172,15 +167,14 @@ test.describe('en 1440 × 900', () => {
 test.describe('plus de page Thèmes sur ordinateur (ELS-87), en 1280 × 800', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-  test('pas d’onglet Thèmes, et /themes/jazz ramène à la page Lieux avec Jazz choisi', async ({ page }) => {
+  test('pas d’onglets, et /themes/jazz ramène à /lieux avec Jazz choisi', async ({ page }) => {
     await page.goto('/themes/jazz');
     await expect(page).toHaveURL(/\/lieux$/);
     await expect(page.getByRole('combobox', { name: 'Thème' }).locator('option:checked')).toHaveText('Jazz');
     await expect(page.getByRole('combobox', { name: 'Lieu' }).locator('option')).toHaveText([
       'Choisir un lieu', 'Nigeria — Lagos', 'Portugal — Lisbonne',
     ]);
-    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-    await expect(nav.getByRole('link')).toHaveText(['Lieux', 'Passeport', 'Compte']);
+    await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.locator('a[href^="/themes"]')).toHaveCount(0);
 
     // /themes seul : la page Lieux, sans thème choisi.

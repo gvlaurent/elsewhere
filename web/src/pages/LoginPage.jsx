@@ -3,8 +3,8 @@
 // au compte, ou au lecteur si un moment attend d'être gardé (ELS-26). Les
 // refus de l'API (401 identifiants faux, 429 trop d'essais)
 // s'affichent en tête du formulaire, avec le message de l'API.
-// Sur ordinateur (ELS-79), l'écran garde une colonne centrée d'environ
-// 480 px (page-narrow, index.css) : les champs ne s'étirent pas.
+// Sur ordinateur, l'écran s'affiche dans la colonne passeport (ELS-97),
+// assez étroite pour que les champs ne s'étirent pas.
 import { useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
@@ -50,7 +50,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="page-narrow">
+    <>
       <header className="screen-header">
         <BackLink />
         <h1>Se connecter</h1>
@@ -99,6 +99,6 @@ export function LoginPage() {
         <Icon name="info" size={16} />
         Pas besoin de compte pour écouter : il ne sert qu'à garder des moments.
       </p>
-    </div>
+    </>
   )
 }
