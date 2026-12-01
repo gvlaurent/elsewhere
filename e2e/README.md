@@ -1,6 +1,6 @@
 # Tests de bout en bout d'Elsewhere
 
-Playwright démarre la vraie API (sur un schéma jetable chez Supabase) et l'interface construite, puis pilote Chromium comme le ferait un auditeur. Choix et fonctionnement : [ADR-0013](../docs/adr/0013-tests-de-bout-en-bout-avec-playwright.md). Liste des tests et ce que chacun prouve : [`docs/plan-de-tests.md`](../docs/plan-de-tests.md).
+Playwright démarre la vraie API (sur un schéma jetable : chez Supabase en local, sur la base PostgreSQL de la CI en CI) et l'interface construite, puis pilote Chromium comme le ferait un auditeur. Choix et fonctionnement : [ADR-0013](../docs/adr/0013-tests-de-bout-en-bout-avec-playwright.md). Liste des tests et ce que chacun prouve : [`docs/plan-de-tests.md`](../docs/plan-de-tests.md).
 
 ## Lancer les tests
 

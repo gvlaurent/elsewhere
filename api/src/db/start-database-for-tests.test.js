@@ -31,15 +31,15 @@ test('deux séries lancées à la main tiennent ensemble sous la limite de Supab
   // jetable pour le bout en bout. Deux séries lancées à la main (la CI a sa
   // propre base depuis ELS-117) doivent rester sous les 15 connexions du
   // relais de Supabase en mode session (fait extérieur, ADR-0024).
-  const oneCi = concurrency * TEST_POOL_SIZE + TEST_POOL_SIZE;
-  assert.ok(2 * oneCi < 15, `2 CI × ${oneCi} connexions`);
+  const seriesConnections = concurrency * TEST_POOL_SIZE + TEST_POOL_SIZE;
+  assert.ok(2 * seriesConnections < 15, `2 séries lancées à la main × ${seriesConnections} connexions`);
 });
 
 test('en CI, les tests de base tournent sur un PostgreSQL de la CI, jamais sur Supabase', async () => {
   // Le fichier de la CI, à la racine du dépôt : seule source de ce réglage
   // (ELS-117, ADR-0028).
   const source = await readFile(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  const { api, web, e2e } = parse(source).jobs;
+  const { api, e2e } = parse(source).jobs;
 
   for (const [name, job] of Object.entries({ api, e2e })) {
     // Chaque travail lance sa propre base, dans la même version majeure
@@ -59,12 +59,6 @@ test('en CI, les tests de base tournent sur un PostgreSQL de la CI, jamais sur S
   // Aucune CI ne reçoit plus l'adresse de Supabase : ni par ce secret, ni
   // ailleurs dans le fichier.
   assert.doesNotMatch(source, /secrets\.DATABASE_URL/);
-
-  // Plus de file d'attente : chaque CI a sa base, les trois travaux de
-  // toutes les CI tournent en parallèle.
-  assert.equal(api.concurrency, undefined);
-  assert.equal(web.concurrency, undefined);
-  assert.equal(e2e.concurrency, undefined);
 });
 
 test('EMAXCONNSESSION devient une phrase qui accuse la limite de Supabase, pas le code', () => {

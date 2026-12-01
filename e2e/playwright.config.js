@@ -24,7 +24,8 @@ export default defineConfig({
   // la même base jetable ; en série, un échec se lit sans ambiguïté.
   workers: 1,
   // En CI, un test qui échoue est rejoué une fois : une lenteur passagère
-  // du réseau vers Supabase ne doit pas bloquer le déploiement à tort.
+  // de la machine de la CI (navigateur, base) ne doit pas bloquer le
+  // déploiement à tort. Un test relancé est signalé « flaky » au rapport.
   retries: process.env.CI ? 1 : 0,
   // Un test.only oublié ferait sauter tous les autres : refusé en CI.
   forbidOnly: Boolean(process.env.CI),
@@ -53,10 +54,14 @@ export default defineConfig({
           command: 'node --env-file-if-exists=.env ../e2e/servers/start-api.js',
           cwd: '../api',
           url: `http://localhost:${API_PORT}/api/health`,
-          // Le port choisi ici (E2E_API_PORT ou 3100), redonné tel quel au
-          // lanceur, qui relit support/environment.js (ELS-117).
+          // Le port choisi ici, imposé au lanceur (ELS-117). Il relit
+          // support/environment.js, mais démarre avec --env-file : sans
+          // cette ligne, un E2E_API_PORT écrit dans api/.env l'emporterait
+          // chez lui et pas ici, qui lit les ports avant ce fichier, et
+          // Playwright attendrait l'API sur le mauvais port.
           env: { E2E_API_PORT: String(API_PORT) },
-          // Les migrations sur Supabase prennent quelques secondes.
+          // Les migrations prennent quelques secondes sur Supabase (en
+          // local), moins sur la base de la CI.
           timeout: 120_000,
           reuseExistingServer: false,
           // SIGTERM laisse au lanceur le temps d'effacer le schéma jetable.

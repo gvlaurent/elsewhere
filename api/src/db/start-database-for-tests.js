@@ -42,7 +42,7 @@ export function explainConnectionLimit(error) {
   // Le relais n'envoie pas de code SQL propre : seul le texte le reconnaît.
   if (!String(error?.message).includes('EMAXCONNSESSION')) return error;
   return new Error(
-    'Base de test indisponible : la limite de 15 connexions de Supabase est atteinte (EMAXCONNSESSION), par d’autres CI, l’API en ligne ou une commande à la main ; ce n’est pas le code, relancez plus tard (ADR-0024).',
+    'Base de test indisponible : la limite de 15 connexions de Supabase est atteinte (EMAXCONNSESSION), par l’API en ligne ou d’autres tests lancés à la main ; ce n’est pas le code, relancez plus tard (ADR-0024).',
     { cause: error },
   );
 }

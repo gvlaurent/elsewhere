@@ -71,7 +71,8 @@ jobs:
         env:
           # La base du service postgres ci-dessus. localhost : pool.js se
           # connecte sans chiffrement ni certificat, la base est sur la machine.
-          DATABASE_URL: postgres://elsewhere:elsewhere-ci@localhost:5432/elsewhere_test
+          # Ancre YAML : le bout en bout reprend la même adresse plus bas.
+          DATABASE_URL: &adresse-base-de-test postgres://elsewhere:elsewhere-ci@localhost:5432/elsewhere_test
 
   web:
     name: Interface (lint et construction)
@@ -131,8 +132,9 @@ jobs:
       - run: npm test
         working-directory: e2e
         env:
-          # La base du service postgres de ce travail (voir le travail « API »).
-          DATABASE_URL: postgres://elsewhere:elsewhere-ci@localhost:5432/elsewhere_test
+          # La base du service postgres de ce travail : même adresse que dans
+          # le travail « API » (ancre YAML).
+          DATABASE_URL: *adresse-base-de-test
       # La preuve du ticket : le rapport HTML de Playwright, publié même quand
       # un test échoue (!cancelled), avec les captures et traces des échecs.
       # À télécharger dans l'onglet « Summary » de l'exécution, puis ouvrir

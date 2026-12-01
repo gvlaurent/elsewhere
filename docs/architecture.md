@@ -635,7 +635,7 @@ api/src/
 │   ├── postgres-error-codes.js   noms des codes d'erreur de PostgreSQL (23505…)
 │   ├── schema.test.js        les 10 tables et les contraintes du modèle ; migration 004 rejouée sur une base qui a déjà les lieux (ELS-80) ; migration 005 rejouée sur une base qui a déjà des stations (ELS-89)
 │   ├── start-database-for-tests.js  schéma jetable pour chaque test, une seule connexion (ADR-0024)
-│   └── start-database-for-tests.test.js   connexions bornées, schéma jetable garanti sur chaque connexion, pool toujours fermé, message clair sur EMAXCONNSESSION (ELS-94)
+│   └── start-database-for-tests.test.js   connexions bornées, schéma jetable garanti sur chaque connexion, pool toujours fermé, message clair sur EMAXCONNSESSION (ELS-94) ; la CI teste sur sa base postgres:17, avec contrôle de santé, vers localhost, sans secret Supabase (lecture de ci.yml, ELS-117)
 ├── app.test.js               l'application assemblée : santé, 404, 400, 413, 415, en-têtes de sécurité
 ├── openapi.test.js           la documentation face aux routes réelles, à requireAuth, au schéma OpenAPI et à Zod (ELS-29)
 └── start-app-for-tests.js    outils des tests (port libre, envoi de JSON et de cookies)
