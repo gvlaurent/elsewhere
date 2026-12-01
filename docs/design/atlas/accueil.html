@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<!-- Maquette statique de référence (refonte Atlas). Les valeurs sont indicatives : suivre les tickets Linear. -->
+<head>
+<meta charset="utf-8">
+<title>Elsewhere Atlas, accueil</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&amp;family=Libre+Franklin:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #FFC65C;outline-offset:2px}
+</style>
+</head>
+<body>
+
+<div style="width: 100%; min-height: 900px; background: #EEF2F4; color: #10343F; font-family: 'Libre Franklin', sans-serif; display: flex; flex-wrap: wrap">
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; padding: 28px 36px; box-sizing: border-box; gap: 24px">
+    <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+      <div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 30px">Elsewhere</div>
+      <label style="display: flex; align-items: center; gap: 10px; background: #FFFFFF; border: 1px solid #C9D5DA; border-radius: 999px; padding: 0 16px; height: 44px; width: 300px; max-width: 100%"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Chercher</span><input type="search" placeholder="Aller à une ville ou une radio" style="flex: 1; border: 0; background: transparent; color: #10343F; font: 400 15px 'Libre Franklin', sans-serif"></label>
+      <div role="group" aria-label="Thèmes" style="display: flex; gap: 6px; flex-wrap: wrap"><button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: #10343F; color: #FFFFFF; font: 600 13px 'Libre Franklin', sans-serif">Tout</button><button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9D5DA; background: #FFFFFF; color: #10343F; font: 500 13px 'Libre Franklin', sans-serif">Musique</button><button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9D5DA; background: #FFFFFF; color: #10343F; font: 500 13px 'Libre Franklin', sans-serif">Info</button><button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9D5DA; background: #FFFFFF; color: #10343F; font: 500 13px 'Libre Franklin', sans-serif">Jazz</button></div>
+    </div>
+    <div style="flex: 1; display: flex; align-items: center"><div style="position: relative; width: 100%; aspect-ratio: 1440 / 552">
+      <img src="atlas-map.svg" alt="Carte du monde en pointillé. Chaque cercle est une ville qui émet en direct." style="width: 100%; height: 100%; display: block">
+      <div style="position: absolute; left: 85.27%; top: 30.75%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #C2245E; border: 3px solid #FFFFFF; box-shadow: 0 0 0 2px #C2245E"></div><div style="position: absolute; left: 85.27%; top: 30.75%; transform: translate(-50%, 22px); background: #FFFFFF; border: 1px solid #C9D5DA; border-radius: 10px; padding: 6px 10px; font-size: 13px; white-space: nowrap"><strong>Séoul</strong>, 17 h 24</div>
+    </div></div>
+  </main>
+  <aside aria-label="Passeport" style="flex: 1 1 380px; max-width: 420px; min-width: 320px; background: #10343F; color: #F2F6F7; display: flex; flex-direction: column; box-sizing: border-box">
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 36px; gap: 22px; border: 2px solid #2D5764; margin: 18px; border-radius: 18px">
+      <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="44" fill="none" stroke="#9FD0DC" stroke-width="2"/><circle cx="48" cy="48" r="30" fill="none" stroke="#9FD0DC" stroke-width="1.5" stroke-dasharray="3 4"/><path d="M48 30v36M40 66h16M42 40a8 8 0 0 1 12 0M37 35a15 15 0 0 1 22 0" fill="none" stroke="#9FD0DC" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 64px; line-height: 0.9; letter-spacing: 0.02em">ELSEWHERE</div>
+      <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #BFD3D9; max-width: 280px">Écoute ce qui passe ailleurs, maintenant. Sans compte.</p>
+      <button style="height: 54px; padding: 0 22px 0 16px; border-radius: 999px; border: 0; background: #F2F6F7; color: #10343F; font: 600 16px 'Libre Franklin', sans-serif; display: flex; align-items: center; gap: 10px"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z" fill="#10343F"/></svg>Écouter Séoul, 17 h 24</button>
+      <p style="margin: 0; font-size: 14px; color: #9FD0DC">ou touche une ville sur la carte</p>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<!-- Maquette statique de référence (refonte Atlas). Les valeurs sont indicatives : suivre les tickets Linear. -->
+<head>
+<meta charset="utf-8">
+<title>Elsewhere — Atlas</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&amp;family=Libre+Franklin:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#10343F}a:hover{color:#0A2229}
+button:focus-visible,input:focus-visible{outline:2px solid #C2245E;outline-offset:2px}
+</style>
+</head>
+<body>
+
+<div style="width: 100%; min-height: 900px; background: #EEF2F4; color: #10343F; font-family: 'Libre Franklin', system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  
+
+  <main style="flex: 999 1 560px; min-width: 0; position: relative; display: flex; flex-direction: column; padding: 28px 36px; box-sizing: border-box; gap: 24px">
+    <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+      <div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 30px; letter-spacing: 0.01em">Elsewhere</div>
+      <label style="display: flex; align-items: center; gap: 10px; background: #FFFFFF; border: 1px solid #C9D5DA; border-radius: 999px; padding: 0 16px; height: 44px; width: 320px; max-width: 100%">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="#4E6A73" stroke-width="1.6"></circle><path d="M11 11l3.5 3.5" stroke="#4E6A73" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Chercher</span>
+        <input type="search" placeholder="Aller à une ville ou une radio" style="flex: 1; border: 0; background: transparent; color: #10343F; font: 400 15px 'Libre Franklin', sans-serif">
+      </label>
+      <div role="group" aria-label="Thèmes" style="display: flex; gap: 6px; flex-wrap: wrap">
+        <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: #10343F; color: #FFFFFF; font: 600 13px 'Libre Franklin', sans-serif">Tout</button>
+        <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9D5DA; background: #FFFFFF; color: #10343F; font: 500 13px 'Libre Franklin', sans-serif">Musique</button>
+        <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9D5DA; background: #FFFFFF; color: #10343F; font: 500 13px 'Libre Franklin', sans-serif">Info</button>
+        <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9D5DA; background: #FFFFFF; color: #10343F; font: 500 13px 'Libre Franklin', sans-serif">Jazz</button>
+        <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9D5DA; background: #FFFFFF; color: #10343F; font: 500 13px 'Libre Franklin', sans-serif">Cinéma</button>
+      </div>
+    </div>
+
+    <div style="flex: 1; display: flex; align-items: center">
+      <div style="position: relative; width: 100%; aspect-ratio: 1440 / 552">
+        <img src="atlas-map.svg" alt="Carte du monde en pointillé. Chaque cercle est une ville qui émet en direct." style="width: 100%; height: 100%; display: block">
+        <div style="position: absolute; left: 85.27%; top: 30.75%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #C2245E; border: 3px solid #FFFFFF; box-shadow: 0 0 0 2px #C2245E"></div>
+        <div style="position: absolute; left: calc(85.27% - 76px); top: calc(30.75% + 20px); width: 152px; background: #FFFFFF; border: 1px solid #C9D5DA; border-radius: 10px; padding: 8px 10px; font-size: 13px; line-height: 1.35; text-align: center; box-shadow: 0 8px 20px rgba(16,52,63,0.12)">
+          <strong style="font-weight: 600">Séoul</strong><br><span style="color: #4E6A73">17 h 14, 24 radios</span>
+        </div>
+        <div style="position: absolute; left: 50.6%; top: 22.6%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px dashed #C2245E"></div>
+        <div style="position: absolute; left: 3%; bottom: 4%; font-size: 13px; color: #4E6A73; display: flex; gap: 14px; align-items: center; flex-wrap: wrap">
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; border-radius: 50%; background: #FFFFFF; border: 2px solid #10343F"></span>Ville en direct</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; border-radius: 50%; border: 2px dashed #C2245E"></span>Déjà tamponnée</span>
+        </div>
+      </div>
+    </div>
+  </main><aside aria-label="Passeport" style="flex: 1 1 380px; max-width: 420px; min-width: 320px; background: #10343F; color: #F2F6F7; display: flex; flex-direction: column; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 22px 26px">
+      <div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 600; font-size: 20px; letter-spacing: 0.04em">Passeport de Gabriel</div>
+      <button aria-label="Compte et réglages" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid #2D5764; background: #1B4652; color: #F2F6F7; font: 600 15px 'Libre Franklin', sans-serif; cursor: pointer">GL</button>
+    </div>
+
+    <section aria-label="En écoute" style="margin: 0 16px; background: #F2F6F7; color: #10343F; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+        <div>
+          <div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 44px; line-height: 0.95">Séoul</div>
+          <div style="font-size: 14px; color: #4E6A73; margin-top: 4px">Corée du Sud, 17 h 14</div>
+        </div>
+        <div style="font-size: 12px; font-weight: 600; color: #FFFFFF; background: #C2245E; border-radius: 6px; padding: 4px 8px">En direct</div>
+      </div>
+      <div>
+        <div style="font-size: 16px; font-weight: 600">Fred Film Radio (한국어)</div>
+        <div style="font-size: 13px; color: #4E6A73">Titre non transmis par la radio</div>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center">
+        <button aria-label="Écouter" style="width: 52px; height: 52px; border-radius: 50%; border: 0; background: #10343F; display: grid; place-items: center; cursor: pointer; flex: none">
+          <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z" fill="#FFFFFF"></path></svg>
+        </button>
+        <button style="height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9D5DA; background: #FFFFFF; color: #10343F; font: 500 14px 'Libre Franklin', sans-serif; cursor: pointer">Radio suivante</button>
+        <button style="height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9D5DA; background: #FFFFFF; color: #10343F; font: 500 14px 'Libre Franklin', sans-serif; cursor: pointer">Ailleurs</button>
+      </div>
+      <button style="height: 44px; border-radius: 10px; border: 2px dashed #C2245E; background: transparent; color: #A81E50; font: 600 14px 'Libre Franklin', sans-serif; cursor: pointer">Tamponner ce moment</button>
+    </section>
+
+    <section aria-label="Tampons" style="padding: 22px 26px 10px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <div style="font-size: 15px; font-weight: 600">Cette semaine, 6 villes</div>
+        <a href="#" style="font-size: 13px; color: #9FD0DC">Tout le passeport</a>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+        <div style="border: 2px solid #FF8FB3; color: #FF8FB3; border-radius: 10px; padding: 8px; text-align: center; transform: rotate(-3deg)"><div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 19px">DAKAR</div><div style="font-size: 11px">30 nov, 22 h</div></div>
+        <div style="border: 2px solid #9FD0DC; color: #9FD0DC; border-radius: 50%; aspect-ratio: 1; display: grid; place-content: center; text-align: center; transform: rotate(4deg)"><div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 17px">LISBOA</div><div style="font-size: 11px">29 nov</div></div>
+        <div style="border: 2px dashed #F2C94C; color: #F2C94C; border-radius: 4px; padding: 8px; text-align: center; transform: rotate(-1deg)"><div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 19px">MONTRÉAL</div><div style="font-size: 11px">28 nov, 7 h</div></div>
+        <div style="border: 2px solid #F2C94C; color: #F2C94C; border-radius: 50%; aspect-ratio: 1; display: grid; place-content: center; text-align: center; transform: rotate(-5deg)"><div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 17px">TOKYO</div><div style="font-size: 11px">27 nov</div></div>
+        <div style="border: 2px dashed #FF8FB3; color: #FF8FB3; border-radius: 10px; padding: 8px; text-align: center; transform: rotate(2deg)"><div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 19px">B. AIRES</div><div style="font-size: 11px">26 nov, 1 h</div></div>
+        <div style="border: 2px solid #9FD0DC; color: #9FD0DC; border-radius: 4px; padding: 8px; text-align: center; transform: rotate(-2deg)"><div style="font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 19px">REYKJAVÍK</div><div style="font-size: 11px">25 nov</div></div>
+      </div>
+    </section>
+
+    <div style="padding: 16px 26px 22px; border-top: 1px solid #2D5764; display: flex; justify-content: space-between; font-size: 14px; color: #BFD3D9">
+      <span>42 pays traversés</span><span>12 moments gardés</span>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

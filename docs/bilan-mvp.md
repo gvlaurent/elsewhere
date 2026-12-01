@@ -29,7 +29,7 @@ Version en ligne : <https://elsewhere-web-ifej.onrender.com>, vérifiée le 29 n
 | F10 | Rôles et espace administrateur | **Reporté** | ELS-38 (jalon S7). La colonne `role` existe en base (ELS-13), sans écran ni route. |
 | F11 | Raccourcis vers les lieux et thèmes déjà explorés | **Reporté** | ELS-81 (Backlog). |
 | F12 | Lien « Chercher ce titre » | **Reporté** | ELS-82 (Backlog). |
-| F13 | Carte des lieux et « Surprends-moi » sur ordinateur | **Livré** | ELS-80 (#51), sur la version ordinateur d'ELS-79 (#50) et l'habillage pixel art d'ELS-78 (#49). Décision de Gabriel du 29/11/2026 (ADR-0017). |
+| F13 | Carte des lieux et « Surprends-moi » sur ordinateur | **Livré** | ELS-80 (#51), sur la version ordinateur d'ELS-79 (#50) et l'habillage pixel art d'ELS-78 (#49). Décision de Gabriel du 29/11/2026 (ADR-0017). La refonte Atlas (décidée le 01/12/2026, ELS-109 ; coquille de l’ordinateur codée par ELS-97 ; [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md)) étend la carte au téléphone. |
 
 ### Stories complémentaires (C)
 
@@ -77,9 +77,10 @@ Le PRD du 30 octobre 2026 fait foi ; ses « écarts connus », en tête, notent 
 | Chercher un lieu par son nom ou son pays sur téléphone, dans le navigateur, sans accents ni majuscules ; l'ordinateur ne change pas (ELS-92, story A1, exception au gel) | 30/11/2026 | PRD, écart n° 13 ; aucun ADR |
 | L'import teste si le flux de chaque station donne ses titres (oui, non, pas encore testé), et refait ce test tous les 30 jours ; rien ne change encore à l'écran (ELS-89, exception au gel, prépare ELS-90 : les titres dès l'ouverture d'un lieu) | 30/11/2026 | PRD, écart n° 14 ; [ADR-0022](adr/0022-test-des-titres-a-l-import.md) |
 | Les titres en cours dès l'ouverture d'un lieu ou d'un thème : seules les stations « oui » sans titre frais sont relues, par la route du lecteur, chaque titre s'ajoutant à sa place ; sur ordinateur, dans le menu « Radio » ; 300 demandes par minute et par visiteur (ELS-90, exception au gel, moment « waouh » d'Aminata) | 30/11/2026 | PRD, écart n° 15 ; [ADR-0023](adr/0023-titres-en-cours-des-l-ouverture-d-un-ecran.md) |
-| Refonte Atlas, ordinateur : la carte à gauche, une colonne passeport à droite (cinq vues choisies par l'adresse, mini-lecteur hors vue Écoute) ; plus de menu à gauche ni de bandeau de lecture ; « Passeport » sans prénom, l'API n'en connaissant pas (ELS-97, ticket parent ELS-95) | 01/12/2026 | ELS-95 ; ADR-0026 (ELS-109) |
+| Refonte Atlas, ordinateur : la carte à gauche, une colonne passeport à droite (cinq vues choisies par l'adresse, mini-lecteur hors vue Écoute) ; plus de menu à gauche ni de bandeau de lecture ; « Passeport » sans prénom, l'API n'en connaissant pas (ELS-97, ticket parent ELS-95) | 01/12/2026 | [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md) (ELS-109) |
 | Hébergement chez Render, une seule adresse | 28/11/2026 | [ADR-0003](adr/0003-hebergement-sur-render.md) |
 | Gel des fonctionnalités jusqu'au 14/12 | 29/11/2026 | PRD, en tête ; `CONTRIBUTING.md` |
+| Refonte Atlas : la carte au centre (aussi sur téléphone) et un seul passeport à cinq vues, en colonne sur ordinateur et en tiroir sur téléphone ; **gel levé pour cette refonte** (ELS-95 et ses sous-tickets, sauf ELS-108), l'ordinateur d'abord, chaque PR laissant le site utilisable (ELS-109) | 01/12/2026 | PRD, en tête et écart n° 16 ; `CONTRIBUTING.md` ; [ADR-0026](adr/0026-refonte-atlas-la-carte-au-centre-et-un-seul-passeport.md) |
 
 ## 3. Défauts connus et limites
 
