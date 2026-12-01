@@ -1,7 +1,7 @@
-// Tests de l'écran d'entrée (ELS-78, ADR-0015), repris du prototype : il
-// s'affiche seulement quand on ouvre Elsewhere par « / » : une seule fois
-// par séance sur téléphone, à chaque ouverture sur ordinateur (ELS-80,
-// ADR-0017). Son bouton (l'antenne) mène aux lieux, au doigt comme au
+// Tests de l'écran d'entrée du téléphone (ELS-78, ADR-0015), repris du
+// prototype : il s'affiche seulement quand on ouvre Elsewhere par « / »,
+// une seule fois par séance. Sur ordinateur, depuis ELS-101, c'est le
+// passeport fermé (ClosedPassport.test.jsx), à chaque ouverture (ELS-80). Son bouton (l'antenne) mène aux lieux, au doigt comme au
 // clavier, sans lancer de son. Sa consigne suit le pointeur (ELS-79) :
 // « Touchez » au doigt, « Cliquez sur » à la souris.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -179,19 +179,18 @@ describe("Écran d'entrée", () => {
     expect(screen.getByRole('button', { name: 'Cliquez sur l’antenne pour commencer' })).toBeInTheDocument()
   })
 
-  // --- Version ordinateur : à chaque ouverture par « / » (ELS-80) ---
+  // --- Version ordinateur : le passeport fermé remplace l'antenne (ELS-101) ---
+  // La couverture elle-même, et sa règle « à chaque ouverture par / »
+  // (ELS-80), sont testées dans components/ClosedPassport.test.jsx.
 
-  it('sur ordinateur, s’affiche à chaque ouverture par « / », même déjà vu dans la séance', async () => {
+  it('sur ordinateur, « / » ne montre plus l’antenne : la carte et le passeport fermé', async () => {
     stubMedia({ desktop: true, finePointer: true })
-    stubApi(PLACES)
-    const first = renderApp('/')
-    await screen.findByRole('button', { name: 'Cliquez sur l’antenne pour commencer' })
-    first.unmount()
-
-    // Même onglet, l'écran est noté vu : il revient quand même.
-    expect(sessionStorage.getItem('elsewhere.entrySeen')).toBe('1')
+    stubApi({ ...PLACES, 'GET /places/1/stations': { status: 200, body: { place: PLACES['GET /places'].body.places[0], stations: [] } } })
     renderApp('/')
-    expect(await screen.findByRole('button', { name: 'Cliquez sur l’antenne pour commencer' })).toBeInTheDocument()
+
+    expect(await screen.findByRole('region', { name: 'Carte des lieux' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Elsewhere' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /antenne pour commencer/ })).not.toBeInTheDocument()
   })
 
   it.each(['/lieux', '/passeport'])('sur ordinateur, ne s’affiche jamais sur un lien direct (%s)', async (path) => {

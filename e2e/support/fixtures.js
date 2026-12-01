@@ -117,13 +117,26 @@ export async function keepMomentViaApi(request, stationName) {
   return (await response.json()).moment;
 }
 
-// Passe l'écran d'entrée (ELS-78, ADR-0015) : celui qu'on voit en ouvrant
-// Elsewhere par « / », une fois par onglet. Touche l'antenne, comme un
-// auditeur, puis attend l'écran des lieux. Reçoit la page ; ne renvoie
-// rien. À appeler juste après page.goto('/').
-// La consigne, qui nomme le bouton, dit « Touchez » au doigt et « Cliquez
-// sur » à la souris (ELS-79) : les deux sont acceptées ici.
+// Passe l'écran d'entrée : celui qu'on voit en ouvrant Elsewhere par « / ».
+// Reçoit la page ; ne renvoie rien. À appeler juste après page.goto('/').
+// - Sur téléphone (ELS-78, ADR-0015), une fois par onglet : touche
+//   l'antenne, comme un auditeur, puis attend l'écran des lieux. La
+//   consigne, qui nomme le bouton, dit « Touchez » au doigt et « Cliquez
+//   sur » à la souris (ELS-79) : les deux sont acceptées ici.
+// - Sur ordinateur (64rem, soit 1024 px, et plus), depuis ELS-101 : la
+//   carte est déjà là et la colonne montre le passeport fermé, dont le
+//   premier clic lance une radio. Pour partir, comme avant, de la vue
+//   Écoute sans son, on vérifie la couverture puis on rouvre /lieux : une
+//   adresse directe ne la montre pas. Le passeport fermé lui-même est
+//   testé dans passeport-ferme.test.js.
 export async function passEntryScreen(page) {
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    await expect(page.getByRole('heading', { level: 1, name: 'Elsewhere' })).toBeVisible();
+    await expect(page).toHaveURL(/\/lieux$/);
+    await page.goto('/lieux');
+    await expect(page.getByRole('region', { name: 'En écoute' })).toBeVisible();
+    return;
+  }
   await page.getByRole('button', { name: /^(Touchez|Cliquez sur) l’antenne pour commencer$/ }).click();
   await expect(page).toHaveURL(/\/lieux$/);
 }

@@ -28,9 +28,10 @@ import { TabBar } from './TabBar.jsx'
 
 // Ne reçoit rien. <Outlet /> est l'emplacement où React Router place l'écran
 // de l'adresse actuelle (voir App.jsx).
-// En arrivant de l'écran d'entrée (ELS-78), l'écran apparaît avec la fin
-// du zoom du prototype (classe screen--arrive, index.css). Sur ordinateur,
-// <Outlet /> est dans la colonne passeport (PassportColumn.jsx).
+// En arrivant de l'écran d'entrée du téléphone (ELS-78), l'écran apparaît
+// avec la fin du zoom du prototype (classe screen--arrive, index.css). Sur
+// ordinateur, <Outlet /> est dans la colonne passeport (PassportColumn.jsx),
+// et l'entrée est le passeport fermé (ELS-101), sans zoom.
 export function Layout() {
   const { pathname, state } = useLocation()
   // La largeur est suivie : agrandir la fenêtre passe d'une version à
@@ -41,19 +42,23 @@ export function Layout() {
   // pour la première fois quand on en sort. On note donc l'arrivée ici,
   // une fois, à l'affichage.
   const [isArriving, setIsArriving] = useState(() => Boolean(state?.fromEntry))
-  const cameFromEntry = Boolean(state?.fromEntry)
+  // fromEntry : la sortie de l'antenne du téléphone ; closedPassport : le
+  // passeport fermé de l'ordinateur, demandé par EntryRoute et lu une fois
+  // par AtlasShell (ELS-101).
+  const cameFromEntry = Boolean(state?.fromEntry || state?.closedPassport)
   const mainRef = useRef(null)
 
-  // On efface aussitôt fromEntry de l'historique (même adresse, sans état) :
-  // recharger la page ou y revenir par « retour » ne rejoue pas l'animation.
+  // On efface aussitôt ces marques de l'historique (même adresse, sans
+  // état) : recharger la page ou y revenir par « retour » ne rejoue ni
+  // l'animation ni la couverture (ELS-80 : seule une ouverture par « / »
+  // la montre).
   useEffect(() => {
     if (cameFromEntry) navigate(pathname, { replace: true, state: null })
   }, [cameFromEntry, navigate, pathname])
 
   // Fin de l'animation d'arrivée : la classe s'en va. Les animations des
   // écrans (forme d'onde, lueur du lecteur) remontent aussi jusqu'ici :
-  // on ne garde que celle de l'élément qui porte la classe (<main> sur
-  // téléphone, la coquille sur ordinateur).
+  // on ne garde que celle de l'élément qui porte la classe (<main>).
   function handleAnimationEnd(event) {
     if (event.target === event.currentTarget) setIsArriving(false)
   }
@@ -81,7 +86,7 @@ export function Layout() {
       {isDesktop ? (
         <>
           {skipLink}
-          <AtlasShell mainRef={mainRef} isArriving={isArriving} onArrivalEnd={handleAnimationEnd} />
+          <AtlasShell mainRef={mainRef} />
         </>
       ) : (
         <div className="app-shell">

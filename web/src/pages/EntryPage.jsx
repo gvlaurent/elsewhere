@@ -1,5 +1,5 @@
-// Rôle : l'écran d'entrée d'Elsewhere (ELS-78, ADR-0015), repris du
-// prototype de Gabriel : l'antenne en pixel art sur son île, ses ondes
+// Rôle : l'écran d'entrée d'Elsewhere sur téléphone (ELS-78, ADR-0015),
+// repris du prototype de Gabriel : l'antenne en pixel art sur son île, ses ondes
 // animées, le nom et le sous-titre, et « Touchez l'antenne pour
 // commencer » (« Cliquez sur l'antenne » à la souris, ELS-79). Toucher l'antenne ouvre l'écran des lieux, avec la
 // transition en zoom du prototype.
@@ -7,6 +7,11 @@
 // Il est placé hors de la mise en page commune (App.jsx) : ni barre
 // d'onglets ni mini-lecteur. Aucun son ne démarre ici (RGAA 4.10) : on
 // écoute seulement après avoir touché une station.
+//
+// Sur ordinateur, depuis ELS-101, cet écran n'est plus montré : « / » ouvre
+// la carte, et la colonne montre le passeport fermé (ClosedPassport.jsx),
+// dont le premier clic lance une radio. L'antenne reste celle du téléphone,
+// jusqu'à son propre passeport fermé (ELS-114).
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { Icon } from '../components/Icon.jsx'
@@ -26,10 +31,15 @@ const EXIT_ANIMATIONS = ['entry-zoom-out', 'entry-fade-out']
 // Plus long que la plus longue sortie (0,9 s).
 const EXIT_FALLBACK_MS = 1500
 
-// L'élément d'adresse « / ». Ne reçoit rien ; renvoie l'écran d'entrée à
-// l'ouverture d'Elsewhere par « / » (à chaque fois sur ordinateur, une fois
-// par séance sur téléphone), sinon une redirection vers les lieux (la règle
-// est dans entry-session.js).
+// L'élément d'adresse « / ». Ne reçoit rien. La règle d'affichage est
+// dans entry-session.js (à chaque fois sur ordinateur, une fois par séance
+// sur téléphone). Renvoie :
+// - sur ordinateur, un renvoi vers /lieux (la carte et la vue Écoute) qui
+//   demande le passeport fermé (state.closedPassport) quand la règle dit
+//   de montrer l'entrée : AtlasShell le lit une fois, et Layout l'efface de
+//   l'historique (ELS-101) ;
+// - sur téléphone, l'écran d'entrée à l'antenne, sinon un renvoi vers les
+//   lieux.
 export function EntryRoute() {
   const location = useLocation()
   const isDesktop = useDesktop()
@@ -37,6 +47,9 @@ export function EntryRoute() {
   // largeur de ce moment-là : l'écran ne disparaît pas tout seul quand
   // markEntrySeen() l'a noté vu, ni quand on redimensionne la fenêtre.
   const [showEntry] = useState(() => shouldShowEntry(location.key, { isDesktop }))
+  // replace : le bouton « retour » ne ramène pas à « / », qui renverrait
+  // aussitôt vers /lieux.
+  if (isDesktop) return <Navigate to="/lieux" replace state={showEntry ? { closedPassport: true } : null} />
   if (!showEntry) return <Navigate to="/lieux" replace />
   return <EntryPage />
 }

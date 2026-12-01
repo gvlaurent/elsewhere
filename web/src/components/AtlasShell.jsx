@@ -45,21 +45,49 @@
 // Le lecteur (PlayerProvider) n'est pas ici : il entoure la coquille dans
 // Layout.jsx, au-dessus des versions ordinateur et téléphone. Passer de
 // l'une à l'autre ne recrée jamais l'élément audio.
+//
+// Le passeport fermé (ELS-101) : à l'ouverture par « / », EntryRoute
+// renvoie ici avec state.closedPassport, et la colonne montre la couverture
+// (ClosedPassport.jsx) au lieu de la vue. La carte est déjà là. La coquille
+// garde « la couverture est ouverte » et la ferme dès qu'une radio joue,
+// quel que soit le geste (bouton de la couverture, ville de la carte,
+// recherche) : la colonne passe alors sur la vue Écoute, et le focus va à
+// son titre.
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { getPlaces } from '../api/places-api.js'
 import { useApiData } from '../hooks/use-api-data.js'
+import { usePlayer } from '../player/player-context.js'
 import { MapChoiceProvider } from '../map/MapChoiceProvider.jsx'
 import { PlacesDesktop } from '../pages/PlacesDesktop.jsx'
 import { MemberMomentsProvider } from '../passport/MemberMomentsProvider.jsx'
 import { KeepMomentProvider } from '../player/KeepMomentProvider.jsx'
+import { ClosedPassport } from './ClosedPassport.jsx'
 import { PassportColumn } from './PassportColumn.jsx'
 
 // Reçoit mainRef (la référence de la zone de contenu, que le lien
-// d'évitement de Layout.jsx met au focus), isArriving (true juste après
-// l'écran d'entrée : la coquille apparaît avec la fin du zoom) et
-// onArrivalEnd, appelée à la fin de cette animation. Renvoie la carte et la
-// colonne.
-export function AtlasShell({ mainRef, isArriving, onArrivalEnd }) {
+// d'évitement de Layout.jsx met au focus). Renvoie la carte et la colonne.
+export function AtlasShell({ mainRef }) {
   const { status, data: places, error, retry } = useApiData(getPlaces)
+  const location = useLocation()
+  const player = usePlayer()
+  // Lu une seule fois, au premier affichage : Layout efface aussitôt
+  // closedPassport de l'historique, et un rechargement ne le remontre pas.
+  const [isCoverOpen, setIsCoverOpen] = useState(() => Boolean(location.state?.closedPassport))
+  const wasCoverOpen = useRef(isCoverOpen)
+
+  // Une radio est lancée (player.station existe dès le play() du clic) :
+  // la couverture se ferme. Ajusté pendant l'affichage (le modèle « ajuster
+  // l'état quand une donnée change » de React), sans attendre un effet.
+  if (isCoverOpen && player.station) setIsCoverOpen(false)
+
+  // Après la fermeture, le focus va au titre de la vue Écoute : le bouton
+  // cliqué a disparu, et sans cela le focus retomberait sur <body>. Dans un
+  // effet : la vue doit être affichée pour recevoir le focus.
+  useEffect(() => {
+    if (wasCoverOpen.current && !isCoverOpen) mainRef.current?.querySelector('h1')?.focus()
+    wasCoverOpen.current = isCoverOpen
+  }, [isCoverOpen, mainRef])
 
   return (
     <KeepMomentProvider>
@@ -70,11 +98,11 @@ export function AtlasShell({ mainRef, isArriving, onArrivalEnd }) {
         {/* Le choix sur la carte, partagé par la carte et la colonne
             (ELS-104). */}
         <MapChoiceProvider status={status} places={places}>
-          <div className={isArriving ? 'atlas screen--arrive' : 'atlas'} onAnimationEnd={onArrivalEnd}>
+          <div className="atlas">
             <section className="atlas__map" aria-label="Carte des lieux">
               <PlacesDesktop status={status} error={error} retry={retry} />
             </section>
-            <PassportColumn mainRef={mainRef} />
+            <PassportColumn mainRef={mainRef} cover={isCoverOpen ? <ClosedPassport placesStatus={status} /> : null} />
           </div>
         </MapChoiceProvider>
       </MemberMomentsProvider>

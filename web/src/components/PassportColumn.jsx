@@ -22,6 +22,11 @@
 // haut, dans AtlasShell : il entoure la colonne et la carte, qui passe une
 // ville en pointillé dès qu'un moment y est gardé.
 //
+// Le passeport fermé (ELS-101) : à l'ouverture par « / », AtlasShell passe
+// la couverture (cover). Elle prend toute la colonne, sans en-tête ni
+// mini-lecteur, à la place de la vue : la vue de l'adresse (l'Écoute) n'est
+// pas montée tant qu'elle est là, et la page garde un seul <h1>.
+//
 // Le titre dit « Passeport » pour tous : l'API ne connaît pas de prénom
 // (un membre, c'est un e-mail), et on n'en invente pas. Le bouton rond
 // montre l'initiale de l'e-mail quand on est connecté, entourée d'un
@@ -34,8 +39,9 @@ import { Icon } from './Icon.jsx'
 import { PassportMiniPlayer } from './PassportMiniPlayer.jsx'
 
 // Reçoit mainRef, la référence de la zone de la vue (le lien d'évitement
-// de Layout.jsx lui donne le focus). Renvoie la colonne.
-export function PassportColumn({ mainRef }) {
+// de Layout.jsx lui donne le focus), et cover : la couverture du passeport
+// fermé à montrer à la place de la vue, ou null. Renvoie la colonne.
+export function PassportColumn({ mainRef, cover = null }) {
   const { pathname, search, state } = useLocation()
   const { user, loadError } = useAuth()
   // Si l'API n'a pas pu dire qui est connecté (ELS-69), on mène au compte,
@@ -62,6 +68,18 @@ export function PassportColumn({ mainRef }) {
   useEffect(() => {
     if (shouldFocusView) mainRef.current?.focus()
   }, [shouldFocusView, mainRef])
+
+  // Le passeport fermé : la couverture seule, dans la même zone de contenu
+  // (le lien d'évitement y mène aussi).
+  if (cover) {
+    return (
+      <section className="passport-column passport-column--closed" aria-label="Passeport">
+        <main id="contenu" ref={mainRef} tabIndex={-1} className="passport-column__view passport-column__view--cover">
+          {cover}
+        </main>
+      </section>
+    )
+  }
 
   // Une section nommée, et non un <aside> comme sur la maquette : la vue
   // est le <main> de la page, et un <main> ne peut pas être dans un <aside>.

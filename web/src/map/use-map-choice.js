@@ -62,7 +62,13 @@ export function useMapChoice() {
 // - chooseFromMap, chooseStation, chooseTheme : les gestes de la carte, de
 //   la recherche et des puces ;
 // - replayMoment(placeId, stationId), prefetchCity(placeId) : les gestes
-//   d'une ligne de Mes moments (ELS-104).
+//   d'une ligne de Mes moments (ELS-104). replayMoment sert aussi au bouton
+//   du passeport fermé (ELS-101) : lancer une radio précise d'une ville,
+//   lue dans le cache sans thème, pendant le clic ;
+// - selectPlace(placeId), loadCity(placeId), peekCity(placeId) : pour le
+//   passeport fermé (ELS-101) : sélectionner la ville suggérée sur la carte
+//   sans son, lire ses radios par le cache commun (une promesse), et les
+//   relire dans le cache sans attendre.
 export function useMapChoiceState({ status, places }) {
   const loadedPlaces = status === 'success' ? places : NO_PLACES
   const location = useLocation()
@@ -241,5 +247,8 @@ export function useMapChoiceState({ status, places }) {
     chooseTheme,
     replayMoment,
     prefetchCity: boards.prefetchCity,
+    selectPlace: choosePlace,
+    loadCity: boards.loadCity,
+    peekCity: boards.peekCity,
   }
 }

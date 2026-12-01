@@ -69,8 +69,12 @@ export function ListenView() {
     <section className="listen-view" aria-label="En écoute">
       {/* Le titre de la vue, lu par le lecteur d'écran mais pas dessiné :
           la ville en grand (h2) le montre déjà. Chaque vue a ainsi un seul
-          <h1>, comme les autres écrans. */}
-      <h1 className="visually-hidden">En écoute</h1>
+          <h1>, comme les autres écrans. tabIndex -1 : à la fermeture du
+          passeport fermé (ELS-101), AtlasShell y met le focus, sans en faire
+          une étape de la touche Tab. */}
+      <h1 className="visually-hidden" tabIndex={-1}>
+        En écoute
+      </h1>
       <div className="listen-view__card">
         {player.station ? (
           <NowListening player={player} keeping={keeping} />
