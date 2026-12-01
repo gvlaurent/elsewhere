@@ -38,7 +38,7 @@ const ATLAS_COLORS = {
 // seulement les couleurs des jetons.
 const TEXT_PAIRS = [
   ['--encre', '--papier', 'texte sur la carte'],
-  ['--encre-claire', '--papier', 'texte secondaire sur la carte'],
+  ['--encre-claire', '--papier', 'texte secondaire sur la carte, dont le message sous la recherche (ELS-99)'],
   ['--tampon-magenta', '--papier', 'ville sélectionnée sur la carte'],
   ['--encre', '--page-passeport', 'texte sur une carte claire de la colonne'],
   ['--encre-claire', '--page-passeport', 'texte secondaire sur une carte claire'],

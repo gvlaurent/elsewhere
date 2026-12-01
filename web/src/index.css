@@ -1275,7 +1275,10 @@ html:has(.entry--leaving) {
   padding: 28px 36px;
 }
 
+/* « Elsewhere », en tête de la ligne au-dessus de la carte (ELS-99) : il
+   garde sa taille, la recherche et les puces prennent le reste. */
 .places-desktop__brand {
+  flex: none;
   margin: 0;
   font-family: var(--police-titre);
   font-size: 30px;
@@ -1986,16 +1989,13 @@ html:has(.entry--leaving) {
    Couleurs et polices : seulement les jetons d'ELS-96 (atlas-tokens.css).
    ========================================================================== */
 
-/* Une seule ligne : la marque et la recherche gardent leur taille, les
-   puces prennent le reste et défilent si elles débordent. */
+/* Une seule ligne : la marque (.places-desktop__brand, plus haut, avec la
+   coquille) et la recherche gardent leur taille, les puces prennent le
+   reste et défilent si elles débordent. */
 .places-desktop__bar {
   display: flex;
   align-items: center;
   gap: 16px;
-}
-
-.places-desktop__brand {
-  flex: none;
 }
 
 /* Le message annoncé (ville remise à vide, filtre revenu à « Tout »). Vide,

@@ -98,8 +98,10 @@ const lagosPoint = () => screen.getByRole('button', { name: 'Lagos, Nigeria, 2 r
 const dakarPoint = () => screen.getByRole('button', { name: 'Dakar, Sénégal, 1 radio' })
 // L'étiquette de la ville choisie, sous son point (décorative).
 const mapLabel = () => document.querySelector('.map-label')
-// La zone annoncée de la carte (« Clique encore pour écouter »).
+// La zone annoncée de la carte (« Choisis-la encore pour écouter »).
 const mapStatus = () => document.querySelector('.places-map > [role="status"]')
+// Le message au milieu de la carte (« Chargement… », thème vide), annoncé.
+const mapMessage = () => document.querySelector('.places-map__message')
 
 // Attend que les radios d'une ville, lues d'avance au survol ou au focus,
 // soient arrivées. Reçoit le faux fetch et le chemin de la demande.
@@ -189,10 +191,10 @@ describe('Page des lieux sur ordinateur : la carte Atlas et ses villes (ELS-98)'
     // L'étiquette de la ville choisie : son nom, son heure et ses radios.
     expect(mapLabel()).toHaveTextContent('Dakar')
     expect(mapLabel()).toHaveTextContent('21 h 58, 1 radio')
-    expect(mapLabel()).not.toHaveTextContent('Clique encore')
+    expect(mapLabel()).not.toHaveTextContent('Choisis-la encore')
   })
 
-  it('clic sur une ville dont les radios ne sont pas encore lues : aucun son ; « Clique encore pour écouter » ; le clic suivant joue', async () => {
+  it('clic sur une ville dont les radios ne sont pas encore lues : aucun son ; « Choisis-la encore pour écouter » ; le clic suivant joue', async () => {
     const { play } = stubAudio()
     let answer
     const pending = new Promise((resolve) => {
@@ -204,8 +206,8 @@ describe('Page des lieux sur ordinateur : la carte Atlas et ses villes (ELS-98)'
 
     expect(play).not.toHaveBeenCalled()
     expect(lagosPoint()).toHaveAttribute('aria-pressed', 'true')
-    expect(mapLabel()).toHaveTextContent('Clique encore pour écouter.')
-    expect(mapStatus()).toHaveTextContent('Lagos : clique encore pour écouter.')
+    expect(mapLabel()).toHaveTextContent('Choisis-la encore pour écouter.')
+    expect(mapStatus()).toHaveTextContent('Lagos : choisis-la encore pour écouter.')
     // La colonne est sur la vue Écoute, sans radio lancée.
     expect(screen.getByText('Choisis une ville sur la carte pour l’écouter.')).toBeInTheDocument()
 
@@ -217,7 +219,7 @@ describe('Page des lieux sur ordinateur : la carte Atlas et ses villes (ELS-98)'
 
     expect(play).toHaveBeenCalledTimes(1)
     expect(theAudio()).toHaveAttribute('src', 'https://flux.example/cool')
-    expect(mapLabel()).not.toHaveTextContent('Clique encore')
+    expect(mapLabel()).not.toHaveTextContent('Choisis-la encore')
     expect(mapStatus()).toHaveTextContent('')
   })
 
@@ -229,7 +231,7 @@ describe('Page des lieux sur ordinateur : la carte Atlas et ses villes (ELS-98)'
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Erreur interne du serveur')
     expect(play).not.toHaveBeenCalled()
-    expect(mapLabel()).not.toHaveTextContent('Clique encore')
+    expect(mapLabel()).not.toHaveTextContent('Choisis-la encore')
   })
 
   it('cliquer la ville qui joue déjà ne relance pas le son', async () => {
@@ -295,8 +297,8 @@ describe('Page des lieux sur ordinateur : la colonne ne change de vue que si le 
 
     expect(play).not.toHaveBeenCalled()
     expect(isListenViewShown()).toBe(false)
-    expect(mapLabel()).toHaveTextContent('Clique encore pour écouter.')
-    expect(mapStatus()).toHaveTextContent('Lagos : clique encore pour écouter.')
+    expect(mapLabel()).toHaveTextContent('Choisis-la encore pour écouter.')
+    expect(mapStatus()).toHaveTextContent('Lagos : choisis-la encore pour écouter.')
 
     await act(async () => answer(API['GET /places/2/stations']))
     fireEvent.click(lagosPoint())
@@ -698,17 +700,72 @@ describe('Page des lieux sur ordinateur : la recherche (ELS-99)', () => {
     expect(lagosPoint()).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('une ville pas encore lue : choisie sans son, avec « Clique encore pour écouter », comme sur la carte', async () => {
+  it('Entrée sur une ville pas encore lue : aucun son, « Choisis-la encore pour écouter » ; elle reste la suggestion active, et un second Entrée la lance dans le geste', async () => {
     const { play } = stubAudio()
     const user = userEvent.setup()
-    await openDesktopPlaces({ 'GET /places/2/stations': () => new Promise(() => {}) })
+    let answer
+    const pending = new Promise((resolve) => {
+      answer = resolve
+    })
+    await openDesktopPlaces({ 'GET /places/2/stations': () => pending })
     await user.type(searchBox(), 'lagos')
 
+    // Frappe rapide : Entrée avant que les radios de Lagos soient arrivées.
     fireEvent.keyDown(searchBox(), { key: 'Enter' })
 
     expect(play).not.toHaveBeenCalled()
     expect(lagosPoint()).toHaveAttribute('aria-pressed', 'true')
-    expect(mapLabel()).toHaveTextContent('Clique encore pour écouter.')
+    expect(mapLabel()).toHaveTextContent('Choisis-la encore pour écouter.')
+    // La ville reste dans le champ, comme suggestion active.
+    expect(searchBox()).toHaveValue('lagos')
+    const active = searchBox().getAttribute('aria-activedescendant')
+    expect(document.getElementById(active)).toHaveTextContent('Lagos, Nigeria')
+
+    await act(async () => answer(API['GET /places/2/stations']))
+    fireEvent.keyDown(searchBox(), { key: 'Enter' })
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(theAudio()).toHaveAttribute('src', 'https://flux.example/cool')
+    expect(searchBox()).toHaveValue('')
+    expect(suggestionList()).not.toBeInTheDocument()
+  })
+
+  it('les flèches lisent d’avance la ville active, même au-delà des 3 premières : Entrée la lance alors dans le geste', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    // Quatre villes du Nigeria : « nigeria » les trouve toutes, et seules
+    // les 3 premières sont lues d'avance pendant la frappe.
+    const cities = [
+      LAGOS,
+      { ...LAGOS, id: 4, name: 'Abuja', latitude: 9.07, longitude: 7.4 },
+      { ...LAGOS, id: 5, name: 'Kano', latitude: 12, longitude: 8.52 },
+      { ...LAGOS, id: 6, name: 'Ibadan', latitude: 7.38, longitude: 3.94 },
+    ]
+    const ibadan = cities[3]
+    const fetchMock = await openDesktopPlaces({
+      'GET /places': { status: 200, body: { places: cities } },
+      'GET /places/4/stations': { status: 200, body: { place: boardPlace(cities[1]), stations: [BEAT_FM] } },
+      'GET /places/5/stations': { status: 200, body: { place: boardPlace(cities[2]), stations: [BEAT_FM] } },
+      'GET /places/6/stations': { status: 200, body: { place: boardPlace(ibadan), stations: [SABAR_FM] } },
+    })
+    await user.type(searchBox(), 'nigeria')
+    await vi.waitFor(() => expect(callsTo(fetchMock, 'GET', '/places/5/stations')).toHaveLength(1))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect(callsTo(fetchMock, 'GET', '/places/6/stations')).toHaveLength(0)
+    const options = within(suggestionList()).getAllByRole('option')
+    expect(options[3]).toHaveTextContent('Ibadan, Nigeria')
+
+    // Quatre flèches : Ibadan, 4e suggestion, devient active ; ses radios
+    // sont lues d'avance, comme celles des 3 premières.
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}')
+    expect(searchBox()).toHaveAttribute('aria-activedescendant', options[3].id)
+    await boardRead(fetchMock, '/places/6/stations')
+
+    fireEvent.keyDown(searchBox(), { key: 'Enter' })
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(theAudio()).toHaveAttribute('src', 'https://flux.example/sabar')
+    expect(callsTo(fetchMock, 'GET', '/places/6/stations')).toHaveLength(1)
   })
 
   it('clic sur une radio : elle joue pendant le clic même, sa ville est choisie, et la colonne passe à l’Écoute', async () => {
@@ -787,6 +844,30 @@ describe('Page des lieux sur ordinateur : les puces de thèmes (ELS-99)', () => 
     await user.clear(searchBox())
     await user.type(searchBox(), 'lagos')
     await vi.waitFor(() => expect(suggestionNames()).toEqual(['Lagos, Nigeria', 'Cool FM — Lagos, Nigeria']))
+  })
+
+  it('tant que la liste du thème n’est pas arrivée : aucune ville sur la carte ni dans la recherche, et « Chargement… » annoncé', async () => {
+    const user = userEvent.setup()
+    let answer
+    const pending = new Promise((resolve) => {
+      answer = resolve
+    })
+    await openDesktopPlaces({ 'GET /places?theme=jazz': () => pending })
+
+    await chooseTheme(user, 'Jazz')
+
+    // Dakar n'a aucune radio Jazz : elle ne doit jamais pouvoir être choisie.
+    expect(screen.queryByRole('list', { name: 'Villes en direct sur la carte' })).not.toBeInTheDocument()
+    expect(mapMessage()).toHaveAttribute('role', 'status')
+    expect(mapMessage()).toHaveTextContent('Chargement…')
+    await user.type(searchBox(), 'dakar')
+    expect(suggestionList()).not.toBeInTheDocument()
+
+    await act(async () => answer(API['GET /places?theme=jazz']))
+    expect(within(mapPoints()).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Lagos, Nigeria, 1 radio',
+    ])
+    expect(mapMessage()).toHaveTextContent('')
   })
 
   it('un thème sans radio : « Aucune radio de ce thème en ce moment » sur la carte, sans aucune ville', async () => {

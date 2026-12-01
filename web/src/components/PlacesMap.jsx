@@ -57,7 +57,7 @@ export const HOVER_PREFETCH_DELAY_MS = 120
 // - selectedId : l'identifiant de la ville choisie, ou null ;
 // - stamped : un Set des villes tamponnées (clés stampKey), vide sans compte ;
 // - hint : l'indice de la ville choisie dont le son n'a pas pu partir,
-//   { placeId, text } (« Clique encore pour écouter. », « Aucune radio en
+//   { placeId, text } (« Choisis-la encore pour écouter. », « Aucune radio en
 //   direct ici pour l'instant. »), ou null ;
 // - isMember : un membre est-il connecté ? (la légende ne parle des villes
 //   tamponnées qu'à lui, comme les cercles) ;
@@ -452,7 +452,7 @@ function GroupList({ places, selectedId, onChoose, onPrefetch, onClose }) {
 
 // L'étiquette de la ville choisie, sous son point : « Séoul » et « 17 h 24,
 // 24 radios », comme sur la maquette, et l'indice si le son n'a pas pu
-// partir (« Clique encore pour écouter. », « Aucune radio en direct ici
+// partir (« Choisis-la encore pour écouter. », « Aucune radio en direct ici
 // pour l'instant. »). Reçoit le point, la ville et l'indice (ou null). Décorative pour le lecteur d'écran (aria-hidden) : le bouton de la
 // ville dit déjà son nom et qu'il est choisi, et le message est annoncé par
 // la zone role="status" de la carte.

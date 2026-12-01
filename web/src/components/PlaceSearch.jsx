@@ -10,28 +10,35 @@
 // Elle suit le motif « combobox » d'ARIA 1.2 (liste de suggestions
 // attachée à un champ) : le focus reste dans le champ ; les flèches
 // déplacent une suggestion « active », que le lecteur d'écran lit grâce à
-// aria-activedescendant ; Entrée la choisit ; Échap ferme la liste, puis
-// vide le champ.
+// aria-activedescendant ; Entrée la choisit (la première, sans suggestion
+// active) ; Échap ferme la liste, puis vide le champ. Taper un pays propose
+// ses villes : il n'y a pas de suggestion « pays » à part.
 //
 // D'où viennent les suggestions, sans aucun appel réseau au moment du
 // choix (règle Safari : play() dans le geste, jamais après une attente) :
 // - les villes : la liste des lieux, déjà dans le navigateur ;
 // - les radios : les tableaux du direct déjà lus, dans le cache de la carte
-//   (map/use-place-boards.js, ELS-98) : villes survolées ou choisies, et
-//   les 3 premières villes trouvées, lues d'avance pendant la frappe.
-// Limite assumée (ADR-0026) : une radio se trouve par son nom seulement si
-// sa ville a déjà été lue ; par le nom de sa ville, toujours.
+//   (map/use-place-boards.js, ELS-98) : villes survolées ou choisies, les
+//   3 premières villes trouvées, lues d'avance pendant la frappe, et la
+//   ville active, lue d'avance quand les flèches s'y arrêtent.
+// Limite assumée (ADR-0026 §7, ELS-118) : une radio se trouve par son nom
+// seulement si sa ville a déjà été lue ; par le nom de sa ville, toujours.
+//
+// Une ville choisie dont les radios ne sont pas encore lues (frappe
+// rapide) reste dans le champ comme suggestion active : la carte dit
+// « Choisis-la encore pour écouter », et un second Entrée (ou clic) joue.
 //
 // La comparaison est celle du téléphone (places/match-place.js, ELS-92) :
 // une seule logique pour les deux tailles d'écran.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { boardKey } from '../map/use-place-boards.js'
+import { CHOICE } from '../map/use-choose-or-play.js'
 import { buildSuggestions, filterPlaces, isSearchable } from '../places/match-place.js'
 import { Icon } from './Icon.jsx'
 import { PixelFlag } from './PixelArt.jsx'
 
-// Le délai après la dernière lettre avant de lire d'avance les radios des
-// villes trouvées : on ne demande pas les radios de chaque lettre tapée.
+// Le délai après la dernière lettre (ou la dernière flèche) avant de lire
+// d'avance les radios des villes trouvées : on ne demande pas les radios
+// de chaque lettre tapée.
 export const SEARCH_PREFETCH_DELAY_MS = 150
 
 // Le nombre de villes trouvées dont on lit les radios d'avance, au plus,
@@ -51,15 +58,14 @@ function countText(count) {
 
 // Reçoit :
 // - places : les lieux visibles sur la carte (ceux du thème choisi, ou tous) ;
-// - themeSlug : le thème du filtre, ou null (clé des tableaux du cache) ;
-// - peekBoard(key), loadBoard(key) : le cache des tableaux de la carte
-//   (usePlaceBoards) ;
+// - peekBoard(id), loadBoard(id) : le cache des tableaux de la carte, déjà
+//   lié au thème du filtre (PlacesDesktop.jsx) ;
 // - onChoosePlace(id) : une ville est choisie (même chemin que le clic sur
-//   la carte) ;
+//   la carte) ; renvoie CHOICE (map/use-choose-or-play.js) ;
 // - onChooseStation(placeId, stationId) : une radio est choisie.
 // Les deux sont appelées pendant le geste (clic ou Entrée) : le son peut y
 // partir. Renvoie le champ, sa liste et la zone annoncée.
-export function PlaceSearch({ places, themeSlug, peekBoard, loadBoard, onChoosePlace, onChooseStation }) {
+export function PlaceSearch({ places, peekBoard, loadBoard, onChoosePlace, onChooseStation }) {
   const [query, setQuery] = useState('')
   // La liste peut être fermée (Échap, focus parti) sans vider le champ.
   const [isOpen, setIsOpen] = useState(false)
@@ -80,7 +86,7 @@ export function PlaceSearch({ places, themeSlug, peekBoard, loadBoard, onChooseP
   const matchedPlaces = useMemo(() => (searchable ? filterPlaces(places, query) : []), [searchable, places, query])
   // Les tableaux déjà lus des villes visibles, lus dans le cache sans
   // attendre (peek) : seulement à partir de 2 lettres.
-  const boards = searchable ? places.map((place) => peekBoard(boardKey(place.id, themeSlug))).filter(Boolean) : []
+  const boards = searchable ? places.map((place) => peekBoard(place.id)).filter(Boolean) : []
   const suggestions = buildSuggestions(places, boards, query)
   const isListShown = isOpen && suggestions.length > 0
   const activeIndex = suggestions.findIndex((item) => item.key === activeKey)
@@ -94,25 +100,32 @@ export function PlaceSearch({ places, themeSlug, peekBoard, loadBoard, onChooseP
     countRef.current = suggestions.length
   })
 
-  // Lecture d'avance des radios des 3 premières villes trouvées, après un
-  // court arrêt de la frappe. loadBoard ne relance jamais une lecture déjà
-  // faite ou en cours (même cache que la carte).
+  // Les villes dont on lit les radios d'avance, après un court arrêt de la
+  // frappe ou des flèches : les 3 premières trouvées, et la ville active si
+  // elle est plus bas. Le texte de leurs identifiants sert de dépendance :
+  // l'effet ne repart que si la liste change vraiment.
+  const activePlaceId = active?.kind === 'place' ? active.place.id : null
+  const prefetchIds = matchedPlaces.slice(0, PREFETCH_CITY_COUNT).map((place) => place.id)
+  if (activePlaceId !== null && !prefetchIds.includes(activePlaceId)) prefetchIds.push(activePlaceId)
+  const prefetchList = prefetchIds.join(',')
+
+  // La lecture d'avance elle-même. loadBoard ne relance jamais une lecture
+  // déjà faite ou en cours (même cache que la carte).
   useEffect(() => {
-    if (matchedPlaces.length === 0) return undefined
+    if (prefetchList === '') return undefined
     const timer = setTimeout(() => {
-      for (const place of matchedPlaces.slice(0, PREFETCH_CITY_COUNT)) {
-        const key = boardKey(place.id, themeSlug)
-        if (peekBoard(key)) continue
+      for (const id of prefetchList.split(',').map(Number)) {
+        if (peekBoard(id)) continue
         // Asynchrone : la réponse arrive plus tard ; elle redessine la
         // liste. Une erreur ne dit rien ici (la ville reste proposée).
-        loadBoard(key).then(
+        loadBoard(id).then(
           () => setBoardArrivals((count) => count + 1),
           () => {},
         )
       }
     }, SEARCH_PREFETCH_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [matchedPlaces, themeSlug, peekBoard, loadBoard])
+  }, [prefetchList, peekBoard, loadBoard])
 
   // Annonce le nombre de suggestions une fois la frappe arrêtée : une seule
   // fois par recherche, même si des radios arrivent ensuite.
@@ -130,14 +143,20 @@ export function PlaceSearch({ places, themeSlug, peekBoard, loadBoard, onChooseP
     setActiveKey(null)
   }
 
-  // Choisit une suggestion : vide le champ, ferme la liste, puis prévient
-  // la page, toujours pendant le geste (le son peut y partir).
+  // Choisit une suggestion : prévient la page pendant le geste (le son peut
+  // y partir), puis vide le champ et ferme la liste. Une ville dont les
+  // radios ne sont pas encore lues reste dans le champ comme suggestion
+  // active, la liste ouverte : le geste suivant (Entrée ou clic) jouera.
   function choose(item) {
+    const result = item.kind === 'place' ? onChoosePlace(item.place.id) : onChooseStation(item.place.id, item.station.id)
+    if (result === CHOICE.PENDING) {
+      setIsOpen(true)
+      setActiveKey(item.key)
+      return
+    }
     setQuery('')
     setIsOpen(false)
     setActiveKey(null)
-    if (item.kind === 'place') onChoosePlace(item.place.id)
-    else onChooseStation(item.place.id, item.station.id)
   }
 
   // Les touches du motif combobox. Les autres font leur travail habituel.
