@@ -6,6 +6,7 @@
 // mène quand personne n'est connecté. Sur téléphone, ces adresses gardent
 // leurs écrans actuels jusqu'au tiroir (ELS-113).
 //
+//   ← Retour à l'écoute                     ← lien bleu ciel, fond encre
 //   Fais tamponner ton passeport
 //   Sans compte, tu écoutes déjà…
 //   [ Se connecter ][ Créer mon passeport ]   ← deux liens, un par adresse
@@ -23,11 +24,13 @@
 // navigation ({ from }) ; les onglets la transmettent. Après le succès, on
 // y revient (passport/return-to.js), la vue Écoute par défaut. Le moment
 // tamponné sans compte part tout seul : KeepMomentProvider, monté une fois
-// dans la colonne, l'envoie dès que le membre est connecté (ELS-26).
+// dans AtlasShell (depuis ELS-98), l'envoie dès que le membre est connecté
+// (ELS-26).
 import { useEffect, useRef } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { returnPathAfterSignIn } from '../passport/return-to.js'
+import { Icon } from './Icon.jsx'
 import { LoginForm } from './LoginForm.jsx'
 import { PendingMomentNote } from './PendingMomentNote.jsx'
 import { RegisterForm } from './RegisterForm.jsx'
@@ -67,6 +70,12 @@ export function SignInView({ tab }) {
 
   return (
     <div className="sign-in">
+      {/* La vue a son rendu Atlas (hasAtlasPage, passport-views.js) : elle
+          pose elle-même son lien de retour, la colonne n'en ajoute pas. */}
+      <Link className="back-link sign-in__back" to="/lieux">
+        <Icon name="back" />
+        Retour à l’écoute
+      </Link>
       <h1 className="sign-in__title">Fais tamponner ton passeport</h1>
       <p className="sign-in__lead">
         Sans compte, tu écoutes déjà toutes les radios. Avec un compte, tes moments gardés te suivent sur tous

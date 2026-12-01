@@ -1,6 +1,6 @@
 # ADR-0019 : la capitale de chaque pays devient un lieu, tirée de Natural Earth ; la carte passe en points, et « Surprends-moi » tire par l'API
 
-Date : 29 novembre 2026 (ELS-70). Statut : accepté.
+Date : 29 novembre 2026 (ELS-70). Statut : accepté ; sur ordinateur, la carte en points est remplacée par l'[ADR-0027](0027-carte-atlas-cliquable-projection-regroupement-et-son-dans-le-clic.md) (ELS-98, 1er décembre 2026) : la carte Atlas en pointillé, une ville par point et des points groupés à moins de 12 px à l'écran (au lieu d'un point par case de la grille), un seul arrêt de Tab et les flèches (au lieu de points hors de l'ordre de tabulation). Le tirage de « Surprends-moi » par l'API et la capitale de chaque pays sont gardés.
 
 ## Contexte
 

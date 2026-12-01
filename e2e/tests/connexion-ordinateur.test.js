@@ -33,7 +33,9 @@ test('sur ordinateur, on crée son passeport dans la colonne sans couper la radi
 
   await test.step('écouter une radio, puis ouvrir la connexion par le bouton rond', async () => {
     await page.goto('/lieux');
-    await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
+    // Lagos par le menu « Lieu », qui ne lance aucun son : depuis ELS-98,
+    // un clic sur la ville de la carte lancerait déjà une de ses radios.
+    await page.getByRole('combobox', { name: 'Lieu' }).selectOption({ label: 'Nigeria — Lagos' });
     const radioMenu = page.getByRole('combobox', { name: 'Radio' });
     const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
     await radioMenu.selectOption(await groove.getAttribute('value'));

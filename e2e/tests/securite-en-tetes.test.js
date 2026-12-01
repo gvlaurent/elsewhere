@@ -132,7 +132,7 @@ const SCREENS = [
 // Écoute de la colonne passeport est le lecteur (ELS-97). Ne renvoie rien.
 async function listenToLagosGroove(page, desktop) {
   if (desktop) {
-    await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
+    await page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' }).click();
     const radioMenu = page.getByRole('combobox', { name: 'Radio' });
     const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
     await radioMenu.selectOption(await groove.getAttribute('value'));

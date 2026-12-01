@@ -7,9 +7,14 @@
 import { defineConfig } from '@playwright/test';
 import { API_PORT, WEB_PORT, hasDatabase } from './support/environment.js';
 
-// Les ports et la présence de la base (DATABASE_URL, lue au besoin dans
-// api/.env) sont réglés dans support/environment.js. Sans base, aucun
-// serveur n'est lancé, et chaque test se saute lui-même (support/fixtures.js).
+// Les ports (E2E_API_PORT et E2E_WEB_PORT, 3100 et 4173 par défaut) et la
+// présence de la base (DATABASE_URL, lue au besoin dans api/.env) sont
+// réglés dans support/environment.js. Tout ce qui dépend des ports les lit
+// ici : l'adresse de base du navigateur, les deux serveurs et le relais /api
+// de Vite. L'API ne vérifie pas l'origine des requêtes (pas de CORS : même
+// adresse que l'interface, grâce au relais), rien d'autre à régler.
+// Sans base, aucun serveur n'est lancé, et chaque test se saute lui-même
+// (support/fixtures.js).
 
 export default defineConfig({
   testDir: './tests',
@@ -19,7 +24,8 @@ export default defineConfig({
   // la même base jetable ; en série, un échec se lit sans ambiguïté.
   workers: 1,
   // En CI, un test qui échoue est rejoué une fois : une lenteur passagère
-  // du réseau vers Supabase ne doit pas bloquer le déploiement à tort.
+  // de la machine de la CI (navigateur, base) ne doit pas bloquer le
+  // déploiement à tort. Un test relancé est signalé « flaky » au rapport.
   retries: process.env.CI ? 1 : 0,
   // Un test.only oublié ferait sauter tous les autres : refusé en CI.
   forbidOnly: Boolean(process.env.CI),
@@ -48,7 +54,14 @@ export default defineConfig({
           command: 'node --env-file-if-exists=.env ../e2e/servers/start-api.js',
           cwd: '../api',
           url: `http://localhost:${API_PORT}/api/health`,
-          // Les migrations sur Supabase prennent quelques secondes.
+          // Le port choisi ici, imposé au lanceur (ELS-117). Il relit
+          // support/environment.js, mais démarre avec --env-file : sans
+          // cette ligne, un E2E_API_PORT écrit dans api/.env l'emporterait
+          // chez lui et pas ici, qui lit les ports avant ce fichier, et
+          // Playwright attendrait l'API sur le mauvais port.
+          env: { E2E_API_PORT: String(API_PORT) },
+          // Les migrations prennent quelques secondes sur Supabase (en
+          // local), moins sur la base de la CI.
           timeout: 120_000,
           reuseExistingServer: false,
           // SIGTERM laisse au lanceur le temps d'effacer le schéma jetable.

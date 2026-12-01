@@ -2,24 +2,36 @@
 // réduite à ce que l'API sait déjà faire : l'e-mail, la date du
 // consentement (C2) et la déconnexion (C1). Export, modification et
 // suppression viendront avec leurs tickets (F7).
-// Sur ordinateur, l'écran s'affiche dans la colonne passeport (ELS-97),
-// assez étroite pour que les champs ne s'étirent pas.
+// Sur ordinateur, la colonne passeport (ELS-97) affiche à la place la vue
+// Compte de la refonte Atlas (AccountView.jsx, ELS-105), la page
+// d'identité du passeport. Ce fichier garde ce qui est commun aux deux :
+// qui peut voir le compte, et la déconnexion. Sur téléphone, l'écran ne
+// change pas tant que le tiroir (ELS-113) n'est pas fait.
 import { useState } from 'react'
 import { Navigate } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
+import { AccountView } from '../components/AccountView.jsx'
 import { FormAlert } from '../components/FormAlert.jsx'
 import { Icon } from '../components/Icon.jsx'
 import { SessionLoadError } from '../components/SessionLoadError.jsx'
+import { useDesktop } from '../hooks/use-desktop.js'
 import { formatLongDate } from '../time/long-date.js'
 
-// Ne reçoit rien. Renvoie la page du compte ; mène à la connexion si
-// personne n'est connecté (y compris juste après la déconnexion). Si l'API
+// Ne reçoit rien. Renvoie la page du compte (la vue Compte sur
+// ordinateur) ; mène à la connexion si personne n'est connecté. Juste
+// après la déconnexion, le téléphone mène aussi à la connexion, et
+// l'ordinateur à la vue Écoute (/lieux, ELS-105). Si l'API
 // n'a pas pu dire qui est connecté (ELS-69), on reste ici : message et
 // bouton « Réessayer », sans renvoyer un membre vers la connexion.
 export function AccountPage() {
   const { user, isLoading, loadError, logOut } = useAuth()
   const [error, setError] = useState('')
   const [isSending, setIsSending] = useState(false)
+  // Vrai seulement après une déconnexion réussie depuis cette page : c'est
+  // lui, et non isSending, qui distingue « on vient de se déconnecter ici »
+  // de « on est arrivé sans compte sur /compte ».
+  const [hasLoggedOut, setHasLoggedOut] = useState(false)
+  const isDesktop = useDesktop()
 
   // On attend la réponse de l'API avant de décider : sinon un membre
   // connecté serait renvoyé vers la connexion pendant une fraction de seconde.
@@ -27,9 +39,19 @@ export function AccountPage() {
   if (loadError) {
     return <SessionLoadError title="Mon compte" />
   }
-  // state.from (ELS-106) : sur ordinateur, la vue Connexion ramène ici
-  // après le succès. Le téléphone l'ignore.
-  if (!user) return <Navigate to="/connexion" replace state={{ from: '/compte' }} />
+  if (!user) {
+    // Contournement : logOut() efface le membre avant que handleLogOut ne
+    // reprenne la main et note hasLoggedOut. Si React dessine entre les
+    // deux, on n'affiche rien plutôt que de partir vers la connexion.
+    if (isSending && !hasLoggedOut) return null
+    // Sur ordinateur, juste après la déconnexion : la vue Écoute, avec le
+    // focus sur la zone de la vue (focusView, PassportColumn.jsx), car le
+    // bouton cliqué disparaît. Sinon (téléphone, ou arrivée sans compte) :
+    // la connexion. state.from (ELS-106) : sur ordinateur, la vue
+    // Connexion ramène ici après le succès ; le téléphone l'ignore.
+    if (hasLoggedOut && isDesktop) return <Navigate to="/lieux" replace state={{ focusView: true }} />
+    return <Navigate to="/connexion" replace state={{ from: '/compte' }} />
+  }
 
   async function handleLogOut() {
     if (isSending) return // second clic ignoré, voir RegisterForm.jsx
@@ -37,13 +59,20 @@ export function AccountPage() {
     setError('')
     try {
       await logOut()
-      // Réussi : user vaut null, la page se redessine et mène à la connexion.
+      // Réussi : user vaut null, la page se redessine et part ailleurs
+      // (voir plus haut). Le lecteur n'est pas touché : la radio continue.
+      setHasLoggedOut(true)
+      setIsSending(false)
     } catch (logOutError) {
       // La session existe encore côté serveur : on le dit, au lieu de faire
       // croire au membre qu'il est sorti.
       setError(logOutError.message)
       setIsSending(false)
     }
+  }
+
+  if (isDesktop) {
+    return <AccountView user={user} error={error} isSending={isSending} onLogOut={handleLogOut} />
   }
 
   return (

@@ -97,6 +97,11 @@ describe('Ordinateur : la vue Connexion dans la colonne, sans quitter la carte',
     expect(within(column()).getByLabelText('E-mail')).toHaveAttribute('autocomplete', 'email')
     expect(within(column()).getByLabelText('Mot de passe')).toHaveAttribute('autocomplete', 'current-password')
     expect(within(column()).getByRole('button', { name: 'Se connecter' })).toHaveAttribute('type', 'submit')
+    // La vue a son rendu Atlas (hasAtlasPage) : un seul « Retour à
+    // l'écoute », le sien, et pas celui de la colonne en double.
+    const backLinks = within(column()).getAllByRole('link', { name: 'Retour à l’écoute' })
+    expect(backLinks).toHaveLength(1)
+    expect(backLinks[0]).toHaveAttribute('href', '/lieux')
     // Plus de page séparée : la carte reste à gauche, un seul titre de niveau 1.
     expect(await within(map()).findByRole('combobox', { name: 'Lieu' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
