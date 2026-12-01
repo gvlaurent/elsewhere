@@ -13,7 +13,7 @@
 // les radios d'une ville que dans le cache (peek), jamais par le réseau.
 // Si elles n'y sont pas encore, la ville est choisie sans son, sa lecture
 // est lancée (prefetch), et c'est le geste suivant qui joue.
-import { useCallback, useEffect, useRef } from 'react'
+import { useLatestCallback } from '../hooks/use-latest-callback.js'
 import { NO_RADIO_HINT, SECOND_CLICK_HINT } from './map-text.js'
 import { placeEntry } from '../player/entry-list.js'
 import { isSoundOn, usePlayer } from '../player/player-context.js'
@@ -132,18 +132,13 @@ export function useChooseOrPlay({ themeSlug, peek, prefetch, peekAll, prefetchAl
     return CHOICE.PLAYED
   }
 
-  // La carte, la recherche et la colonne reçoivent des fonctions stables
-  // (useCallback sans dépendance), qui appellent toujours la dernière
-  // version des fonctions ci-dessus : ainsi les 200 points de la carte
-  // (memo) ne sont pas redessinés à chaque titre lu par le lecteur. La
-  // référence est mise à jour après chaque affichage (useEffect), jamais
-  // pendant. L'appel reste synchrone : play() part bien dans le geste.
-  const latestRef = useRef({ chooseFromMap, chooseStation, replayStation })
-  useEffect(() => {
-    latestRef.current = { chooseFromMap, chooseStation, replayStation }
-  })
-  const stableChooseFromMap = useCallback((id) => latestRef.current.chooseFromMap(id), [])
-  const stableChooseStation = useCallback((id, stationId) => latestRef.current.chooseStation(id, stationId), [])
-  const stableReplayStation = useCallback((id, stationId) => latestRef.current.replayStation(id, stationId), [])
-  return { chooseFromMap: stableChooseFromMap, chooseStation: stableChooseStation, replayStation: stableReplayStation }
+  // La carte, la recherche et la colonne reçoivent des fonctions stables,
+  // qui appellent toujours la dernière version des fonctions ci-dessus
+  // (hooks/use-latest-callback.js) : ainsi les 200 points de la carte
+  // (memo) ne sont pas redessinés à chaque titre lu par le lecteur.
+  return {
+    chooseFromMap: useLatestCallback(chooseFromMap),
+    chooseStation: useLatestCallback(chooseStation),
+    replayStation: useLatestCallback(replayStation),
+  }
 }

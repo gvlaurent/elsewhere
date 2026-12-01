@@ -39,11 +39,12 @@
 //
 // Jamais de faux titre : sans titre gardé, « Titre non transmis », en
 // italique.
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { NOT_LIVE_HINT, REPLAY_AGAIN_HINT, offMapHint } from '../map/map-text.js'
 import { CHOICE } from '../map/use-choose-or-play.js'
 import { useMapChoice } from '../map/use-map-choice.js'
+import { useLatestCallback } from '../hooks/use-latest-callback.js'
 import { formatMomentsLead } from '../pages/passport-text.js'
 import { stampStyle } from '../passport/stamp-style.js'
 import { useMemberMomentsData } from '../passport/use-member-moments.js'
@@ -57,8 +58,10 @@ import { MembersOnly } from './MembersOnly.jsx'
 
 const TITLE = 'Mes moments'
 // Le texte du ticket pour un moment sans titre (plus court que celui du
-// lecteur : la ligne est étroite), à l'écran comme dans le nom du bouton.
+// lecteur : la ligne est étroite). Au milieu du nom du bouton, après une
+// virgule, le même texte en minuscule (comme « titre : … »).
 const MISSING_TITLE = 'Titre non transmis'
+const MISSING_TITLE_IN_NAME = MISSING_TITLE.toLowerCase()
 const EMPTY = 'Ton passeport est vierge. Tamponne un moment depuis la vue Écoute.'
 
 // Ne reçoit rien. Renvoie la vue : le lien de retour, puis les moments du
@@ -186,19 +189,12 @@ function MemberMoments() {
   }
 
   // Les lignes reçoivent des fonctions stables (les mêmes à chaque
-  // affichage), sinon memo ne servirait à rien : chacune appelle la
-  // dernière version de replay, prefetch ou remove, mise à jour après
-  // chaque affichage, jamais pendant. useLayoutEffect et non useEffect :
-  // il passe aussitôt l'affichage fait, avant tout clic possible, alors
-  // qu'un effet ordinaire peut être retardé. L'appel reste synchrone, donc
-  // play() part bien pendant le clic.
-  const latestRef = useRef({ replay, prefetch, remove })
-  useLayoutEffect(() => {
-    latestRef.current = { replay, prefetch, remove }
-  })
-  const onReplay = useCallback((moment) => latestRef.current.replay(moment), [])
-  const onPrefetch = useCallback((moment) => latestRef.current.prefetch(moment), [])
-  const onRemove = useCallback((moment) => latestRef.current.remove(moment), [])
+  // affichage), sinon memo ne servirait à rien ; elles appellent toujours
+  // la dernière version de replay, prefetch et remove
+  // (hooks/use-latest-callback.js).
+  const onReplay = useLatestCallback(replay)
+  const onPrefetch = useLatestCallback(prefetch)
+  const onRemove = useLatestCallback(remove)
 
   let content = <p role="status">Chargement…</p>
   if (status === 'error') content = <LoadError error={error} onRetry={retry} />
@@ -264,7 +260,7 @@ const MomentLine = memo(function MomentLine({ moment, hint, onReplay, onPrefetch
   // l'angle viennent de stampStyle.
   const { line, color, angle } = stampStyle(cityKey(countryCode, placeName))
   const time = formatMomentShortTime(localTime)
-  const titleText = trackTitle ? `titre : ${trackTitle}` : MISSING_TITLE
+  const titleText = trackTitle ? `titre : ${trackTitle}` : MISSING_TITLE_IN_NAME
 
   return (
     <li className="moment-line" data-moment-id={id}>

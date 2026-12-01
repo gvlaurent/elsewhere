@@ -9,7 +9,7 @@
 // du lecteur.
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { stampStyle } from '../passport/stamp-style.js'
 import { cityKey } from '../passport/week-stamps.js'
 import { MEMBER, callsTo, renderApp, stubApi, stubAudio, stubMedia, theAudio } from '../test-utils.jsx'
@@ -123,9 +123,9 @@ describe('Vue Mes moments (ordinateur) : la liste', () => {
     expect(within(column()).getByText('4 tampons, du plus récent au plus ancien. Toi seul les vois.')).toBeInTheDocument()
     expect(rows().map((row) => within(row).getAllByRole('button')[0].getAttribute('aria-label'))).toEqual([
       'Réécouter Lagos Groove, Lagos, 30 nov., 23 h 40, titre : Fela Kuti – Zombie',
-      'Réécouter Sabar FM, Dakar, 29 nov., 7 h 05, Titre non transmis',
-      'Réécouter Radio Lima, Lima, 20 nov., 18 h 00, Titre non transmis',
-      'Réécouter Beat FM, Lagos, 19 nov., 12 h 00, Titre non transmis',
+      'Réécouter Sabar FM, Dakar, 29 nov., 7 h 05, titre non transmis',
+      'Réécouter Radio Lima, Lima, 20 nov., 18 h 00, titre non transmis',
+      'Réécouter Beat FM, Lagos, 19 nov., 12 h 00, titre non transmis',
     ])
   })
 
@@ -355,6 +355,69 @@ describe('Vue Mes moments (ordinateur) : clic sur une ligne, la radio se relance
     await act(async () => {})
 
     expect(stampStyle.mock.calls.length).toBe(drawnBefore)
+  })
+
+  it('les lignes ne se redessinent pas quand la radio transmet un nouveau titre', async () => {
+    // Le titre n'est pas écrit dans la colonne de l'ordinateur : on le lit
+    // là où le lecteur le donne au système (Media Session, ADR-0011).
+    const session = { metadata: null, setActionHandler: vi.fn() }
+    Object.defineProperty(navigator, 'mediaSession', { value: session, configurable: true })
+    vi.stubGlobal('MediaMetadata', class {
+      constructor(fields) {
+        Object.assign(this, fields)
+      }
+    })
+    onTestFinished(() => delete navigator.mediaSession)
+    stubAudio()
+    const user = userEvent.setup()
+    const title = slowRoute()
+    const fetchMock = await openMoments({ 'GET /stations/21/now-playing': title.route })
+    await user.hover(replayButton('Lagos Groove'))
+    await boardRead(fetchMock, '/places/2/stations')
+    fireEvent.click(replayButton('Lagos Groove'))
+    fireEvent.playing(theAudio())
+    await vi.waitFor(() => expect(callsTo(fetchMock, 'GET', '/stations/21/now-playing')).toHaveLength(1))
+    await act(async () => {})
+    const drawnBefore = stampStyle.mock.calls.length
+
+    // Le titre lu par la radio arrive : seul le lecteur change.
+    await act(async () =>
+      title.answer({ status: 200, body: { stationId: 21, title: 'Fela Kuti – Zombie', readAt: new Date().toISOString() } }),
+    )
+
+    expect(session.metadata.artist).toBe('Fela Kuti – Zombie')
+    expect(stampStyle.mock.calls.length).toBe(drawnBefore)
+  })
+
+  it('liste du thème en erreur : le filtre ne revient pas à « Tout » plus tard, même quand la liste finit par arriver', async () => {
+    const { play } = stubAudio()
+    const user = userEvent.setup()
+    const firstJazz = slowRoute()
+    let jazzCalls = 0
+    // Première lecture de la liste Jazz : lente, puis en erreur. Les
+    // suivantes : Dakar seule.
+    const jazzRoute = () => {
+      jazzCalls += 1
+      return jazzCalls === 1 ? firstJazz.route() : { status: 200, body: { places: [DAKAR] } }
+    }
+    const fetchMock = await openMoments({ 'GET /places?theme=jazz': jazzRoute })
+    await user.hover(replayButton('Lagos Groove'))
+    await boardRead(fetchMock, '/places/2/stations')
+    await user.click(themeChip('Jazz'))
+    fireEvent.click(replayButton('Lagos Groove'))
+    expect(play).toHaveBeenCalledTimes(1)
+
+    await act(async () => firstJazz.answer({ status: 500, body: { error: { message: 'Erreur interne du serveur', details: [] } } }))
+    // « Réessayer » : la liste arrive enfin, sans Lagos.
+    // Le « Réessayer » de la liste du thème (celui des radios de Lagos dans
+    // ce thème, non prévues par le test, s'affiche aussi).
+    const themeError = (await screen.findByText('Erreur interne du serveur')).closest('.load-error')
+    await user.click(within(themeError).getByRole('button', { name: 'Réessayer' }))
+    await vi.waitFor(() => expect(jazzCalls).toBe(2))
+    await act(async () => {})
+
+    expect(screen.queryByText(/le filtre revient à « Tout »/)).not.toBeInTheDocument()
+    expect(themeChip('Jazz')).toHaveAttribute('aria-pressed', 'true')
   })
 })
 

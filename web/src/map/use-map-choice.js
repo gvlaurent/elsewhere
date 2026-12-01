@@ -16,12 +16,13 @@
 //      ├─ PlacesDesktop   (la carte, la recherche, les thèmes)
 //      └─ PassportColumn  → MomentsView (les lignes de Mes moments)
 //
-// Ce fichier assemble trois petits hooks, un par responsabilité :
-//   use-theme-filter.js  le filtre par thème (puces, adresse /themes/:slug)
-//   use-city-boards.js   le cache des radios des villes, lié au thème
-//   use-map-hint.js      l'indice de la carte pour la ville choisie
-// Il garde ce qui les relie : la ville choisie, le message de la carte, la
-// ville demandée par une adresse et les gestes. Plusieurs états sont
+// Ce fichier assemble quatre petits hooks, un par responsabilité :
+//   use-theme-filter.js    le filtre par thème (puces, adresse /themes/:slug)
+//   use-city-boards.js     le cache des radios des villes, lié au thème
+//   use-map-hint.js        l'indice de la carte pour la ville choisie
+//   use-requested-place.js la ville demandée par une adresse /lieux/:id
+// Il garde ce qui les relie : la ville choisie, le message de la carte et
+// les gestes. Plusieurs états sont
 // « ajustés pendant l'affichage » (le modèle de React pour réagir à une
 // donnée qui change) : React ne le permet que pour l'état du composant qui
 // s'affiche. Ces hooks sont donc tous appelés ici, dans le même composant
@@ -32,6 +33,7 @@ import { useApiData } from '../hooks/use-api-data.js'
 import { useChooseOrPlay } from './use-choose-or-play.js'
 import { useCityBoards } from './use-city-boards.js'
 import { useMapHint } from './use-map-hint.js'
+import { useRequestedPlace } from './use-requested-place.js'
 import { NO_PLACES, useThemeFilter } from './use-theme-filter.js'
 
 export const MapChoiceContext = createContext(null)
@@ -69,12 +71,10 @@ export function useMapChoiceState({ status, places }) {
   const { themeSlug, setThemeSlug, themeName, themeList } = filter
   const boards = useCityBoards(themeSlug)
   const { setMapHint, shownHintFor } = useMapHint()
+  const requested = useRequestedPlace()
   // La ville choisie. Au départ, celle d'une adresse /lieux/:id ouverte
-  // directement, que desktop-redirects.jsx transmet dans l'état de
-  // navigation ; elle n'est prise que si elle est dans la liste (voir place).
-  const [placeId, setPlaceId] = useState(() =>
-    Number.isInteger(location.state?.placeId) ? location.state.placeId : null,
-  )
+  // directement ; elle n'est prise que si elle est dans la liste (voir place).
+  const [placeId, setPlaceId] = useState(requested.initialPlaceId)
   // Le message annoncé sous la ligne du haut (role="status") : ville
   // remise à vide, ou filtre revenu à « Tout ».
   const [notice, setNotice] = useState(null)
@@ -84,9 +84,6 @@ export function useMapChoiceState({ status, places }) {
   // (voir replayMoment), ou null : la liste dira si le filtre doit revenir
   // à « Tout ».
   const [awaitedPlaceId, setAwaitedPlaceId] = useState(null)
-  // La dernière navigation déjà lue (location.key change à chaque
-  // navigation, même vers la même adresse).
-  const [readLocationKey, setReadLocationKey] = useState(location.key)
 
   const place = loadedPlaces.find((candidate) => candidate.id === placeId) ?? null
   // Les radios de la ville choisie, du même cache : seulement pour dire
@@ -100,6 +97,13 @@ export function useMapChoiceState({ status, places }) {
     return loadedPlaces.find((candidate) => candidate.id === id)?.name ?? null
   }
 
+  // La ville a-t-elle une radio du thème choisi ? Reçoit son identifiant ;
+  // renvoie true ou false. À n'appeler qu'une fois la liste du thème lue
+  // (themeList non null).
+  function inTheme(id) {
+    return themeList.some((candidate) => candidate.id === id)
+  }
+
   // Le filtre revient à « Tout », parce qu'une ville hors du thème choisi a
   // été demandée (par une adresse ou par Mes moments), et on le dit. Reçoit
   // l'identifiant de la ville. Pas de message pour une ville inconnue.
@@ -109,26 +113,26 @@ export function useMapChoiceState({ status, places }) {
     setNotice(name ? `${name} n’a aucune radio du thème ${themeName} : le filtre revient à « Tout ».` : null)
   }
 
-  // Une nouvelle navigation porte une ville ou un thème demandé (renvoi de
-  // /lieux/:id ou /themes/:slug, desktop-redirects.jsx) : on le prend
-  // comme au premier affichage. Fait pendant l'affichage, une fois par
-  // navigation (le modèle « ajuster l'état quand une donnée change » de
-  // React, comme plus bas). Une ville demandée qui n'a aucune radio du
-  // thème choisi ramène le filtre à « Tout » : on a demandé cette ville.
-  if (location.key !== readLocationKey) {
-    setReadLocationKey(location.key)
-    const askedId = location.state?.placeId
-    if (Number.isInteger(askedId)) {
-      setPlaceId(askedId)
-      setNotice(null)
-      setMapHint(null)
-      setAwaitedPlaceId(null)
-      if (themeList !== null && !themeList.some((candidate) => candidate.id === askedId) && placeName(askedId)) {
-        backToAll(askedId)
-      }
-    }
-    if (typeof location.state?.themeSlug === 'string') filter.requestTheme(location.state.themeSlug)
+  // Une nouvelle navigation porte une ville demandée (renvoi de /lieux/:id,
+  // use-requested-place.js) : on la prend comme au premier affichage,
+  // pendant l'affichage (le modèle « ajuster l'état quand une donnée
+  // change » de React, comme plus bas). Une ville demandée qui n'a aucune
+  // radio du thème choisi ramène le filtre à « Tout » : on a demandé cette
+  // ville.
+  const askedId = requested.askedPlaceId
+  if (askedId !== null) {
+    setPlaceId(askedId)
+    setNotice(null)
+    setMapHint(null)
+    setAwaitedPlaceId(null)
+    if (themeList !== null && !inTheme(askedId) && placeName(askedId)) backToAll(askedId)
   }
+
+  // La liste du thème n'a pas pu être lue : la carte montre toutes les
+  // villes, la ville d'un moment n'est donc pas cachée. On cesse d'attendre
+  // cette liste, pour que le filtre ne revienne pas à « Tout » plus tard,
+  // sans geste, quand « Réessayer » la ramènera.
+  if (awaitedPlaceId !== null && filter.themePlaces.status === 'error') setAwaitedPlaceId(null)
 
   // Thème choisi, liste filtrée arrivée : si la ville choisie n'a aucune
   // radio de ce thème, elle n'est plus choisie, avec un message annoncé.
@@ -140,7 +144,7 @@ export function useMapChoiceState({ status, places }) {
   if (themeList !== null && themeList !== checkedThemeList) {
     setCheckedThemeList(themeList)
     if (awaitedPlaceId !== null) setAwaitedPlaceId(null)
-    if (placeId !== null && !themeList.some((candidate) => candidate.id === placeId)) {
+    if (placeId !== null && !inTheme(placeId)) {
       if (placeId === awaitedPlaceId) {
         backToAll(placeId)
       } else {
@@ -205,15 +209,14 @@ export function useMapChoiceState({ status, places }) {
   // Ensuite seulement, si un thème est choisi et que la ville n'en fait
   // pas partie, le filtre revient à « Tout », comme pour une ville demandée
   // par une adresse : sinon la ville choisie serait cachée sur la carte.
-  // Si la liste du thème n'est pas encore là (themeList vaut null), on ne
-  // sait pas encore : la ville est notée, et la décision se prend quand la
-  // liste arrive (plus haut). En cas d'erreur de cette liste, la carte
-  // montre déjà toutes les villes : le filtre reste.
+  // Si la liste du thème est en cours de lecture, on ne sait pas encore :
+  // la ville est notée, et la décision se prend quand la liste arrive (plus
+  // haut). En cas d'erreur de cette liste, la carte montre déjà toutes les
+  // villes : le filtre reste.
   function replayMoment(id, stationId) {
     const choice = replayStation(id, stationId)
-    if (themeSlug === null) return choice
-    if (themeList === null) setAwaitedPlaceId(id)
-    else if (!themeList.some((candidate) => candidate.id === id)) backToAll(id)
+    if (filter.isThemeLoading) setAwaitedPlaceId(id)
+    else if (themeList !== null && !inTheme(id)) backToAll(id)
     return choice
   }
 

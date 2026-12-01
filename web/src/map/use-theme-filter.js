@@ -31,18 +31,20 @@ function loadThemePlaces(themeSlug) {
 // - themeList : les lieux du thème, une fois lus (null sans thème, pendant
 //   la lecture ou en cas d'erreur) ;
 // - isThemeLoading : un thème est choisi et sa liste n'est pas arrivée ;
-// - visiblePlaces : les villes que le filtre laisse voir ;
-// - requestTheme(slug) : un thème demandé par une adresse, choisi dès que
-//   la liste des thèmes dit qu'il existe.
+// - visiblePlaces : les villes que le filtre laisse voir.
+// C'est le seul endroit qui lit le thème demandé par une adresse
+// /themes/:slug, au premier affichage comme aux navigations suivantes.
 export function useThemeFilter(loadedPlaces) {
   const location = useLocation()
   const [themeSlug, setThemeSlug] = useState(null)
-  // Le thème d'une adresse /themes/:slug ouverte directement (ELS-87),
-  // transmis par desktop-redirects.jsx (state.themeSlug), en attente de la
-  // liste des thèmes : il n'est appliqué que s'il y figure.
-  const [requestedTheme, setRequestedTheme] = useState(() =>
-    typeof location.state?.themeSlug === 'string' ? location.state.themeSlug : null,
-  )
+  // Le thème d'une adresse /themes/:slug (ELS-87), transmis par
+  // desktop-redirects.jsx (state.themeSlug), au premier affichage ou à une
+  // navigation suivante, en attente de la liste des thèmes : il n'est
+  // appliqué que s'il y figure.
+  const [requestedTheme, setRequestedTheme] = useState(() => themeSlugOf(location.state))
+  // La dernière navigation déjà lue (location.key change à chaque
+  // navigation, même vers la même adresse).
+  const [readLocationKey, setReadLocationKey] = useState(location.key)
   const themes = useApiData(getThemes)
   const themePlaces = useApiData(loadThemePlaces, themeSlug)
   const themeName = themes.data?.find((theme) => theme.slug === themeSlug)?.name ?? themeSlug
@@ -55,6 +57,15 @@ export function useThemeFilter(loadedPlaces) {
   // Les villes visibles : celles du thème, ou toutes. La carte les regroupe
   // à nouveau (clusterPlaces) et la recherche ne propose qu'elles.
   const visiblePlaces = isThemeLoading ? NO_PLACES : (themeList ?? loadedPlaces)
+
+  // Une nouvelle navigation porte un thème demandé : on le prend comme au
+  // premier affichage. Une fois par navigation, pendant l'affichage (le
+  // modèle « ajuster l'état quand une donnée change » de React).
+  if (location.key !== readLocationKey) {
+    setReadLocationKey(location.key)
+    const asked = themeSlugOf(location.state)
+    if (asked !== null) setRequestedTheme(asked)
+  }
 
   // Liste des thèmes lue (ou en erreur) : le thème demandé est choisi s'il
   // existe, sinon le filtre reste « Tout ». Une seule fois, pendant
@@ -76,6 +87,13 @@ export function useThemeFilter(loadedPlaces) {
     themeList,
     isThemeLoading,
     visiblePlaces,
-    requestTheme: setRequestedTheme,
   }
+}
+
+// Le slug de thème porté par une navigation. Reçoit location.state
+// (n'importe quoi : il vient de l'historique du navigateur) ; renvoie une
+// chaîne, ou null. Sa forme est vérifiée par desktop-redirects.jsx, et il
+// n'est appliqué que s'il figure dans la liste des thèmes.
+function themeSlugOf(state) {
+  return typeof state?.themeSlug === 'string' ? state.themeSlug : null
 }
