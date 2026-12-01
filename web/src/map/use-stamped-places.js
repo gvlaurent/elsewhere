@@ -6,8 +6,10 @@
 // aucune route nouvelle). Dès qu'un moment vient d'être gardé (« Garder ce
 // moment », état partagé par KeepMomentProvider, posé dans AtlasShell pour
 // entourer la carte et la colonne), les moments sont relus : la ville passe
-// en pointillé sans recharger la page.
-import { useContext, useState } from 'react'
+// en pointillé sans recharger la page. Depuis ELS-100, cet état donne aussi
+// keptPlaceId, l'identifiant du lieu du moment tout juste gardé : la ville
+// est tamponnée aussitôt, sans attendre la réponse de la relecture.
+import { useContext, useMemo, useState } from 'react'
 import { getMoments } from '../api/moments-api.js'
 import { AuthContext } from '../auth/auth-context.js'
 import { useApiData } from '../hooks/use-api-data.js'
@@ -33,10 +35,11 @@ function loadMoments(key) {
   return key === null ? Promise.resolve(null) : getMoments()
 }
 
-// Ne reçoit rien. Renvoie un Set des clés stampKey des villes tamponnées.
+// Reçoit les lieux de la carte (pour retrouver le pays et le nom du lieu de
+// keptPlaceId). Renvoie un Set des clés stampKey des villes tamponnées.
 // Hors des fournisseurs (une carte affichée seule, dans un test), il
 // renvoie un ensemble vide au lieu de lever une erreur.
-export function useStampedPlaces() {
+export function useStampedPlaces(places) {
   // useContext directement, et pas useAuth() ni useSharedKeepMoment() : ces
   // deux-là lèvent une erreur hors de leur fournisseur, alors qu'ici
   // l'absence veut simplement dire « rien de tamponné ».
@@ -70,5 +73,15 @@ export function useStampedPlaces() {
   // Une erreur de lecture (session expirée, panne) n'est pas montrée : les
   // villes restent simplement sans tampon. Les vues du passeport, elles,
   // disent l'erreur.
-  return user && stamped.userId === user.id ? stamped.places : NONE
+  const known = user && stamped.userId === user.id ? stamped.places : NONE
+  // La ville du moment tout juste gardé (keptPlaceId, ELS-100), ajoutée
+  // tout de suite si la relecture ne l'a pas encore donnée. useMemo : le
+  // même ensemble tant que rien ne change (la carte ne redessine pas ses
+  // points pour rien).
+  const keptPlace = user ? places.find((place) => place.id === keeping?.keptPlaceId) : undefined
+  return useMemo(() => {
+    if (!keptPlace) return known
+    const key = stampKey(keptPlace.countryCode, keptPlace.name)
+    return known.has(key) ? known : new Set([...known, key])
+  }, [known, keptPlace])
 }

@@ -14,7 +14,7 @@
 // Jamais de faux titre : un titre n'est ajouté que si l'API en renvoie un
 // (classé et frais, règles du serveur, ADR-0010). Une réponse sans titre,
 // une erreur ou un refus (429) n'affichent rien : la station garde son
-// « Titre indisponible ». L'ordre des stations ne bouge jamais.
+// « Titre non transmis par la radio ». L'ordre des stations ne bouge jamais.
 import { useEffect, useMemo, useState } from 'react'
 import { getNowPlaying } from '../api/stations-api.js'
 

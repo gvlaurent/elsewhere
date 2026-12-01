@@ -155,9 +155,9 @@ describe('Ordinateur : le moment gardé enregistre le thème du filtre (ELS-87)'
     await chooseTheme(user, 'Jazz')
     await listenInLagos(user)
 
-    await user.click(within(bar()).getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
-    await within(bar()).findByText('Moment gardé : Cool FM, Lagos.')
+    await within(bar()).findByText('Moment tamponné : Cool FM, Lagos.')
     expect(sentMoment(fetchMock)).toEqual({ stationId: 21, themeSlug: 'jazz', seenTitle: null })
   })
 
@@ -167,9 +167,9 @@ describe('Ordinateur : le moment gardé enregistre le thème du filtre (ELS-87)'
     const fetchMock = openDesktop('/lieux', MEMBER_ROUTES)
     await listenInLagos(user)
 
-    await user.click(within(bar()).getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
-    await within(bar()).findByText('Moment gardé : Cool FM, Lagos.')
+    await within(bar()).findByText('Moment tamponné : Cool FM, Lagos.')
     expect(sentMoment(fetchMock)).toEqual({ stationId: 21, themeSlug: null, seenTitle: null })
   })
 
@@ -182,9 +182,9 @@ describe('Ordinateur : le moment gardé enregistre le thème du filtre (ELS-87)'
 
     // Le filtre change après le lancement : la radio qui joue vient de Jazz.
     await user.selectOptions(themeMenu(), 'Rock')
-    await user.click(within(bar()).getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
-    await within(bar()).findByText('Moment gardé : Cool FM, Lagos.')
+    await within(bar()).findByText('Moment tamponné : Cool FM, Lagos.')
     expect(sentMoment(fetchMock).themeSlug).toBe('jazz')
   })
 
@@ -199,9 +199,9 @@ describe('Ordinateur : le moment gardé enregistre le thème du filtre (ELS-87)'
 
     fireEvent.click(surprise)
     fireEvent(theAudio(), new Event('playing'))
-    await user.click(within(bar()).getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(within(bar()).getByRole('button', { name: 'Tamponner ce moment' }))
 
-    await within(bar()).findByText('Moment gardé : Cool FM, Lagos.')
+    await within(bar()).findByText('Moment tamponné : Cool FM, Lagos.')
     expect(sentMoment(fetchMock).themeSlug).toBe('jazz')
   })
 })

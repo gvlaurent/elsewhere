@@ -5,7 +5,8 @@
 // bas de l'écran.
 // Preuve attendue : on choisit un thème, un lieu et une radio, on écoute et
 // on garde un moment sans quitter /lieux. La vue Écoute porte tout le
-// lecteur (titre récent, commandes, état, « Garder ce moment ») et tient
+// lecteur (titre récent, commandes, état, « Tamponner ce moment », qui est
+// l'action « Garder ce moment », ELS-100) et tient
 // en 1280 × 800 et en 1440 × 900 sans faire défiler la page. Le filtre
 // « Thème » restreint les menus et le tirage de « Surprends-moi ».
 // Le jeu de données (support/test-data.js) a deux radios Jazz : Lagos Jazz
@@ -94,9 +95,9 @@ test.describe('en 1280 × 800', () => {
       await testInfo.attach('capture 1280 × 800', { path: capture, contentType: 'image/png' });
     });
 
-    await test.step('« Garder ce moment » depuis la vue Écoute : le moment est gardé, on reste sur /lieux', async () => {
-      await bar.getByRole('button', { name: 'Garder ce moment' }).click();
-      await expect(bar.getByText('Moment gardé : Lagos Jazz Club, Lagos.')).toBeAttached();
+    await test.step('« Tamponner ce moment » depuis la vue Écoute : le moment est gardé, on reste sur /lieux', async () => {
+      await bar.getByRole('button', { name: 'Tamponner ce moment' }).click();
+      await expect(bar.getByText('Moment tamponné : Lagos Jazz Club, Lagos.')).toBeAttached();
       await expect(page).toHaveURL(/\/lieux$/);
     });
 
@@ -112,10 +113,13 @@ test.describe('en 1280 × 800', () => {
       await column.getByRole('link', { name: 'Retour à l’écoute' }).click();
     });
 
-    await test.step('au clavier, l’ordre de la vue Écoute : lecture, radio suivante absente (une seule radio Jazz à Lagos), garder', async () => {
+    await test.step('au clavier, l’ordre de la vue Écoute : lecture, radio suivante absente (une seule radio Jazz à Lagos), « Ailleurs », puis le tampon', async () => {
       await bar.getByRole('button', { name: 'Mettre en pause Lagos Jazz Club' }).focus();
       await page.keyboard.press('Tab');
-      await expect(bar.getByRole('button', { name: 'Garder ce moment' })).toBeFocused();
+      await expect(bar.getByRole('button', { name: 'Ailleurs' })).toBeFocused();
+      await page.keyboard.press('Tab');
+      // Déjà tamponné plus haut : le bouton le dit (ELS-100).
+      await expect(bar.getByRole('button', { name: 'Moment tamponné' })).toBeFocused();
     });
   });
 });
@@ -123,7 +127,7 @@ test.describe('en 1280 × 800', () => {
 test.describe('en 1440 × 900', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
 
-  test('visiteur : « Surprends-moi » dans le thème, puis « Garder ce moment » invite à créer un compte, dans la vue Écoute', async ({ page }, testInfo) => {
+  test('visiteur : « Surprends-moi » dans le thème, puis « Tamponner ce moment » invite à créer un compte, dans la vue Écoute', async ({ page }, testInfo) => {
     const bar = page.getByRole('region', { name: 'En écoute' });
     await page.goto('/lieux');
     await expect(page.getByRole('button', { name: 'Lagos, Nigeria, 3 radios' })).toBeVisible();
@@ -145,8 +149,8 @@ test.describe('en 1440 × 900', () => {
       await expect(page.getByRole('button', { name: 'Écouter' })).toBeEnabled();
     });
 
-    await test.step('« Garder ce moment » sans compte : l’invitation s’ouvre dans la vue Écoute', async () => {
-      await bar.getByRole('button', { name: 'Garder ce moment' }).click();
+    await test.step('« Tamponner ce moment » sans compte : l’invitation s’ouvre dans la vue Écoute', async () => {
+      await bar.getByRole('button', { name: 'Tamponner ce moment' }).click();
       const proposal = bar.getByRole('region', { name: 'Créez un compte pour garder ce moment' });
       await expect(proposal).toBeVisible();
       await expect(proposal.getByRole('link', { name: 'Créer un compte' })).toBeVisible();

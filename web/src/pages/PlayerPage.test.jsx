@@ -113,7 +113,7 @@ describe('Lecteur', () => {
     expect(screen.queryByRole('region', { name: 'Mini-lecteur' })).not.toBeInTheDocument()
   })
 
-  it("écrit « Titre indisponible » quand la station ne transmet pas de titre lisible", async () => {
+  it("écrit « Titre non transmis par la radio » quand la station ne transmet pas de titre lisible", async () => {
     stubAudio()
     stubDakar()
     const user = userEvent.setup()
@@ -124,10 +124,10 @@ describe('Lecteur', () => {
     await user.click(screen.getByRole('link', { name: /Sabar FM/ }))
 
     expect(await screen.findByText('Cette radio ne transmet pas de titre lisible en ce moment.')).toBeInTheDocument()
-    expect(screen.getByText('Titre indisponible')).toBeInTheDocument()
+    expect(screen.getByText('Titre non transmis par la radio')).toBeInTheDocument()
   })
 
-  it("quand l'appel du titre échoue : « Titre indisponible », sans accuser la radio ni montrer d'ancien titre", async () => {
+  it("quand l'appel du titre échoue : « Titre non transmis par la radio », sans accuser la radio ni montrer d'ancien titre", async () => {
     stubAudio()
     stubDakar({ 'GET /stations/1/now-playing': { status: 500, body: { error: { message: 'Erreur', details: [] } } } })
     const user = userEvent.setup()
@@ -138,7 +138,7 @@ describe('Lecteur', () => {
     await user.click(screen.getByRole('link', { name: /Radio Teranga/ }))
 
     expect(await screen.findByText("Le titre n'a pas pu être relevé.")).toBeInTheDocument()
-    expect(screen.getByText('Titre indisponible')).toBeInTheDocument()
+    expect(screen.getByText('Titre non transmis par la radio')).toBeInTheDocument()
     expect(screen.queryByText(/ne transmet pas/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Birima/)).not.toBeInTheDocument()
   })

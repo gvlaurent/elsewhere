@@ -65,7 +65,7 @@ Un point groupé est un bouton « 4 villes : Bruxelles, Paris, Luxembourg, Amste
 
 Pour un membre connecté seulement, `web/src/map/use-stamped-places.js` lit ses moments par la route existante `GET /api/moments`, et marque les villes par **(code pays, nom du lieu)** : un moment ne garde pas l'identifiant du lieu, seulement une copie de son nom et de son pays (`docs/donnees.md`). Limite connue : deux lieux du même nom dans le même pays seraient tamponnés ensemble ; cela n'arrive pas avec une capitale par pays.
 
-Pour qu'une ville passe en pointillé **sans recharger la page** dès qu'un moment est gardé, `KeepMomentProvider` (ELS-97) est posé **un cran plus haut**, dans `AtlasShell`, autour de la carte et de la colonne (son contenu ne change pas). La carte lit son état et relit les moments quand il passe à `kept`. Quand ELS-100 exposera l'identifiant du lieu du moment gardé (`keptPlaceId`), la carte pourra marquer la ville sans attendre cette relecture.
+Pour qu'une ville passe en pointillé **sans recharger la page** dès qu'un moment est gardé, `KeepMomentProvider` (ELS-97) est posé **un cran plus haut**, dans `AtlasShell`, autour de la carte et de la colonne (son contenu ne change pas). La carte lit son état : quand il passe à `kept`, elle marque aussitôt la ville de `keptPlaceId` (l'identifiant du lieu du moment tout juste gardé, ajouté au contexte par ELS-100), puis relit les moments, qui restent la source sûre.
 
 ### 7. Rendu
 

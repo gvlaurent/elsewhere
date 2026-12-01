@@ -70,7 +70,7 @@ function ThemeContent({ theme, stations, neighbor }) {
       <div className="split__main">
         <p className="note">
           <Icon name="info" size={16} />
-          Titres relevés il y a moins de 5 minutes. Sinon : « titre indisponible ».
+          Titres relevés il y a moins de 5 minutes. Sinon : « titre non transmis par la radio ».
         </p>
         {/* StationRow rend lui-même son élément de liste (<li>). */}
         <ul className="card-list" aria-label={`Radios du thème ${theme.name}`}>

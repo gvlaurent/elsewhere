@@ -11,9 +11,11 @@
 //   le filtre de la page Lieux sur ordinateur au lancement de la radio, ou
 //   null (ELS-87, ADR-0021) ;
 // - path : l'écran d'où l'on vient, pour le lien « ← Dakar » du lecteur ;
-// - stations : [{ id, name, streamUrl, placeName, countryCode, countryName,
-//   timezone }], ce dont le lecteur a besoin pour jouer, afficher l'heure
-//   locale et le drapeau du pays (ELS-78).
+// - stations : [{ id, name, streamUrl, placeId, placeName, countryCode,
+//   countryName, timezone }], ce dont le lecteur a besoin pour jouer,
+//   afficher l'heure locale et le drapeau du pays (ELS-78). placeId sert à
+//   savoir quelle ville vient d'être tamponnée sur la carte (ELS-100) ; il
+//   vaut null quand l'API ne le donne pas (page d'un thème).
 
 // Fabrique la liste d'entrée d'un lieu. Reçoit le lieu ({ id, name,
 // countryCode, countryName, timezone }), ses stations telles que les
@@ -31,6 +33,7 @@ export function placeEntry(place, stations, themeSlug = null) {
       id,
       name,
       streamUrl,
+      placeId: place.id,
       placeName: place.name,
       countryCode: place.countryCode,
       countryName: place.countryName,
@@ -53,6 +56,9 @@ export function themeEntry(theme, stations) {
       id,
       name,
       streamUrl,
+      // La route d'un thème ne donne pas l'identifiant du lieu : on ne le
+      // devine pas.
+      placeId: null,
       placeName,
       countryCode,
       countryName,

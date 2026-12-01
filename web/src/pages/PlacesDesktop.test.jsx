@@ -445,7 +445,7 @@ describe('Page des lieux sur ordinateur : les villes déjà tamponnées (ELS-98)
     fireEvent.click(lagosPoint())
     expect(lagosPoint().closest('li')).not.toHaveClass('map-point--stamped')
 
-    await user.click(within(listenView()).getByRole('button', { name: 'Garder ce moment' }))
+    await user.click(within(listenView()).getByRole('button', { name: 'Tamponner ce moment' }))
 
     await vi.waitFor(() => expect(lagosPoint().closest('li')).toHaveClass('map-point--stamped'))
     expect(callsTo(fetchMock, 'GET', '/moments')).toHaveLength(2)

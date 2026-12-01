@@ -16,14 +16,14 @@ function moment(id, placeName, countryCode) {
 
 // Affiche le crochet avec le membre donné (ou personne) et l'état de
 // « Garder ce moment » donné ; renvoie le résultat et de quoi les changer.
-function renderStamps({ user, keeping = { status: 'idle' } }) {
+function renderStamps({ user, keeping = { status: 'idle' }, places = [] }) {
   let current = { user, keeping }
   const wrapper = ({ children }) => (
     <AuthContext.Provider value={{ user: current.user }}>
       <KeepMomentContext.Provider value={current.keeping}>{children}</KeepMomentContext.Provider>
     </AuthContext.Provider>
   )
-  const view = renderHook(() => useStampedPlaces(), { wrapper })
+  const view = renderHook(() => useStampedPlaces(places), { wrapper })
   return {
     ...view,
     setKeeping(keeping) {
@@ -68,6 +68,26 @@ describe('Villes déjà tamponnées', () => {
     // Pendant la relecture, les anciennes villes restaient tamponnées.
     expect(view.result.current.has('NG|Lagos')).toBe(true)
     expect(callsTo(fetchMock, 'GET', '/moments')).toHaveLength(2)
+  })
+
+  it('keptPlaceId (ELS-100) : la ville du moment gardé est tamponnée tout de suite, avant la relecture', async () => {
+    let answer
+    const pending = new Promise((resolve) => {
+      answer = resolve
+    })
+    let calls = 0
+    stubApi({ 'GET /moments': () => (calls++ === 0 ? { status: 200, body: { moments: [] } } : pending) })
+    const dakar = { id: 1, name: 'Dakar', countryCode: 'SN' }
+    const view = renderStamps({ user: MEMBER, places: [dakar] })
+    await waitFor(() => expect(calls).toBe(1))
+
+    view.setKeeping({ status: 'kept', moment: { stationId: 11, placeName: 'Dakar' }, keptPlaceId: 1 })
+
+    // La relecture des moments n'a pas encore répondu.
+    expect(view.result.current.has('SN|Dakar')).toBe(true)
+    answer({ status: 200, body: { moments: [moment(3, 'Dakar', 'SN')] } })
+    await waitFor(() => expect(calls).toBe(2))
+    expect(view.result.current.has('SN|Dakar')).toBe(true)
   })
 
   it('si les moments ne peuvent pas être lus : aucune ville tamponnée, sans message', async () => {

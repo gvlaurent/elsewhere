@@ -108,7 +108,7 @@ export async function findStationId(request, stationName) {
 }
 
 // Garde un moment par l'API pour le membre connecté sur cet objet request,
-// sans titre vu (le serveur gardera donc « titre indisponible »).
+// sans titre vu (le serveur gardera donc « titre non transmis par la radio »).
 // Reçoit un objet request et le nom de la station ; renvoie le moment créé.
 export async function keepMomentViaApi(request, stationName) {
   const stationId = await findStationId(request, stationName);

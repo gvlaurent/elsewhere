@@ -6,6 +6,7 @@ import { clearPendingMoment, readPendingMoment, savePendingMoment } from './pend
 const MOMENT = {
   stationId: 7,
   stationName: 'Cool FM',
+  placeId: 2,
   placeName: 'Lagos',
   themeSlug: 'highlife',
   seenTitle: 'Fela Kuti - Zombie',
@@ -43,6 +44,16 @@ describe('moment en attente', () => {
     sessionStorage.setItem('elsewhere.pendingMoment', JSON.stringify({ ...MOMENT, themeSlug: 3, seenTitle: {} }))
 
     expect(readPendingMoment()).toEqual({ ...MOMENT, themeSlug: null, seenTitle: null })
+  })
+
+  it('remet à null un lieu qui n’est pas un entier positif (ELS-100), et l’accepte absent (moment gardé avant ELS-100)', () => {
+    sessionStorage.setItem('elsewhere.pendingMoment', JSON.stringify({ ...MOMENT, placeId: '2' }))
+    expect(readPendingMoment()).toEqual({ ...MOMENT, placeId: null })
+
+    const { placeId, ...withoutPlace } = MOMENT
+    sessionStorage.setItem('elsewhere.pendingMoment', JSON.stringify(withoutPlace))
+    expect(readPendingMoment()).toEqual({ ...MOMENT, placeId: null })
+    expect(placeId).toBe(2)
   })
 
   it('ne plante pas si le navigateur refuse le stockage (navigation privée stricte)', () => {

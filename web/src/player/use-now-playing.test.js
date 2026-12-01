@@ -62,7 +62,7 @@ describe('useNowPlaying', () => {
     expect(result.current).toBeNull()
   })
 
-  it("un appel en échec donne « titre indisponible », jamais l'ancien titre", async () => {
+  it("un appel en échec donne « titre non transmis par la radio », jamais l'ancien titre", async () => {
     stubNowPlaying(ZOMBIE, { fail: true })
     const { result } = renderHook(() => useNowPlaying(7, true))
 

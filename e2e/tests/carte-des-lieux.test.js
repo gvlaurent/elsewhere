@@ -43,7 +43,7 @@ test('sur ordinateur : l’entrée à chaque visite, la carte et ses points, les
   // Ce test ne lit aucun titre : on coupe la demande du titre en cours.
   // Sinon l'API relèverait en base le titre de la radio jouée (et
   // « Surprends-moi » peut tomber sur n'importe laquelle), et un test lancé
-  // après, qui attend « Titre indisponible » sur une radio encore jamais
+  // après, qui attend « Titre non transmis par la radio » sur une radio encore jamais
   // écoutée (parcours-principal.test.js), échouerait selon le tirage.
   await page.route('**/api/stations/*/now-playing', (route) => route.abort());
 

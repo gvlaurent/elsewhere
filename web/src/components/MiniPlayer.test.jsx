@@ -55,7 +55,7 @@ describe('Mini-lecteur du téléphone', () => {
     expect(await within(newBar).findByText('Sabar FM')).toBeInTheDocument()
     // Sabar FM ne transmet pas de titre : jamais l'ancien, jamais un faux.
     fireEvent(theAudio(), new Event('playing'))
-    expect(await within(newBar).findByText('Titre indisponible')).toBeInTheDocument()
+    expect(await within(newBar).findByText('Titre non transmis par la radio')).toBeInTheDocument()
     expect(within(newBar).queryByText("Youssou N'Dour – Birima")).not.toBeInTheDocument()
   })
 

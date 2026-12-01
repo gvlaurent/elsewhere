@@ -82,6 +82,7 @@
 
   /* Tampons. */
   --tampon-magenta: #c2245e; /* ville sélectionnée sur la carte */
+  --tampon-magenta-texte: #a81e50; /* texte magenta sur une carte claire (« Tamponner ce moment », ELS-100) */
   --tampon-rose: #ff8fb3; /* tampons, et bouton principal dans la colonne */
   --tampon-ciel: #9fd0dc; /* liens et tampons dans la colonne */
   --tampon-ocre: #f2c94c; /* tampons dans la colonne */
