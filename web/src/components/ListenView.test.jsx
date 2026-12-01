@@ -276,7 +276,8 @@ describe('Ordinateur : plus de page Lecteur ni de page de lieu', () => {
     // au tableau d'un lieu. (La page d'un thème n'existe plus sur
     // ordinateur depuis ELS-87 : voir pages/desktop-themes.test.jsx.)
     await user.click(screen.getByRole('link', { name: 'Tout le passeport' }))
-    await screen.findByRole('link', { name: 'Se connecter' })
+    // La vue Passeport du visiteur (ELS-103).
+    await screen.findByRole('link', { name: 'Crée ton passeport pour les garder' })
     expect(linksToPlayerOrBoard()).toEqual([])
   })
 
