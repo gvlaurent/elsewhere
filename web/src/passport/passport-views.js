@@ -36,6 +36,27 @@ const VIEW_BY_SEGMENT = {
   inscription: 'login',
 }
 
+// Les cinq vues, une fois chacune : celles des adresses, plus le Compte
+// (que « /compte » ouvre pour un membre connecté, voir viewForPath).
+export const ALL_VIEWS = [...new Set([...Object.values(VIEW_BY_SEGMENT), 'account'])]
+
+// Le nom de chaque vue, tel que la colonne l'annonce au lecteur d'écran
+// quand elle change de vue (zone aria-live de PassportColumn.jsx, ELS-107).
+// Écrit ici, à côté de la règle des adresses : une seule source.
+const VIEW_NAMES = {
+  listen: 'Écoute',
+  passport: 'Passeport',
+  moments: 'Mes moments',
+  account: 'Mon compte',
+  login: 'Connexion',
+}
+
+// Reçoit une vue (ce que renvoie viewForPath, null compris) ; renvoie son
+// nom à annoncer, ou « Page introuvable » pour une adresse sans vue.
+export function viewName(view) {
+  return VIEW_NAMES[view] ?? 'Page introuvable'
+}
+
 // Reçoit le chemin de l'adresse (« /passeport/NG ») et { isSignedIn } :
 // un membre est-il connecté ? Renvoie le nom de la vue ('listen',
 // 'passport', 'moments', 'account' ou 'login'), ou null pour une adresse

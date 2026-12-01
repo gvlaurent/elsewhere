@@ -14,10 +14,10 @@
 // - téléphone : le texte complet est l'étiquette de la case ;
 // - colonne passeport (ELS-106) : l'étiquette courte de la maquette,
 //   « J’accepte qu’Elsewhere conserve mes moments. », et un bouton « Ce
-//   qu’on garde » qui déplie le texte complet juste dessous. Le texte
-//   complet reste à un clic, et il est toujours relié à la case par
-//   aria-describedby, même replié : un lecteur d'écran entend ce que l'on
-//   accepte sans avoir à déplier.
+//   qu’on garde » qui déplie le texte complet juste dessous (Échap le
+//   replie, ELS-107). Le texte complet reste à un clic, et il est toujours
+//   relié à la case par aria-describedby, même replié : un lecteur
+//   d'écran entend ce que l'on accepte sans avoir à déplier.
 //
 // Les choix « atlas ? … : … » (ici et dans LoginForm.jsx) sont
 // provisoires : le tiroir du téléphone (ELS-113) prendra le rendu Atlas,
@@ -189,6 +189,11 @@ function ConsentField({ atlas, checked, onChange, error, inputRef }) {
             aria-expanded={isOpen}
             aria-controls="consent-details"
             onClick={() => setIsOpen((open) => !open)}
+            // Échap replie le texte (ELS-107 : ce qui s'ouvre se ferme avec
+            // Échap). Replié, la touche est laissée au reste de la page.
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && isOpen) setIsOpen(false)
+            }}
           >
             Ce qu’on garde
           </button>

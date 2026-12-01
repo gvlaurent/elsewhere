@@ -299,6 +299,28 @@ describe('Ordinateur : un changement de vue ne perd pas le focus et s’annonce'
     expect(announcer()).toHaveTextContent('Mes moments')
   })
 
+  it('focus sur <body> (un clic de souris sans focus, comme sur Safari) : la vue change sans prendre le focus', async () => {
+    stubMedia({ desktop: true, finePointer: true })
+    stubApi({ ...API, ...CONNECTED })
+    renderAppInBrowser('/passeport')
+    await within(column()).findByRole('heading', { level: 1, name: 'Passeport' })
+    document.activeElement.blur()
+    const focusView = vi.spyOn(screen.getByRole('main'), 'focus')
+
+    // Un changement de vue qui ne vient pas d'un élément de la colonne (la
+    // carte, cliquée à la souris, choisit une ville et ouvre l'Écoute).
+    act(() => {
+      window.history.pushState({}, '', '/lieux')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+
+    await within(column()).findByRole('region', { name: 'En écoute' })
+    expect(announcer()).toHaveTextContent('Écoute')
+    // La page ne défile pas vers la colonne : le focus reste où il était.
+    expect(focusView).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(document.body)
+  })
+
   it('le bouton rond reste là : il garde le focus, et la vue Compte est annoncée', async () => {
     const user = userEvent.setup()
     openDesktop('/lieux', CONNECTED)

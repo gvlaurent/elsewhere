@@ -1645,8 +1645,18 @@ html:has(.entry--leaving) {
   font-weight: 600;
 }
 
+/* « Tout le passeport » : le rembourrage porte la zone cliquable à 44 px,
+   et la marge négative le compense, la mise en page ne bouge pas (ELS-107 :
+   18 px de haut seulement dans la vue Passeport). Sur une seule ligne : à
+   1024 px, il se coupait en deux. */
 .week-stamps__head a {
+  display: inline-block;
+  flex: none;
+  margin: -13px 0;
+  padding: 13px 0;
   font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .passport-view__empty,
@@ -1982,8 +1992,11 @@ html:has(.entry--leaving) {
   cursor: pointer;
 }
 
+/* Survol : un trait bleu ciel autour de la ligne, comme « Se déconnecter »
+   de la vue Compte. Le fond reste encre (ELS-107) : en --encre-claire, le
+   lieu tombait à 3,7:1 et les tampons entre 2,7 et 3,6:1. */
 .moment-line__replay:hover {
-  background: var(--encre-claire);
+  box-shadow: inset 0 0 0 1px var(--tampon-ciel);
 }
 
 /* Le tampon rond : le code du pays, Big Shoulders Display 800. Couleur
@@ -2773,14 +2786,17 @@ html:has(.entry--leaving) {
    Couleurs et polices : seulement les jetons d'ELS-96 (atlas-tokens.css).
    ========================================================================== */
 
-/* Une seule ligne : la marque (.places-desktop__brand, plus haut, avec la
-   coquille) et la recherche gardent leur taille, les puces prennent le
-   reste. Si elles ne tiennent pas, elles passent à la ligne (ELS-107, bloc
-   en fin de fichier). */
+/* La marque (.places-desktop__brand, plus haut, avec la coquille) et la
+   recherche gardent leur taille, sur une ligne. Les puces se placent à
+   côté si elles tiennent ; sinon, la barre se replie et elles passent
+   dessous, sur toute la largeur, où elles vont à la ligne (ELS-107 : avant,
+   la rangée défilait de côté, et à 1024 px seules deux puces sur douze se
+   voyaient). */
 .places-desktop__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 8px 16px;
 }
 
 /* Le message annoncé (ville remise à vide, filtre revenu à « Tout »). Vide,
@@ -2824,9 +2840,12 @@ html:has(.entry--leaving) {
 }
 
 /* 16 px : la taille de texte sous laquelle Safari agrandit la page au
-   focus d'un champ. */
+   focus d'un champ. Le champ remplit toute la hauteur de sa pilule
+   (44 px, ELS-107) : un clic au-dessus ou au-dessous du texte y entre
+   aussi ; fond transparent, rien ne change à l'écran. */
 .atlas-search__input {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
   border: 0;
   background: transparent;
@@ -2892,16 +2911,18 @@ html:has(.entry--leaving) {
   color: var(--encre-claire);
 }
 
-/* Les puces de thèmes : une rangée. Depuis ELS-107, elle ne défile plus
-   si elle déborde : elle passe à la ligne (bloc ELS-107, fin du fichier). */
+/* Les puces de thèmes : elles vont à la ligne plutôt que de défiler
+   (ELS-107). flex-basis auto : la rangée mesure d'abord toutes ses puces
+   à la suite, ce qui décide si elle tient à côté de la recherche. Avec
+   les douze puces actuelles : deux rangées à 1024, 1280 et 1440 px, une
+   seule à 1920 px. */
 .theme-chips {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
-  overflow-x: auto;
   padding: 4px 2px;
-  scrollbar-width: thin;
 }
 
 /* 44 px de haut : la zone de toucher minimale. La puce active est pleine
@@ -3022,8 +3043,11 @@ html:has(.entry--leaving) {
 }
 
 /* Le bouton : une pilule claire de 54 px de haut (au-delà des 44 px de
-   cible), le triangle de lecture et le texte. */
+   cible), le triangle de lecture et le texte. Sur deux lignes (à 1024 px),
+   elles sont équilibrées, pour ne pas couper l'heure en « 19 h » / « 06 »
+   (ELS-107). */
 .closed-passport__listen {
+  text-wrap: balance;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -3075,9 +3099,11 @@ html:has(.entry--leaving) {
 
 /* --- fin ELS-101 */
 
-/* --- ELS-107 : corrections de la vérification de la refonte Atlas
-   (clavier, contrastes, tailles d'écran). Mesures et preuves :
-   docs/accessibilite.md. */
+/* --- ELS-107 : ce que la vérification de la refonte Atlas a ajouté
+   (mesures et preuves : docs/accessibilite.md). Les autres corrections
+   d'ELS-107 sont faites dans leurs règles d'origine : barre et puces de
+   thèmes, survol d'une ligne de Mes moments, « Tout le passeport », champ
+   de recherche, bouton de la couverture. */
 
 /* Au clavier, la zone de la vue qui reçoit le focus par le code (lien
    d'évitement, changement de vue, PassportColumn.jsx) montre où l'on est :
@@ -3086,61 +3112,6 @@ html:has(.entry--leaving) {
 .passport-column__view:focus-visible {
   outline: 2px solid var(--tampon-ciel);
   outline-offset: 2px;
-}
-
-/* Survol d'une ligne de Mes moments : un trait bleu ciel autour de la
-   ligne, comme le bouton « Se déconnecter » de la vue Compte. Avant, le
-   fond passait en --encre-claire, où le lieu (3,7:1) et les tampons (2,7
-   à 3,6:1) n'atteignaient plus 4,5:1. Le fond reste encre : chaque texte
-   garde son contraste. */
-.moment-line__replay:hover {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--tampon-ciel);
-}
-
-/* Les puces de thèmes passent à la ligne au lieu de défiler (décision du
-   coordinateur, 1er décembre 2026 : à 1024 px, seules deux puces sur
-   douze se voyaient, et la molette ne faisait pas défiler la rangée). La
-   ligne du haut se replie : si les puces ne tiennent pas à côté de la
-   recherche, elles prennent toute la largeur dessous, et y passent à la
-   ligne : avec les douze puces actuelles, deux rangées à 1024, 1280 et
-   1440 px, une seule à 1920 px. */
-.places-desktop__bar {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-
-.theme-chips {
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  overflow-x: visible;
-}
-
-/* « Écouter Lisbonne, 19 h 06 » sur la couverture : à 1024 px, le texte
-   tient sur deux lignes ; on les équilibre pour ne pas couper l'heure
-   (« 19 h » / « 06 »). */
-.closed-passport__listen {
-  text-wrap: balance;
-}
-
-/* « Tout le passeport », en tête des tampons de la semaine : 18 px de haut
-   seulement dans la vue Passeport. Le rembourrage porte la zone cliquable
-   à 44 px, et la marge négative le compense : la mise en page ne bouge
-   pas. Sur une seule ligne (à 1024 px, il se coupait en deux). */
-.week-stamps__head a {
-  display: inline-block;
-  flex: none;
-  margin: -13px 0;
-  padding: 13px 0;
-  line-height: 18px;
-  white-space: nowrap;
-}
-
-/* Le champ de la recherche remplit toute la hauteur de sa pilule (44 px) :
-   un clic au-dessus ou au-dessous du texte y entre aussi. Fond
-   transparent : rien ne change à l'écran. */
-.atlas-search__input {
-  align-self: stretch;
 }
 
 /* --- fin ELS-107 */

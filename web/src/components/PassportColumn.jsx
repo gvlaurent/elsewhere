@@ -28,9 +28,11 @@
 // pas montée tant qu'elle est là, et la page garde un seul <h1>.
 //
 // Changer de vue ne perd pas le focus et s'annonce (ELS-107, vérification
-// au clavier) : si l'élément qui avait le focus a disparu avec l'ancienne
-// vue (« Tout le passeport », « Se déconnecter »…), le focus va à la zone
-// de la vue, où la touche Tab reprend ; et une zone annoncée (aria-live)
+// au clavier) : si l'élément de la colonne qui avait le focus a disparu
+// avec l'ancienne vue (« Tout le passeport », « Se déconnecter »…), le
+// focus va à la zone de la vue, où la touche Tab reprend. Jamais dans les
+// autres cas (un clic de souris sur la carte, qui laisse le focus sur la
+// page) : la page ne défile pas vers la colonne sans raison ; et une zone annoncée (aria-live)
 // dit le nom de la nouvelle vue au lecteur d'écran, même quand le focus
 // reste en place (bouton rond de l'en-tête, recherche au-dessus de la carte).
 //
@@ -41,18 +43,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
-import { viewForPath } from '../passport/passport-views.js'
+import { viewForPath, viewName } from '../passport/passport-views.js'
 import { Icon } from './Icon.jsx'
 import { PassportMiniPlayer } from './PassportMiniPlayer.jsx'
-
-// Le nom de chaque vue, tel que la zone annoncée le dit (ELS-107).
-const VIEW_NAMES = {
-  listen: 'Écoute',
-  passport: 'Passeport',
-  moments: 'Mes moments',
-  account: 'Mon compte',
-  login: 'Connexion',
-}
 
 // Reçoit mainRef, la référence de la zone de la vue (le lien d'évitement
 // de Layout.jsx lui donne le focus), et cover : la couverture du passeport
@@ -84,29 +77,49 @@ export function PassportColumn({ mainRef, cover = null }) {
   // couverture (AtlasShell donne alors le focus à la vue Écoute).
   const [announced, setAnnounced] = useState({ view: shownView, text: '' })
   if (announced.view !== shownView) {
-    const text = announced.view === 'cover' ? '' : (VIEW_NAMES[shownView] ?? 'Page introuvable')
+    const text = announced.view === 'cover' ? '' : viewName(shownView)
     setAnnounced({ view: shownView, text })
   }
   const previousView = useRef(shownView)
+  // La colonne (les deux <section> possibles : couverture ou vues), et le
+  // dernier élément de la colonne à avoir reçu le focus (null si le focus
+  // est allé hors de la colonne).
+  const sectionRef = useRef(null)
+  const lastFocusedRef = useRef(null)
 
-  // Après un changement de vue, si le focus est retombé sur <body> (le
-  // bouton ou le lien activé a disparu avec l'ancienne vue), on le donne à
-  // la zone de la vue : sans cela, le clavier repartirait du haut de la
-  // page. Un focus resté ailleurs (bouton rond, recherche, carte) ne bouge
-  // pas. Dans un effet : la nouvelle vue doit être affichée.
+  // Retient où est le focus, à chaque fois qu'il bouge dans la page :
+  // focusin remonte jusqu'au document, contrairement à focus. Branché une
+  // fois, retiré quand la colonne disparaît.
+  useEffect(() => {
+    function remember(event) {
+      lastFocusedRef.current = sectionRef.current?.contains(event.target) ? event.target : null
+    }
+    document.addEventListener('focusin', remember)
+    return () => document.removeEventListener('focusin', remember)
+  }, [])
+
+  // Après un changement de vue, si le focus est retombé sur <body> parce
+  // que l'élément de la colonne qui l'avait a disparu avec l'ancienne vue
+  // (isConnected : il n'est plus dans la page), on le donne à la zone de la
+  // vue : sans cela, le clavier repartirait du haut de la page. Un focus
+  // resté ailleurs (bouton rond, recherche, carte), ou déjà sur <body>
+  // avant (un clic de souris qui ne donne pas le focus, comme sur Safari),
+  // ne bouge pas. Dans un effet : la nouvelle vue doit être affichée.
   useEffect(() => {
     const before = previousView.current
     previousView.current = shownView
     if (before === shownView || before === 'cover' || shownView === 'cover') return
     const focused = document.activeElement
-    if (!focused || focused === document.body) mainRef.current?.focus()
+    const isLost = !focused || focused === document.body
+    const lastFocused = lastFocusedRef.current
+    if (isLost && lastFocused && !lastFocused.isConnected) mainRef.current?.focus()
   }, [shownView, mainRef])
 
   // Le passeport fermé : la couverture seule, dans la même zone de contenu
   // (le lien d'évitement y mène aussi).
   if (cover) {
     return (
-      <section className="passport-column passport-column--closed" aria-label="Passeport">
+      <section ref={sectionRef} className="passport-column passport-column--closed" aria-label="Passeport">
         <main id="contenu" ref={mainRef} tabIndex={-1} className="passport-column__view passport-column__view--cover">
           {cover}
         </main>
@@ -117,7 +130,7 @@ export function PassportColumn({ mainRef, cover = null }) {
   // Une section nommée, et non un <aside> comme sur la maquette : la vue
   // est le <main> de la page, et un <main> ne peut pas être dans un <aside>.
   return (
-    <section className="passport-column" aria-label="Passeport">
+    <section ref={sectionRef} className="passport-column" aria-label="Passeport">
       {/* La zone annoncée (ELS-107) : toujours présente, pour que le lecteur
           d'écran dise ce qui s'y écrit. Masquée à l'écran. */}
       <p className="visually-hidden" aria-live="polite" data-testid="view-announcer">
