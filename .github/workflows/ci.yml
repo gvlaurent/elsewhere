@@ -5,10 +5,12 @@
 # Un troisième travail (ELS-28) rejoue le parcours principal et les tests de
 # sécurité dans un vrai navigateur, et publie le rapport de Playwright.
 #
-# Les tests qui touchent la base tournent dans un schéma jetable chez
-# Supabase (voir docs/adr/0002). L'adresse de la base, mot de passe compris,
-# vient du secret GitHub DATABASE_URL : sans ce secret, ces tests sont sautés
-# au lieu d'échouer (requiresDatabase dans api/src/db/start-database-for-tests.js).
+# Les tests qui touchent la base tournent dans un schéma jetable (ADR-0002),
+# sur une base PostgreSQL lancée par la CI elle-même, à côté du travail qui
+# s'en sert, et effacée avec lui (ELS-117, ADR-0028). La CI ne touche plus
+# Supabase : plusieurs CI en même temps ne se disputent plus ses 15
+# connexions ni son budget d'accès disque, et ne ralentissent plus le site
+# en ligne, qui utilise le même projet Supabase.
 name: CI
 
 on:
@@ -29,6 +31,29 @@ jobs:
   api:
     name: API (lint et tests)
     runs-on: ubuntu-latest
+    # La base de ses tests : un PostgreSQL neuf, propre à ce travail.
+    services:
+      postgres: &postgres-de-test
+        # Même version que Supabase (17), vérifiée par Gabriel le 1er décembre
+        # 2026 : on teste ce qui tournera en ligne.
+        image: postgres:17
+        # Sécurité : ce mot de passe peut être écrit ici. La base n'existe
+        # que le temps du travail, sur la machine de la CI, sans accès depuis
+        # Internet, et ne contient que des données de test.
+        env:
+          POSTGRES_USER: elsewhere
+          POSTGRES_PASSWORD: elsewhere-ci
+          POSTGRES_DB: elsewhere_test
+        # Le port de la base, ouvert sur la machine : localhost:5432.
+        ports:
+          - 5432:5432
+        # GitHub attend que la base réponde (pg_isready) avant la première
+        # étape : les tests ne partent jamais sur une base pas encore prête.
+        options: >-
+          --health-cmd "pg_isready -U elsewhere -d elsewhere_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     defaults:
       run:
         working-directory: api
@@ -44,10 +69,10 @@ jobs:
       - run: npm run lint
       - run: npm test
         env:
-          # Sécurité : GitHub masque la valeur du secret dans les journaux.
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          # Certificat public versionné dans api/certs/ (pas un secret).
-          DATABASE_CA_CERT: certs/supabase-ca.crt
+          # La base du service postgres ci-dessus. localhost : pool.js se
+          # connecte sans chiffrement ni certificat, la base est sur la machine.
+          # Ancre YAML : le bout en bout reprend la même adresse plus bas.
+          DATABASE_URL: &adresse-base-de-test postgres://elsewhere:elsewhere-ci@localhost:5432/elsewhere_test
 
   web:
     name: Interface (lint et construction)
@@ -77,6 +102,10 @@ jobs:
   e2e:
     name: Bout en bout (Playwright)
     runs-on: ubuntu-latest
+    # Sa propre base, réglée comme celle du travail « API » (ancre YAML :
+    # le même bloc, écrit une seule fois).
+    services:
+      postgres: *postgres-de-test
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -103,11 +132,9 @@ jobs:
       - run: npm test
         working-directory: e2e
         env:
-          # Sécurité : GitHub masque la valeur du secret dans les journaux.
-          # Sans ce secret, les tests sont sautés au lieu d'échouer.
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          # Lu depuis api/, où l'API de test démarre.
-          DATABASE_CA_CERT: certs/supabase-ca.crt
+          # La base du service postgres de ce travail : même adresse que dans
+          # le travail « API » (ancre YAML).
+          DATABASE_URL: *adresse-base-de-test
       # La preuve du ticket : le rapport HTML de Playwright, publié même quand
       # un test échoue (!cancelled), avec les captures et traces des échecs.
       # À télécharger dans l'onglet « Summary » de l'exécution, puis ouvrir

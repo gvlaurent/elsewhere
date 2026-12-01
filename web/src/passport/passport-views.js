@@ -43,3 +43,21 @@ export function viewForPath(pathname, { isSignedIn }) {
   if (segment === 'compte') return isSignedIn ? 'account' : 'login'
   return Object.hasOwn(VIEW_BY_SEGMENT, segment) ? VIEW_BY_SEGMENT[segment] : null
 }
+
+// Les vues qui ont déjà reçu leur rendu Atlas (refonte ELS-95) : elles
+// posent elles-mêmes leurs pages claires sur le fond encre de la colonne,
+// et leur propre lien de retour. Les autres reprennent encore un ancien
+// écran : la colonne les pose sur une page claire, sous « Retour à
+// l'écoute ». Chaque vue convertie s'ajoute ici en une ligne (ELS-103 pour
+// Passeport, ELS-104 pour Mes moments, ELS-106 pour Connexion) ; quand
+// toutes y seront, cette liste et hasAtlasPage disparaîtront.
+const ATLAS_PAGE_VIEWS = new Set([
+  'listen', // ELS-100
+  'account', // ELS-105
+])
+
+// Reçoit le nom d'une vue (celui que renvoie viewForPath, ou null).
+// Renvoie true si la vue a déjà son rendu Atlas, false sinon.
+export function hasAtlasPage(view) {
+  return ATLAS_PAGE_VIEWS.has(view)
+}

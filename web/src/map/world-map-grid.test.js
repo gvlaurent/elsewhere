@@ -4,8 +4,9 @@
 // son pays, et sur une case de terre de la carte dessinée (à une case près :
 // une ville au bord de la mer peut avoir sa case dans l'eau).
 import { describe, expect, it } from 'vitest'
+import landDotsSvg from '../assets/atlas/land-dots.svg?raw'
 import worldMapSvg from '../assets/pixel/world-map.svg?raw'
-import { WORLD_MAP_GRID, cellCenter, projectOnMap } from './world-map-grid.js'
+import { LAND_DOTS_GRID, MAP_ASPECT_RATIO, WORLD_MAP_GRID, cellCenter, projectOnMap } from './world-map-grid.js'
 
 // Les six lieux de départ (api/src/config/starting-places.js, migration
 // 004), et le rectangle de leur pays (longitudes, latitudes approchées,
@@ -30,6 +31,17 @@ function landCells() {
   return cells
 }
 
+// Les cases de terre du fond en pointillé de la carte Atlas (ELS-98), lues
+// dans land-dots.svg : chaque point y est « M<colonne + 0,5> <ligne + 0,5>h ».
+// Renvoie un ensemble de « colonne,ligne ».
+function landDotCells() {
+  const cells = new Set()
+  for (const [, x, y] of landDotsSvg.matchAll(/M([\d.]+) ([\d.]+)h/g)) {
+    cells.add(`${Math.round(Number(x) - 0.5)},${Math.round(Number(y) - 0.5)}`)
+  }
+  return cells
+}
+
 describe('Projection de la carte du monde', () => {
   it('la grille est celle de la carte dessinée : 120 × 46 cases de 3 degrés, de 81° N à 57° S', () => {
     expect(WORLD_MAP_GRID).toEqual({ columns: 120, rows: 46, cellDegrees: 3, northLatitude: 81 })
@@ -37,6 +49,18 @@ describe('Projection de la carte du monde', () => {
     // Le centre de la première et de la dernière case.
     expect(cellCenter(0, 0)).toEqual({ longitude: -178.5, latitude: 79.5 })
     expect(cellCenter(119, 45)).toEqual({ longitude: 178.5, latitude: -55.5 })
+  })
+
+  it('le fond en pointillé de la carte Atlas (ELS-98) : même projection et mêmes bornes, cases de 1,5 degré', () => {
+    expect(LAND_DOTS_GRID).toEqual({ columns: 240, rows: 92, cellDegrees: 1.5, northLatitude: 81 })
+    expect(landDotsSvg).toContain('viewBox="0 0 240 92"')
+    expect(cellCenter(0, 0, LAND_DOTS_GRID)).toEqual({ longitude: -179.25, latitude: 80.25 })
+    expect(cellCenter(239, 91, LAND_DOTS_GRID)).toEqual({ longitude: 179.25, latitude: -56.25 })
+    // Les proportions de la carte : 360 degrés de large sur 138 de haut.
+    expect(MAP_ASPECT_RATIO).toBeCloseTo(360 / 138, 10)
+    // Aucune couleur dans le fichier : il sert de masque, la couleur vient
+    // du jeton --pointille-carte (CSS).
+    expect(landDotsSvg).not.toMatch(/#[0-9a-f]{3,6}/i)
   })
 
   it('place un point en fraction de la largeur et de la hauteur de la carte', () => {
@@ -72,5 +96,12 @@ describe('Projection de la carte du monde', () => {
     const row = Math.floor(point.y * WORLD_MAP_GRID.rows)
     const neighbours = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => `${column + dx},${row + dy}`))
     expect(neighbours.some((cell) => land.has(cell))).toBe(true)
+
+    // Et sur le fond en pointillé de la carte Atlas (ELS-98), à un point près.
+    const dots = landDotCells()
+    const dotColumn = Math.floor(point.x * LAND_DOTS_GRID.columns)
+    const dotRow = Math.floor(point.y * LAND_DOTS_GRID.rows)
+    const dotNeighbours = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => `${dotColumn + dx},${dotRow + dy}`))
+    expect(dotNeighbours.some((cell) => dots.has(cell))).toBe(true)
   })
 })

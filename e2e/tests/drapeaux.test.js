@@ -111,8 +111,9 @@ test.describe('sur ordinateur, en 1280 × 800', () => {
     // Le menu reste en texte : un <select> ne peut pas montrer d'image.
     await expect(placeMenu.locator('img')).toHaveCount(0);
 
-    // Survol d'un point d'Europe (Paris) : un petit drapeau devant son nom.
-    await page.getByRole('button', { name: /^Choisir Paris, France/ }).hover();
+    // Survol d'un point d'Europe (Paris, seule ou dans un point groupé,
+    // ELS-98) : un petit drapeau devant son nom.
+    await page.getByRole('button', { name: /^Paris, France|villes : .*\bParis\b/ }).hover();
     const tip = page.getByRole('tooltip');
     await expect(tip).toContainText('Paris, France');
     const tipFlag = tip.locator('img.pixel-flag[data-country-code="FR"]');

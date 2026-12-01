@@ -1,8 +1,9 @@
 // Rôle : la carte des lieux de la version ordinateur (ELS-80, ADR-0017),
-// à gauche de la coquille Atlas (AtlasShell.jsx, ELS-97). La carte du monde en
-// pixels prend le plus de place possible, avec un point par case qui a des
-// lieux (environ 200 lieux, ELS-70, ADR-0019) ; sous elle, la barre
-// « Lieux en direct » :
+// à gauche de la coquille Atlas (AtlasShell.jsx, ELS-97). Depuis ELS-98
+// (ADR-0027), c'est la carte Atlas en pointillé (PlacesMap.jsx), qui prend
+// toute la hauteur libre : cliquer une ville (ou Entrée sur elle) la choisit,
+// lance une de ses radios et montre la vue Écoute de la colonne. Sous elle,
+// jusqu'à ELS-99, la barre « Lieux en direct » :
 //
 //   [Thème ▾ Jazz]  [Lieu ▾ Nigeria — Lagos]  [Radio ▾ Cool FM — Fela Kuti - Zombie]
 //                  [▶ Écouter]  [🎲 Surprends-moi]
@@ -33,10 +34,19 @@
 //
 // Règle du son (RGAA 4.10, et les navigateurs) : changer d'option dans un
 // menu ne lance jamais la radio. Au clavier, les flèches parcourent les
-// options une à une : un son à chaque flèche serait pénible. Seuls deux
-// clics lancent l'écoute : « Écouter » et « Surprends-moi ». Dans les deux
-// cas, player.play() est appelé pendant le clic lui-même, sans rien
-// attendre : Safari (Mac et iPhone) bloque un son lancé après une attente.
+// options une à une : un son à chaque flèche serait pénible. Les flèches de
+// la carte, de même, ne font que déplacer le focus. Trois gestes lancent
+// l'écoute : « Écouter », « Surprends-moi » et le clic (ou Entrée) sur une
+// ville de la carte. Dans tous les cas, player.play() est appelé pendant le
+// geste lui-même, sans rien attendre : Safari (Mac et iPhone) bloque un son
+// lancé après une attente.
+//
+// Pour la carte, cela demande de lire les radios d'une ville avant le clic
+// (map/use-place-boards.js) : dès le survol ou le focus. Si elles ne sont
+// pas encore arrivées au moment du clic, la ville est choisie sans son, la
+// carte dit « Clique encore pour écouter », et le clic suivant joue. Jamais
+// de play() après une attente, même si Chrome le tolérerait (décision du
+// coordinateur, ELS-98).
 // C'est pourquoi « Surprends-moi » lit d'avance un tirage de l'API
 // (GET /api/places/random), renouvelé après chaque clic et à chaque
 // changement de thème : une seule demande, quel que soit le nombre de
@@ -48,42 +58,27 @@
 // lieu (ELS-90, ADR-0023), le titre des radios qui donnent leurs titres est
 // demandé une fois (useLiveTitles) et s'écrit dans leur option du menu
 // « Radio », à leur place : aucun nouvel élément à l'écran.
-import { useCallback, useMemo, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { getPlaceBoard, getPlaces } from '../api/places-api.js'
+import { getPlaces } from '../api/places-api.js'
 import { getThemes } from '../api/themes-api.js'
+import { AuthContext } from '../auth/auth-context.js'
 import { Icon } from '../components/Icon.jsx'
 import { LoadError } from '../components/LoadError.jsx'
 import { PixelDice, PixelFlag } from '../components/PixelArt.jsx'
 import { PlacesMap } from '../components/PlacesMap.jsx'
 import { useApiData } from '../hooks/use-api-data.js'
+import { NO_RADIO_HINT, SECOND_CLICK_HINT } from '../map/map-text.js'
+import { boardKey, usePlaceBoards } from '../map/use-place-boards.js'
+import { useStampedPlaces } from '../map/use-stamped-places.js'
 import { placeEntry } from '../player/entry-list.js'
 import { useLiveTitles } from '../hooks/use-live-titles.js'
-import { usePlayer } from '../player/player-context.js'
+import { isSoundOn, usePlayer } from '../player/player-context.js'
 // ELS-100 : le tirage lu d'avance, partagé avec « Ailleurs ».
 import { DRAW_WAIT_TEXT, useRandomDraw } from '../player/use-random-draw.js'
 
-// La clé de chargement du tableau du direct : le lieu et le thème du
-// filtre, réunis en un texte (useApiData compare ses clés comme du texte).
-// Reçoit l'identifiant du lieu (ou null) et le slug du thème (ou null) ;
-// renvoie le texte, ou null sans lieu.
-function boardKey(placeId, themeSlug) {
-  return placeId === null ? null : JSON.stringify([placeId, themeSlug])
-}
-
-// Charge le tableau du direct du lieu choisi (seulement les radios du
-// thème, s'il y en a un), ou rien s'il n'y a pas de lieu. Reçoit la clé de
-// boardKey ; renvoie { place, stations } ou null. Définie hors du
-// composant : useApiData demande une fonction stable.
-function loadBoard(key) {
-  if (key === null) return Promise.resolve(null)
-  const [placeId, themeSlug] = JSON.parse(key)
-  return getPlaceBoard(String(placeId), themeSlug)
-}
-
 // Charge les lieux qui ont une radio du thème choisi, ou rien sans thème
-// (la liste complète vient alors de PlacesPage). Reçoit le slug ou null ;
+// (la liste complète vient alors d'AtlasShell). Reçoit le slug ou null ;
 // renvoie la liste des lieux, ou null.
 function loadThemePlaces(themeSlug) {
   if (themeSlug === null) return Promise.resolve(null)
@@ -116,7 +111,7 @@ function playFromBoard(player, board, stationId, themeSlug) {
 // désormais dans player/use-random-draw.js (useRandomDraw, DRAW_WAIT_TEXT).
 // --- fin ELS-100
 
-// Reçoit l'état de la liste de tous les lieux, lue par PlacesPage avec
+// Reçoit l'état de la liste de tous les lieux, lue par AtlasShell avec
 // useApiData ({ status, places, error, retry }), déjà triée par l'API (par
 // pays, puis par nom). Renvoie la page.
 export function PlacesDesktop({ status, places, error, retry }) {
@@ -150,6 +145,11 @@ export function PlacesDesktop({ status, places, error, retry }) {
   // La dernière navigation déjà lue (location.key change à chaque
   // navigation, même vers la même adresse).
   const [readLocationKey, setReadLocationKey] = useState(location.key)
+  // L'indice de la carte pour la ville choisie dont le son n'a pas pu
+  // partir, ou null : { placeId, text }, où text est SECOND_CLICK_HINT
+  // (radios pas encore lues au moment du clic) ou NO_RADIO_HINT (aucune
+  // radio en direct dans cette ville).
+  const [mapHint, setMapHint] = useState(null)
   const navigate = useNavigate()
   // Une nouvelle navigation porte un lieu ou un thème demandé (renvoi de
   // /lieux/:id ou /themes/:slug, desktop-redirects.jsx) : on le prend
@@ -178,7 +178,15 @@ export function PlacesDesktop({ status, places, error, retry }) {
   const themePlaces = useApiData(loadThemePlaces, themeSlug)
   const surpriseDraw = useRandomDraw(themeSlug)
   const player = usePlayer()
-  const stationMenuRef = useRef(null)
+  // Les radios des villes, lues d'avance par la carte et gardées en mémoire
+  // (map/use-place-boards.js) ; le menu « Radio » lit le même cache.
+  const { load: loadBoard, prefetch: prefetchBoard, peek: peekBoard } = usePlaceBoards()
+  // Un membre est-il connecté ? (la légende ne parle des villes tamponnées
+  // qu'à lui). useContext directement : hors de <AuthProvider> (une carte
+  // affichée seule, dans un test), personne n'est connecté.
+  const isMember = Boolean(useContext(AuthContext)?.user)
+  // Les villes déjà tamponnées par le membre connecté (vide sans compte).
+  const stamped = useStampedPlaces(loadedPlaces)
 
   const themeName = themes.data?.find((theme) => theme.slug === themeSlug)?.name ?? themeSlug
   // Les lieux du thème choisi, une fois lus ; null sans thème, pendant la
@@ -193,6 +201,12 @@ export function PlacesDesktop({ status, places, error, retry }) {
   }, [themeList, loadedPlaces, drawnPlace])
   const place = menuPlaces.find((candidate) => candidate.id === placeId) ?? null
   const board = useApiData(loadBoard, boardKey(place?.id ?? null, themeSlug))
+  // L'indice ne vaut que pour la ville choisie. Si la ville attend un second
+  // clic mais que ses radios n'ont pas pu être lues, le message d'erreur
+  // (LoadError, plus bas) remplace « Clique encore ».
+  const isHintShown =
+    mapHint !== null && mapHint.placeId === place?.id && !(mapHint.text === SECOND_CLICK_HINT && board.status === 'error')
+  const shownHint = isHintShown ? mapHint : null
   const boardData = board.status === 'success' ? board.data : null
   const stations = boardData?.stations ?? []
   // Les radios du menu, avec les titres lus depuis le choix du lieu
@@ -229,7 +243,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
     }
   }
 
-  // Choisit un lieu (menu « Lieu » ou point de la carte). Reçoit son
+  // Choisit un lieu (menu « Lieu » ou ville de la carte). Reçoit son
   // identifiant, ou null pour « aucun lieu ». La radio revient à la
   // première du lieu. useCallback : la même fonction à chaque affichage
   // (elle ne touche qu'aux setters de useState, qui ne changent jamais).
@@ -237,6 +251,7 @@ export function PlacesDesktop({ status, places, error, retry }) {
     setPlaceId(id)
     setStationId(null)
     setNotice(null)
+    setMapHint(null)
   }, [])
 
   // Choisit un thème dans le menu « Thème ». Reçoit son slug, ou null pour
@@ -248,30 +263,78 @@ export function PlacesDesktop({ status, places, error, retry }) {
     setNotice(null)
   }
 
-  // Un point de la carte a été touché : le lieu est choisi, et le focus
-  // passe au menu « Radio », pour enchaîner au clavier. flushSync applique
-  // le choix tout de suite : le menu « Radio », désactivé sans lieu, est
-  // activé avant de recevoir le focus. L'adresse de la page ne change pas.
-  // La carte garde tous ses points (ELS-86) : si le lieu n'a aucune radio
-  // du thème choisi, le filtre revient à « Tous les thèmes », avec un
-  // message annoncé (choix écrit dans l'ADR-0021).
-  // useCallback : les 200 points de la carte (memo) ne sont pas redessinés
-  // à chaque affichage de la page.
-  const chooseFromMap = useCallback(
+  // Le thème dans lequel une ville de la carte est écoutée : celui du
+  // filtre si la ville a une radio de ce thème (ou tant que la liste du
+  // thème n'est pas lue), sinon aucun : la carte garde tous ses points
+  // (ELS-86), et cliquer une ville sans radio du thème revient à « Tous les
+  // thèmes » (ADR-0021). Reçoit l'identifiant ; renvoie le slug ou null.
+  const themeForPlace = useCallback(
     (id) => {
-      const leavesTheme = themeList !== null && !themeList.some((candidate) => candidate.id === id)
-      flushSync(() => {
-        choosePlace(id)
-        if (leavesTheme) {
-          const name = loadedPlaces.find((candidate) => candidate.id === id)?.name
-          setThemeSlug(null)
-          setNotice(`${name} n’a aucune radio du thème ${themeName} : le filtre revient à « Tous les thèmes ».`)
-        }
-      })
-      stationMenuRef.current?.focus()
+      if (themeSlug === null || themeList === null) return themeSlug
+      return themeList.some((candidate) => candidate.id === id) ? themeSlug : null
     },
-    [choosePlace, themeList, loadedPlaces, themeName],
+    [themeSlug, themeList],
   )
+
+  // Survol ou focus d'une ville sur la carte : ses radios sont lues
+  // d'avance, pour que le clic puisse lancer le son sans attendre.
+  const prefetchFromMap = useCallback(
+    (id) => prefetchBoard(boardKey(id, themeForPlace(id))),
+    [prefetchBoard, themeForPlace],
+  )
+
+  // Clic ou Entrée sur une ville de la carte (ou dans la liste d'un point
+  // groupé) : la ville est choisie et, si possible, une de ses radios se
+  // lance. Reçoit l'identifiant de la ville.
+  // - Radios déjà lues (survol, focus) : la première joue, ici, pendant le
+  //   clic, comme « Écouter » (décision du coordinateur), et la colonne
+  //   passe à la vue Écoute.
+  // - Pas encore lues : aucun son (jamais de play() après une attente) ; la
+  //   carte dit « Clique encore pour écouter », et le clic suivant joue.
+  // - Lues, mais aucune radio en direct : la carte le dit.
+  // - Une radio de cette ville joue déjà : rien n'est relancé ; la colonne
+  //   montre la vue Écoute.
+  // La colonne ne change de vue que si une radio de la ville joue : sinon,
+  // elle continue de montrer ce qui joue (ou rien), et l'indice reste sur
+  // la carte (relecture d'ELS-98).
+  // Si la ville n'a aucune radio du thème choisi, le filtre revient à
+  // « Tous les thèmes », avec un message annoncé (ADR-0021).
+  function chooseFromMap(id) {
+    const theme = themeForPlace(id)
+    const board = peekBoard(boardKey(id, theme))
+    const isAlreadyPlaying = player.entry?.kind === 'place' && player.entry.id === id && isSoundOn(player.status)
+    choosePlace(id)
+    if (themeSlug !== null && theme === null) {
+      const name = loadedPlaces.find((candidate) => candidate.id === id)?.name
+      setThemeSlug(null)
+      setNotice(`${name} n’a aucune radio du thème ${themeName} : le filtre revient à « Tous les thèmes ».`)
+    }
+    if (isAlreadyPlaying) {
+      setStationId(player.station.id)
+      showListenView()
+    } else if (board && board.stations.length > 0) {
+      // Le son part ici, pendant le clic, sans rien attendre.
+      playFromBoard(player, board, board.stations[0].id, theme)
+      setStationId(board.stations[0].id)
+      showListenView()
+    } else if (board) {
+      setMapHint({ placeId: id, text: NO_RADIO_HINT })
+    } else {
+      setMapHint({ placeId: id, text: SECOND_CLICK_HINT })
+      prefetchBoard(boardKey(id, theme))
+    }
+  }
+
+  // La carte reçoit une fonction stable (useCallback sans dépendance), qui
+  // appelle toujours la dernière version de chooseFromMap : ainsi ses 200
+  // points (memo) ne sont pas redessinés à chaque titre lu par le lecteur.
+  // La référence est mise à jour après chaque affichage (useEffect), jamais
+  // pendant. L'appel reste synchrone : play() part bien dans le clic.
+  const chooseFromMapRef = useRef(chooseFromMap)
+  useEffect(() => {
+    chooseFromMapRef.current = chooseFromMap
+  })
+  const onChooseFromMap = useCallback((id) => chooseFromMapRef.current(id), [])
 
   // Après un lancement, la colonne passe à la vue Écoute (/lieux) si elle
   // montrait une autre vue : on voit la radio qu'on vient de lancer. Appelé
@@ -329,7 +392,15 @@ export function PlacesDesktop({ status, places, error, retry }) {
           est celui de la vue de la colonne passeport, que le lien
           d'évitement met au focus et que le lecteur d'écran annonce. */}
       <p className="places-desktop__brand">Elsewhere</p>
-      <PlacesMap places={loadedPlaces} selectedId={place?.id ?? null} onChoose={chooseFromMap} />
+      <PlacesMap
+        places={loadedPlaces}
+        selectedId={place?.id ?? null}
+        stamped={stamped}
+        hint={shownHint}
+        isMember={isMember}
+        onChoose={onChooseFromMap}
+        onPrefetch={prefetchFromMap}
+      />
       <section className="place-picker" aria-labelledby="places-title">
         <h2 id="places-title">Lieux en direct</h2>
         {status === 'loading' && <p role="status">Chargement…</p>}
@@ -389,11 +460,9 @@ export function PlacesDesktop({ status, places, error, retry }) {
                 </label>
                 {/* Désactivé tant qu'aucun lieu n'est choisi. Pendant le
                     chargement, en cas d'erreur ou sans radio, il reste
-                    activé (il reçoit le focus après un clic sur un point
-                    de la carte) et sa seule option dit l'état. */}
+                    activé et sa seule option dit l'état. */}
                 <select
                   id="station-menu"
-                  ref={stationMenuRef}
                   className="field-input"
                   disabled={place === null}
                   value={chosenStation?.id ?? ''}

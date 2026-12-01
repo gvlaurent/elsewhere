@@ -5,10 +5,12 @@
 // réelles, tirées de api/src/config/starting-places.js), le reste de
 // l'application tournant pour de vrai.
 // Preuve attendue, en 1280 × 800 et en 1440 × 900 :
-// - aucun point ne chevauche un autre ;
+// - deux points de la carte Atlas sont toujours à au moins 12 px l'un de
+//   l'autre : les villes plus proches forment un point groupé (ELS-98,
+//   ADR-0027) ;
 // - la page ne défile pas ;
 // - le menu « Lieu » liste tous les lieux, triés par pays ;
-// - choisir un lieu dans le menu montre son animation sur la carte.
+// - choisir un lieu dans le menu le montre choisi sur la carte.
 // Les captures d'écran sont jointes au rapport (docs/images/els-70-*).
 import { test, expect, passEntryScreen } from '../support/fixtures.js';
 import { STARTING_PLACES } from '../../api/src/config/starting-places.js';
@@ -32,7 +34,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
   test.describe(`carte dense en ${viewport.width} × ${viewport.height}`, () => {
     test.use({ viewport, isMobile: false, hasTouch: false });
 
-    test('environ 200 lieux : aucun point ne se chevauche, le menu les liste tous, l’animation suit le choix', async ({ page }, testInfo) => {
+    test('environ 200 lieux : deux points jamais à moins de 12 px, le menu les liste tous, la carte suit le choix', async ({ page }, testInfo) => {
       // La liste des lieux est simulée, et le tableau du direct de ces lieux
       // aussi (la base de test ne les a pas) : une radio sans titre, jamais
       // de faux titre. Le reste passe par l'API de test.
@@ -47,34 +49,29 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
       await page.goto('/');
       await passEntryScreen(page);
 
-      const dots = page.getByRole('list', { name: 'Lieux sur la carte' }).getByRole('button');
-      await expect(dots.first()).toBeVisible();
-      // Plusieurs lieux peuvent partager une case : moins de points que de lieux.
-      const dotCount = await dots.count();
-      expect(dotCount).toBeGreaterThan(150);
-      expect(dotCount).toBeLessThanOrEqual(ALL_PLACES.length);
+      const points = page.getByRole('list', { name: 'Villes en direct sur la carte' }).getByRole('button');
+      await expect(points.first()).toBeVisible();
+      // Des villes proches sont groupées : moins de points que de lieux.
+      const pointCount = await points.count();
+      expect(pointCount).toBeGreaterThan(100);
+      expect(pointCount).toBeLessThan(ALL_PLACES.length);
 
-      // Aucun chevauchement : chaque point occupe sa propre case. Toutes
-      // les boîtes sont lues en une fois dans la page (plus rapide que 200
-      // allers-retours).
-      const boxes = await page.evaluate(() =>
-        [...document.querySelectorAll('.map-dot__button')].map((button) => {
-          const { left, top, right, bottom } = button.getBoundingClientRect();
-          return { left, top, right, bottom };
+      // Deux points jamais à moins de 12 px (le seuil de regroupement) :
+      // leurs centres sont lus en une fois dans la page (plus rapide que
+      // 200 allers-retours). Un demi-pixel de tolérance pour les arrondis.
+      const centers = await page.evaluate(() =>
+        [...document.querySelectorAll('.map-point__button')].map((button) => {
+          const { left, top, width, height } = button.getBoundingClientRect();
+          return { x: left + width / 2, y: top + height / 2 };
         }),
       );
-      const overlaps = [];
-      for (let i = 0; i < boxes.length; i += 1) {
-        for (let j = i + 1; j < boxes.length; j += 1) {
-          const a = boxes[i];
-          const b = boxes[j];
-          // Un demi-pixel de tolérance : deux cases voisines se touchent.
-          const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-          const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-          if (width > 0.5 && height > 0.5) overlaps.push([i, j]);
+      const tooClose = [];
+      for (let i = 0; i < centers.length; i += 1) {
+        for (let j = i + 1; j < centers.length; j += 1) {
+          if (Math.hypot(centers[i].x - centers[j].x, centers[i].y - centers[j].y) < 11.5) tooClose.push([i, j]);
         }
       }
-      expect(overlaps).toEqual([]);
+      expect(tooClose).toEqual([]);
 
       // La page tient dans l'écran, sans défiler.
       const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
@@ -86,14 +83,16 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900
       expect(options).toHaveLength(ALL_PLACES.length + 1);
       expect(options.slice(1, 3)).toEqual(ALL_PLACES.slice(0, 2).map((place) => `${place.countryName} — ${place.name}`));
 
-      // Choisir Abuja dans le menu : son animation apparaît sur la carte.
+      // Choisir Abuja dans le menu : elle est choisie sur la carte, avec
+      // son étiquette.
       await placeMenu.selectOption({ label: 'Nigeria — Abuja' });
-      await expect(page.locator('.map-dot--selected .map-dot__signal')).toBeVisible();
-      await expect(page.locator('.map-dot--selected .map-dot__button')).toHaveAttribute('aria-label', /Abuja, Nigeria/);
+      await expect(page.locator('.map-point--selected .map-point__button')).toHaveAttribute('aria-label', /Abuja/);
+      await expect(page.locator('.map-label')).toContainText('Abuja');
       await expect(page.getByRole('combobox', { name: 'Radio' })).toHaveValue('1');
 
-      // Survol d'un point d'Europe (Paris) : sa bulle et son animation.
-      await page.getByRole('button', { name: /^Choisir Paris, France/ }).hover();
+      // Survol d'un point d'Europe (Paris, seule ou dans un groupe) : son
+      // info-bulle.
+      await page.getByRole('button', { name: /^Paris, France|villes : .*\bParis\b/ }).hover();
       await expect(page.getByRole('tooltip')).toContainText('Paris, France');
 
       const capture = testInfo.outputPath(`els-70-carte-${viewport.width}x${viewport.height}.png`);
