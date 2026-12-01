@@ -1,0 +1,100 @@
+// Rôle : la vue Compte de la colonne passeport, dans un vrai navigateur en
+// grand écran (ELS-105, refonte Atlas). Un membre dont l'e-mail fait une
+// soixantaine de caractères écoute une radio, ouvre son compte par le
+// bouton rond (qui prend l'anneau rose), y lit sa page d'identité tirée de
+// l'API (titulaire, date d'inscription, nombre de tampons, consentement),
+// puis se déconnecte : la colonne passe sur Écoute, le bouton rond devient
+// la silhouette, et le son continue sans nouveau flux.
+// Captures jointes au rapport, à 1280 et 1440 px de large
+// (docs/images/els-105-compte-*.png).
+import { test, expect, passEntryScreen, keepMomentViaApi, registerMember } from '../support/fixtures.js';
+
+// Un écran d'ordinateur : pas de toucher, une souris et un clavier.
+test.use({ isMobile: false, hasTouch: false });
+
+// Les adresses de flux demandées par le lecteur (son simulé, fixtures.js).
+function playedSources(page) {
+  return page.evaluate(() => window.__e2eAudio.sources);
+}
+
+for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
+  test(`à ${viewport.width} px : la page d’identité du compte, puis la déconnexion sans couper le son`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport);
+    const column = page.getByRole('region', { name: 'Passeport' });
+    // Un e-mail long (environ 60 caractères), sans espace où couper.
+    const { email } = await registerMember(page.request, 'titulaire-avec-une-adresse-longue');
+    expect(email.length).toBeGreaterThanOrEqual(58);
+    await keepMomentViaApi(page.request, 'Lagos Groove');
+    await keepMomentViaApi(page.request, 'Eko Highlife');
+
+    await test.step('écouter une radio de Lagos dans la vue Écoute', async () => {
+      await page.goto('/');
+      await passEntryScreen(page);
+      await page.getByRole('button', { name: 'Choisir Lagos, Nigeria' }).click();
+      const radioMenu = page.getByRole('combobox', { name: 'Radio' });
+      const groove = radioMenu.locator('option', { hasText: 'Lagos Groove' });
+      await radioMenu.selectOption(await groove.getAttribute('value'));
+      await page.getByRole('button', { name: 'Écouter' }).click();
+      await expect(column.getByRole('region', { name: 'En écoute' })).toContainText('Lagos Groove');
+    });
+
+    const before = (await playedSources(page)).length;
+
+    await test.step('le bouton rond ouvre la vue Compte, avec l’anneau rose', async () => {
+      const avatar = column.getByRole('link', { name: 'Mon compte' });
+      await expect(avatar).not.toHaveAttribute('aria-current');
+      await avatar.click();
+      await expect(page).toHaveURL(/\/compte$/);
+      await expect(avatar).toHaveAttribute('aria-current', 'page');
+      // L'anneau est rose (--tampon-rose, #ff8fb3) et plus épais que le contour ordinaire.
+      await expect(avatar).toHaveCSS('border-top-color', 'rgb(255, 143, 179)');
+      await expect(avatar).toHaveCSS('border-top-width', '2px');
+    });
+
+    await test.step('la page d’identité : tout vient de l’API, l’e-mail long passe à la ligne', async () => {
+      const card = column.getByRole('region', { name: 'Mon compte' });
+      await expect(card.getByRole('heading', { level: 1, name: 'Mon compte' })).toBeVisible();
+      await expect(card).toContainText(email);
+      await expect(card).toContainText('2 moments');
+      // L'inscription et le consentement datent d'aujourd'hui (membre neuf).
+      const today = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+      await expect(card).toContainText(`Délivré le${today}`);
+      await expect(card).toContainText(`Consentement donné le ${today}. Tes moments restent privés.`);
+      await expect(column.getByRole('link', { name: 'Retour au passeport' })).toHaveAttribute('href', '/passeport');
+      await expect(column.getByText('Supprimer mes données')).toHaveCount(0);
+      // Le mini-lecteur reste en bas.
+      await expect(column.getByRole('region', { name: 'Mini-lecteur' })).toContainText('Lagos Groove');
+
+      // Aucun débordement : l'e-mail tient dans la largeur de la carte.
+      const emailCell = card.getByText(email);
+      const { scrollWidth, clientWidth } = await emailCell.evaluate((element) => ({
+        scrollWidth: element.scrollWidth, clientWidth: element.clientWidth,
+      }));
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      const emailBox = await emailCell.boundingBox();
+      const cardBox = await card.boundingBox();
+      expect(emailBox.x + emailBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+
+      const capture = testInfo.outputPath(`els-105-compte-${viewport.width}x${viewport.height}.png`);
+      await page.screenshot({ path: capture });
+      await testInfo.attach('capture', { path: capture, contentType: 'image/png' });
+    });
+
+    await test.step('se déconnecter : la vue Écoute, la silhouette, et le son continue', async () => {
+      await column.getByRole('button', { name: 'Se déconnecter' }).click();
+      await expect(page).toHaveURL(/\/lieux$/);
+      const listen = column.getByRole('region', { name: 'En écoute' });
+      await expect(listen).toContainText('Lagos Groove');
+      await expect(listen.getByRole('button', { name: 'Mettre en pause Lagos Groove' })).toBeVisible();
+      const avatar = column.getByRole('link', { name: 'Me connecter' });
+      await expect(avatar).toHaveAttribute('href', '/connexion');
+      await expect(avatar.locator('svg')).toHaveCount(1);
+      // Aucun flux redemandé : c'est le même son qui continue.
+      expect((await playedSources(page)).length).toBe(before);
+
+      const capture = testInfo.outputPath(`els-105-apres-deconnexion-${viewport.width}x${viewport.height}.png`);
+      await page.screenshot({ path: capture });
+      await testInfo.attach('capture', { path: capture, contentType: 'image/png' });
+    });
+  });
+}

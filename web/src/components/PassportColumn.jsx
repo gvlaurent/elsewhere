@@ -12,8 +12,8 @@
 // et le bouton retour du navigateur revient à la vue précédente. Pour
 // l'instant, les vues reprennent les écrans existants (PassportPage,
 // MomentsPage, AccountPage, LoginPage, RegisterPage) ; leur nouveau rendu
-// viendra avec ELS-103, 104, 105 et 106 (la vue Écoute a le sien depuis
-// ELS-100).
+// viendra avec ELS-103, 104 et 106 (la vue Écoute a le sien depuis
+// ELS-100, la vue Compte depuis ELS-105).
 //
 // « Garder ce moment » est fourni ici, une seule fois, par
 // KeepMomentProvider (qui appelle useKeepMoment), et lu par la vue Écoute
@@ -25,7 +25,8 @@
 //
 // Le titre dit « Passeport » pour tous : l'API ne connaît pas de prénom
 // (un membre, c'est un e-mail), et on n'en invente pas. Le bouton rond
-// montre l'initiale de l'e-mail quand on est connecté.
+// montre l'initiale de l'e-mail quand on est connecté, entourée d'un
+// anneau rose quand la vue Compte est ouverte (ELS-105).
 import { Link, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/auth-context.js'
 import { viewForPath } from '../passport/passport-views.js'
@@ -44,6 +45,11 @@ export function PassportColumn({ mainRef }) {
   const isSignedIn = Boolean(user || loadError)
   const view = viewForPath(pathname, { isSignedIn })
   const isListening = view === 'listen'
+  // Les vues qui ont reçu leur rendu Atlas posent elles-mêmes leurs pages
+  // claires sur le fond encre, et le Compte a son propre lien « Retour au
+  // passeport » : la colonne ne leur ajoute ni page claire ni « Retour à
+  // l'écoute ».
+  const hasAtlasPage = isListening || view === 'account'
 
   // Une section nommée, et non un <aside> comme sur la maquette : la vue
   // est le <main> de la page, et un <main> ne peut pas être dans un <aside>.
@@ -52,7 +58,7 @@ export function PassportColumn({ mainRef }) {
       <section className="passport-column" aria-label="Passeport">
         <header className="passport-column__header">
           <p className="passport-column__title">Passeport</p>
-          <AccountButton user={user} isSignedIn={isSignedIn} />
+          <AccountButton user={user} isSignedIn={isSignedIn} isCurrent={view === 'account'} />
         </header>
         {/* tabIndex -1 : la vue peut recevoir le focus par le lien
             d'évitement, sans devenir une étape de la touche Tab. */}
@@ -63,9 +69,9 @@ export function PassportColumn({ mainRef }) {
           id="contenu"
           ref={mainRef}
           tabIndex={-1}
-          className={isListening ? 'passport-column__view passport-column__view--listen' : 'passport-column__view'}
+          className={hasAtlasPage ? `passport-column__view passport-column__view--${view}` : 'passport-column__view'}
         >
-          {!isListening && (
+          {!hasAtlasPage && (
             <Link className="back-link passport-column__back" to="/lieux">
               <Icon name="back" />
               Retour à l’écoute
@@ -83,15 +89,19 @@ export function PassportColumn({ mainRef }) {
 
 // Le bouton rond de l'en-tête. C'est un lien (il change d'adresse), dessiné
 // comme un bouton. Reçoit le membre connecté (ou null) et isSignedIn.
+// Reçoit aussi isCurrent : true quand la vue Compte est ouverte.
 // Renvoie le lien : vers le compte avec l'initiale de l'e-mail si l'on est
 // connecté, vers la connexion avec une silhouette sinon.
-function AccountButton({ user, isSignedIn }) {
+function AccountButton({ user, isSignedIn, isCurrent }) {
   const initial = user?.email?.charAt(0).toUpperCase()
   return (
     <Link
       to={isSignedIn ? '/compte' : '/connexion'}
       className="passport-column__account"
       aria-label={isSignedIn ? 'Mon compte' : 'Me connecter'}
+      // aria-current="page" dit au lecteur d'écran « page actuelle », et
+      // index.css y accroche l'anneau rose : un seul repère pour les deux.
+      aria-current={isCurrent ? 'page' : undefined}
     >
       {/* L'initiale est décorative : le nom du lien est dans aria-label. */}
       {initial ? <span aria-hidden="true">{initial}</span> : <Icon name="user" size={22} />}
