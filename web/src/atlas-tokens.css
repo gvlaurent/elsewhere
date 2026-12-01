@@ -1,0 +1,96 @@
+/* Jetons de design de la refonte Atlas (ELS-96), pour l'ordinateur et le
+   téléphone : les couleurs et les polices de la maquette « B — Atlas », à un
+   seul endroit. main.jsx charge ce fichier une fois, avant index.css.
+
+   Ce fichier ne change aucun écran : il pose des variables et déclare des
+   polices. Les composants de la refonte (ELS-97 et suivants) les reprennent
+   avec var(--…), sans aucune couleur écrite en dur. Les variables de
+   l'habillage pixel art (--primaire, --fond…) restent dans index.css,
+   jusqu'à ce que chaque ticket retire ce qu'il remplace.
+
+   Contrastes : tous les couples texte/fond des jetons prévus par la
+   maquette dépassent 4,5:1, vérifié par atlas-tokens.test.js (formule
+   WCAG), qui est la seule source des rapports. Trois couleurs ne sont
+   jamais du texte, trop proches de leur fond : trait, pointille-carte et
+   bordure-colonne ne font que des traits et des points. */
+
+/* Polices auto-hébergées, sous licence libre OFL (fichiers OFL-*.txt à côté
+   des polices). Elles sont servies par Elsewhere lui-même : la politique de
+   contenu de render.yaml (font-src 'self') reste fermée, et aucune visite
+   n'est signalée à Google. Les deux sont des polices « variables » : un seul
+   fichier couvre toutes les graisses, d'où « font-weight: 600 800 ».
+   Chaque police est coupée en deux jeux de caractères : « latin » (le
+   français, œ compris) et « latin-ext » (ł, ő, ş… des noms de villes). Le
+   navigateur ne télécharge un fichier que si la page emploie la police et
+   un caractère de son unicode-range : tant qu'aucun composant n'utilise ces
+   polices, rien n'est téléchargé. font-display: swap montre tout de suite
+   le texte dans la police de secours, puis le redessine quand elle arrive. */
+@font-face {
+  font-family: 'Big Shoulders Display';
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url('./assets/fonts/big-shoulders-display-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Big Shoulders Display';
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url('./assets/fonts/big-shoulders-display-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Libre Franklin';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('./assets/fonts/libre-franklin-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Libre Franklin';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('./assets/fonts/libre-franklin-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* Sur la carte (fond papier). */
+  --papier: #eef2f4; /* fond de la carte */
+  --encre: #10343f; /* texte sur papier, et fond de la colonne passeport */
+  --encre-claire: #4e6a73; /* texte secondaire sur papier */
+  --trait: #c9d5da; /* bordures sur papier : jamais du texte */
+  --pointille-carte: #8fa5b0; /* points des terres : jamais du texte */
+
+  /* Dans la colonne passeport (fond encre). */
+  --page-passeport: #f2f6f7; /* texte, et cartes claires dans la colonne */
+  --texte-colonne-2: #bfd3d9; /* texte secondaire dans la colonne */
+  --bordure-colonne: #2d5764; /* séparateurs dans la colonne : jamais du texte */
+
+  /* Tampons. */
+  --tampon-magenta: #c2245e; /* ville sélectionnée sur la carte */
+  --tampon-rose: #ff8fb3; /* tampons, et bouton principal dans la colonne */
+  --tampon-ciel: #9fd0dc; /* liens et tampons dans la colonne */
+  --tampon-ocre: #f2c94c; /* tampons dans la colonne */
+
+  /* Polices : Big Shoulders Display (600, 800) pour les titres, les noms de
+     villes et les tampons ; Libre Franklin (400, 500, 600) pour tout le
+     reste. Les polices de secours servent pendant le chargement, ou si le
+     fichier manque : une police étroite pour les titres, la police du
+     système pour le texte. */
+  --police-titre: 'Big Shoulders Display', 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+  --police-texte: 'Libre Franklin', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}

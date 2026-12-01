@@ -111,6 +111,7 @@ Le gel des fonctionnalités (ELS-30) courait jusqu'à la soutenance du 14 décem
 ## Conséquences
 
 - Chaque ticket de la refonte met à jour `docs/architecture.md` (statut « décidé » → « codé ») et le schéma du `README.md`, et signale en tête des ADR-0015, 0016, 0017 et 0021 ce qu'il retire vraiment.
+- **Polices de la refonte hébergées dans le dépôt** (ELS-96) : Big Shoulders Display et Libre Franklin (licence OFL) sont servies par Elsewhere depuis `web/src/assets/fonts/`, déclarées une seule fois dans `web/src/atlas-tokens.css`. La politique de contenu de `render.yaml` reste fermée (`font-src 'self'`) et aucune visite n'est signalée à Google. Le point 4 de l'ADR-0015 (« pas de police téléchargée ») est remplacé pour la refonte.
 - Le PRD gagne l'écart n° 16, et F13 vaut aussi pour le téléphone : la carte n'est plus réservée à l'ordinateur.
 - Les maquettes sont rangées dans `docs/design/atlas/` : elles donnent le rendu visé, pas des composants à copier ; en cas d'écart, le ticket l'emporte.
 - Chaque ticket qui touche au lecteur, à un geste ou à la carte du téléphone écrit dans sa PR la liste précise des essais à faire par Gabriel sur téléphone. Les essais complets sur un vrai iPhone et un vrai Android sont ceux d'ELS-115 (et de la définition de terminé d'ELS-95).
