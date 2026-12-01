@@ -23,7 +23,7 @@ Playwright démarre deux serveurs, sur deux ports réservés aux tests, différe
 | `E2E_API_PORT` | 3100 | l'API de test (`servers/start-api.js`), et le relais `/api` de `vite preview` vers elle |
 | `E2E_WEB_PORT` | 4173 | l'interface construite (`vite preview`), et l'adresse que le navigateur ouvre |
 
-Les deux sont lues une seule fois, dans `support/environment.js` ; tout le reste les reçoit de là (ELS-117, [ADR-0028](../docs/adr/0028-tests-de-l-api-un-a-la-fois-en-ci-et-ports-de-bout-en-bout-reglables.md)). Une valeur qui n'est pas un port (lettres, 0, plus de 65535) arrête les tests tout de suite, avec un message qui nomme la variable.
+Les deux sont lues une seule fois, dans `support/environment.js` ; tout le reste les reçoit de là (ELS-117, [ADR-0028](../docs/adr/0028-base-postgresql-dans-la-ci-et-ports-de-bout-en-bout-reglables.md)). Une valeur qui n'est pas un port (lettres, 0, plus de 65535) arrête les tests tout de suite, avec un message qui nomme la variable.
 
 **Deux séries en même temps** (deux agents, chacun dans son worktree) : chacun choisit ses ports.
 
@@ -41,4 +41,4 @@ Deux séries dans **le même dossier** se gêneraient quand même, ports différ
 
 ## En CI
 
-Le travail « Bout en bout (Playwright) » de `.github/workflows/ci.yml` garde les ports par défaut : chaque CI a sa propre machine. Il tourne en parallèle des autres travaux ; seul le travail « API (lint et tests) » attend son tour (ADR-0028).
+Le travail « Bout en bout (Playwright) » de `.github/workflows/ci.yml` garde les ports par défaut : chaque CI a sa propre machine. Il ne touche pas Supabase : il démarre sa propre base PostgreSQL 17 sur cette machine (service `postgres`), et `DATABASE_URL` pointe vers elle (ELS-117, ADR-0028). En local, la base reste celle de `api/.env`.

@@ -80,7 +80,7 @@ Trois séries de tests, toutes rejouées par la CI à chaque push (voir `docs/pl
 - `web/` : `npm run lint`, `npm test`, puis `npm run build` ;
 - `e2e/` : `npm run lint` puis `npm test`, les tests de bout en bout et de sécurité dans Chromium (ELS-28). Un changement d'écran, de parcours ou de règle de sécurité les met à jour dans la même PR. Deux séries en même temps, dans deux worktrees : donner d'autres ports à la seconde (`E2E_API_PORT=3200 E2E_WEB_PORT=4273 npm test`, voir `e2e/README.md`).
 
-En CI, le travail « API (lint et tests) » attend son tour quand une autre CI fait le sien ([ADR-0028](docs/adr/0028-tests-de-l-api-un-a-la-fois-en-ci-et-ports-de-bout-en-bout-reglables.md)) : une attente de quelques minutes n'est pas un échec.
+En CI, les tests de l'API et de bout en bout tournent sur une base PostgreSQL lancée par la CI, pas sur Supabase ([ADR-0028](docs/adr/0028-base-postgresql-dans-la-ci-et-ports-de-bout-en-bout-reglables.md)). En local, ils passent toujours par la base Supabase de `api/.env`, celle du site en ligne : plusieurs agents qui les lancent en même temps la ralentissent.
 
 La case « tests » de la Definition of Done n'est cochée que si les trois séries passent en CI.
 

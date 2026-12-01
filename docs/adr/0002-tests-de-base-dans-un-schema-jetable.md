@@ -1,6 +1,6 @@
 # ADR-0002 : les tests de base tournent sur Supabase, dans un schéma jetable
 
-Date : 24 novembre 2026 (ELS-13). Statut : accepté.
+Date : 24 novembre 2026 (ELS-13). Statut : accepté. Remplacé en CI par l'[ADR-0028](0028-base-postgresql-dans-la-ci-et-ports-de-bout-en-bout-reglables.md) (ELS-117) : la CI lance sa propre base PostgreSQL, les schémas jetables restent ; Supabase ne sert plus qu'aux tests lancés à la main.
 
 ## Contexte
 
